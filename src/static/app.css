@@ -1,5 +1,5 @@
-/* podium's one theme, "Vinterljus": snow white and frost grey with slate ink and one glacier teal by day,
-   polar night with ice blue in dark mode. Calm by design: one typeface, hairlines and soft shadows instead
+/* podium's one theme, "Vinterljus": a clear winter day in light mode (blue sky over bright snow, low sun,
+   navy ink, one deep fjord blue), polar night with ice blue in dark mode. Calm by design: one typeface, hairlines and soft shadows instead
    of heavy borders, generous margins, colour only where it means something (your row, a bet, a medal). */
 
 @font-face {
@@ -11,37 +11,47 @@
 }
 
 :root {
-  --bg: #f3f6f8;
-  --bg-top: #e2ebf0;
+  --bg: #f8fbfe;
+  --bg-top: #9fd0f4;
+  --sky-mid: #d4ebfb;
+  --sky-mid-at: 260px;
+  --sky-end: 640px;
+  --sun: rgba(255, 253, 244, 0.9);
   --card: #ffffff;
-  --surface: #eef3f6;
-  --text: #1f3038;
-  --muted: #5b6a72;
-  --line: #e0e7ec;
-  --line-strong: #c8d3da;
-  --accent: #0d6f7a;
-  --accent-hover: #0a5c65;
+  --surface: #eef4f9;
+  --text: #13263a;
+  --muted: #4f6274;
+  --line: #dde7ef;
+  --line-strong: #c3d2de;
+  --accent: #0a6688;
+  --accent-hover: #08516d;
   --accent-text: #ffffff;
-  --good: #2b7a4c;
-  --warn: #965a12;
-  --bad: #b03a2e;
-  --mine: #e3f0f1;
-  --shadow: 0 1px 2px rgba(31, 48, 56, 0.04), 0 6px 20px rgba(31, 48, 56, 0.05);
-  --shadow-lift: 0 2px 4px rgba(31, 48, 56, 0.05), 0 12px 28px rgba(31, 48, 56, 0.09);
+  --good: #23784a;
+  --warn: #935610;
+  --bad: #b0352a;
+  --mine: #dcedfa;
+  --shadow: 0 1px 2px rgba(19, 38, 58, 0.05), 0 6px 20px rgba(19, 38, 58, 0.06);
+  --shadow-lift: 0 2px 4px rgba(19, 38, 58, 0.06), 0 12px 28px rgba(19, 38, 58, 0.1);
   --radius: 14px;
   --radius-s: 10px;
   --page: 760px;
   --gutter: 24px;
   --top: 64px;
   --font: "Familjen Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --flake: rgba(110, 155, 185, 0.3);
-  --bokeh: rgba(140, 180, 205, 0.16);
+  /* white flakes with a thin blue edge: they show against the sky and against the snow */
+  --flake: rgba(255, 255, 255, 0.95);
+  --flake-rim: rgba(70, 125, 170, 0.17);
+  --bokeh: rgba(255, 255, 255, 0.5);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0b1118;
     --bg-top: #112230;
+    --sky-mid: color-mix(in srgb, #112230 50%, #0b1118);
+    --sky-mid-at: 240px;
+    --sky-end: 480px;
+    --sun: transparent;
     --card: #121b25;
     --surface: #18232f;
     --text: #e6edf2;
@@ -58,6 +68,7 @@
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
     --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.35);
     --flake: rgba(235, 244, 250, 0.42);
+    --flake-rim: rgba(235, 244, 250, 0.12);
     --bokeh: rgba(225, 238, 248, 0.11);
   }
 }
@@ -68,11 +79,14 @@
 
 html { -webkit-text-size-adjust: 100%; }
 
-/* Winter light: the page is a shade of morning sky at the top that settles into snow. */
+/* Winter light: sky at the top of the page settling into snow, with the low sun's glow in the corner. */
 body {
   margin: 0;
   font: 16px/1.55 var(--font);
-  background: var(--bg) linear-gradient(180deg, var(--bg-top) 0, var(--bg) 480px) no-repeat;
+  background:
+    radial-gradient(900px 520px at 88% -140px, var(--sun), transparent 70%) no-repeat,
+    linear-gradient(180deg, var(--bg-top) 0, var(--sky-mid) var(--sky-mid-at), var(--bg) var(--sky-end)) no-repeat,
+    var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -101,31 +115,31 @@ body::before, body::after, html::after {
 }
 body::before {
   background-image:
-    radial-gradient(circle at 165px 77px, var(--flake) 0 1.2px, transparent 1.8px),
-    radial-gradient(circle at 24px 37px, var(--flake) 0 1.5px, transparent 2.1px),
-    radial-gradient(circle at 48px 187px, var(--flake) 0 1.3px, transparent 1.9px),
-    radial-gradient(circle at 259px 109px, var(--flake) 0 0.9px, transparent 1.5px),
-    radial-gradient(circle at 222px 214px, var(--flake) 0 0.9px, transparent 1.5px),
-    radial-gradient(circle at 46px 282px, var(--flake) 0 1.2px, transparent 1.8px),
-    radial-gradient(circle at 289px 63px, var(--flake) 0 1.6px, transparent 2.2px),
-    radial-gradient(circle at 322px 298px, var(--flake) 0 1.6px, transparent 2.2px),
-    radial-gradient(circle at 295px 299px, var(--flake) 0 1.2px, transparent 1.8px),
-    radial-gradient(circle at 113px 23px, var(--flake) 0 1.3px, transparent 1.9px),
-    radial-gradient(circle at 68px 148px, var(--flake) 0 1.2px, transparent 1.8px),
-    radial-gradient(circle at 276px 60px, var(--flake) 0 1.3px, transparent 1.9px),
-    radial-gradient(circle at 286px 92px, var(--flake) 0 1.0px, transparent 1.6px);
+    radial-gradient(circle at 165px 77px, var(--flake) 0 1.2px, var(--flake-rim) 1.7px, transparent 2.4px),
+    radial-gradient(circle at 24px 37px, var(--flake) 0 1.5px, var(--flake-rim) 2.0px, transparent 2.7px),
+    radial-gradient(circle at 48px 187px, var(--flake) 0 1.3px, var(--flake-rim) 1.8px, transparent 2.5px),
+    radial-gradient(circle at 259px 109px, var(--flake) 0 0.9px, var(--flake-rim) 1.4px, transparent 2.1px),
+    radial-gradient(circle at 222px 214px, var(--flake) 0 0.9px, var(--flake-rim) 1.4px, transparent 2.1px),
+    radial-gradient(circle at 46px 282px, var(--flake) 0 1.2px, var(--flake-rim) 1.7px, transparent 2.4px),
+    radial-gradient(circle at 289px 63px, var(--flake) 0 1.6px, var(--flake-rim) 2.1px, transparent 2.8px),
+    radial-gradient(circle at 322px 298px, var(--flake) 0 1.6px, var(--flake-rim) 2.1px, transparent 2.8px),
+    radial-gradient(circle at 295px 299px, var(--flake) 0 1.2px, var(--flake-rim) 1.7px, transparent 2.4px),
+    radial-gradient(circle at 113px 23px, var(--flake) 0 1.3px, var(--flake-rim) 1.8px, transparent 2.5px),
+    radial-gradient(circle at 68px 148px, var(--flake) 0 1.2px, var(--flake-rim) 1.7px, transparent 2.4px),
+    radial-gradient(circle at 276px 60px, var(--flake) 0 1.3px, var(--flake-rim) 1.8px, transparent 2.5px),
+    radial-gradient(circle at 286px 92px, var(--flake) 0 1.0px, var(--flake-rim) 1.5px, transparent 2.2px);
   background-size: 337px 311px;
   animation: snow-small 12s linear infinite, sway 7s ease-in-out -2s infinite alternate;
 }
 body::after {
   background-image:
-    radial-gradient(circle at 584px 192px, var(--flake) 0 2.1px, transparent 3.4px),
-    radial-gradient(circle at 560px 64px, var(--flake) 0 2.3px, transparent 3.6px),
-    radial-gradient(circle at 210px 508px, var(--flake) 0 2.4px, transparent 3.7px),
-    radial-gradient(circle at 437px 321px, var(--flake) 0 2.2px, transparent 3.5px),
-    radial-gradient(circle at 464px 370px, var(--flake) 0 2.0px, transparent 3.3px),
-    radial-gradient(circle at 184px 249px, var(--flake) 0 1.8px, transparent 3.1px),
-    radial-gradient(circle at 307px 537px, var(--flake) 0 2.2px, transparent 3.5px);
+    radial-gradient(circle at 584px 192px, var(--flake) 0 2.1px, var(--flake-rim) 2.6px, transparent 4.0px),
+    radial-gradient(circle at 560px 64px, var(--flake) 0 2.3px, var(--flake-rim) 2.8px, transparent 4.2px),
+    radial-gradient(circle at 210px 508px, var(--flake) 0 2.4px, var(--flake-rim) 2.9px, transparent 4.3px),
+    radial-gradient(circle at 437px 321px, var(--flake) 0 2.2px, var(--flake-rim) 2.7px, transparent 4.1px),
+    radial-gradient(circle at 464px 370px, var(--flake) 0 2.0px, var(--flake-rim) 2.5px, transparent 3.9px),
+    radial-gradient(circle at 184px 249px, var(--flake) 0 1.8px, var(--flake-rim) 2.3px, transparent 3.7px),
+    radial-gradient(circle at 307px 537px, var(--flake) 0 2.2px, var(--flake-rim) 2.7px, transparent 4.1px);
   background-size: 593px 547px;
   opacity: 0.8;
   animation: snow-large 16s linear infinite, sway 11s ease-in-out -5s infinite alternate;
@@ -538,7 +552,7 @@ a.standing p { margin: 12px 0 0; }
 .chat > button.quiet { align-self: center; }
 .chat-list { max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
 .msg { align-self: flex-start; max-width: 88%; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px 10px; }
-.msg.mine { align-self: flex-end; background: var(--mine); border-color: transparent; }
+.msg.mine { align-self: flex-end; background: var(--mine); border-color: color-mix(in srgb, var(--accent) 16%, transparent); }
 .msg .row { gap: 12px; }
 .msg .who { font-weight: 600; font-size: 0.875rem; }
 .msg .text { white-space: pre-wrap; overflow-wrap: anywhere; }
