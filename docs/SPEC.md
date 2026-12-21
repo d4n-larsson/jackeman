@@ -80,7 +80,9 @@ Every API request below needs a session (else 401) unless it says otherwise. Eve
 something (POST, PUT, PATCH, DELETE) must also come from the same origin as `PODIUM_BASE_URL` (the
 `Origin` or `Sec-Fetch-Site` header, as std.security's `same_origin` decides with `PODIUM_BASE_URL` as
 the origin setting: a request that sends neither is refused), else 403, before anything else. Admin routes
-are 403 for users who are not admins.
+are 403 for users who are not admins. A request body is at most 64 KiB (4 MiB for the season import, 16 MB
+for a photo upload), else 413 before it is read as JSON. A photo's source link is empty or an `http://` or
+`https://` address (else 400), as it becomes a link on the skier's card.
 
 ## The data
 
@@ -139,8 +141,9 @@ groups (case-insensitive).
 The owner invites people with invite links: `POST /api/groups/{id}/invites` makes a code (at least 128
 random bits) valid for 7 days and for any number of people; the owner can revoke it. Anyone signed in who
 opens `/invite/{code}` sees the group's name and owner and can join. The owner can rename the group,
-remove members and delete the group (with its chat). A member can leave. An owner who wants to leave
-deletes the group instead.
+remove members and delete the group (with its chat). Removing a member revokes all the group's invites, so
+the removed member's link no longer brings them back; the owner makes a new one for the others. A member
+can leave. An owner who wants to leave deletes the group instead.
 
 To anyone who is not a member, a group does not exist: every group route answers 404, not 403.
 
@@ -151,7 +154,8 @@ group, for its members only.
 
 - A message is 1 to 500 characters of plain text after trimming. The pages show it as text, never as
   HTML.
-- A user may post at most 10 messages a minute across all boards (429 beyond).
+- A user may post at most 10 messages a minute across all boards, and change at most 30 reactions a minute
+  (giving and taking back both count; 429 beyond).
 - The author can delete their message. In a group, the owner can delete any message. Admins can delete any
   message anywhere. A deleted message disappears for everyone. Deleting a message the user can read but may
   not delete is 403; one they cannot read (another group's) is 404.
@@ -162,7 +166,7 @@ New and deleted messages reach every open page of the board's readers at once, o
 `PODIUM_BASE_URL` (403 otherwise: `same_origin` lets every GET through, and a page on another site could
 otherwise open the socket with the user's cookie). The socket receives the events of the global
 board and of every group the user is a member of, and stops receiving a group's when the user leaves it or
-is removed.
+is removed. A user holds at most 5 sockets at a time (429 beyond), so nobody can take all the server holds.
 
 ## API
 
@@ -210,7 +214,7 @@ kinds too; a page ignores what it does not know.
 | Route | Answer |
 |---|---|
 | `POST /api/admin/races` | creates a race from an object as in the import below, with `season` added (`key` may be left out); 201 with the race |
-| `PATCH /api/admin/races/{id}` | changes them; the start time only while the race is scheduled |
+| `PATCH /api/admin/races/{id}` | changes them; the start time only before the start (409 once it has passed, even if the race is still marked scheduled) |
 | `PUT /api/admin/races/{id}/entries` `[{name, nation, bib, fis_code}]` | replaces the entries (bib and fis_code may be null); only before the start |
 | `PUT /api/admin/races/{id}/results` `[{entry_id, rank}]` | `rank` an integer from 1 or `"dnf"`, `"dns"`, `"dsq"`; every entry of the race exactly once (400 otherwise); only after the start (409 before); marks the race finished and scores it; allowed again to correct |
 | `POST /api/admin/races/{id}/cancel` | cancels it; 204 |

@@ -55,6 +55,23 @@ fn same_origin_only[D: effects, F: effects](
     return next(r);
 }
 
+# Request bodies the API reads as JSON stay small: 64 KiB, 4 MiB for the season import (a whole season);
+# a photo upload has its own limit on its route. A larger body is 413 before it is parsed.
+fn small_bodies[D: effects, F: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    next: fn(http.Request) -> http.Response uses F
+) -> http.Response uses F {
+    var limit = 65536;
+    if r.path == "/api/admin/import" {
+        set limit = 4194304;
+    }
+    if len(r.body) > limit {
+        return web.problem_reply(413, "the request is too large");
+    }
+    return next(r);
+}
+
 # The application; exchange trades a sign-in code for the token endpoint's answer (tests replace it).
 export fn podium_app[D: effects, X: effects](
     exchange: fn(config.Config, str) -> result[str] uses X
@@ -116,9 +133,13 @@ export fn podium_app[D: effects, X: effects](
         prefix: "/",
         run: fn(ctx, r, next) => same_origin_only(ctx, r, next)
     };
+    let limit = new web.Step[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
+        prefix: "/",
+        run: fn(ctx, r, next) => small_bodies(ctx, r, next)
+    };
     return new web.App[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
         routes: routes,
-        steps: [security.safe_headers(0), guard],
+        steps: [security.safe_headers(0), guard, limit],
         errors: [web.error_status("too_many", 429), web.error_status("bad_gateway", 502)]
     };
 }
@@ -343,7 +364,7 @@ test "a group is 404 for a user who is not a member, on every group route"
     expect_eq(send(ctx, "DELETE", "/api/groups/1/members/1", "", anna).status, 409);
 }
 
-test "a removed member's socket stops getting the group's messages; joining again brings them back"
+test "a removed member's socket stops getting the group's messages; their old link is dead, a new one brings them back"
     uses clock, serve, entropy {
     let ctx = store.memory(config.test_config());
     let anna = sign_up(ctx, "Anna", "anna@example.com");
@@ -367,12 +388,71 @@ test "a removed member's socket stops getting the group's messages; joining agai
     );
     expect_eq(len(websocket.held_published("user-2")), 1);
     expect_eq(len(websocket.held_published("user-1")), 2);
-    expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 200);
+    expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 404);
+    let again = send(ctx, "POST", "/api/groups/1/invites", "", anna);
+    let fresh = value_or(
+        json.text_field(value_or(json.parse_json(again.body), json.Json.null), "code"),
+        ""
+    );
+    expect_eq(send(ctx, "POST", "/api/invites/" + fresh + "/accept", "", bert).status, 200);
     expect_eq(send(ctx, "DELETE", "/api/messages/1", "", bert).status, 403);
     expect_eq(send(ctx, "DELETE", "/api/messages/1", "", anna).status, 204);
     let got = websocket.held_published("user-2");
     expect_eq(len(got), 2);
     expect_eq(got[1], websocket.Message.text(`{"kind":"deleted","id":1,"board":"group-1"}`));
+}
+
+test "safety limits: large bodies, reaction bursts, a photo's source, the start after the start, admins moderating groups"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let ada = sign_up(ctx, "Ada", "admin@example.com");
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    own_group(ctx, anna, "Team Anna");
+    var big = "a";
+    for _ in 0..17 {
+        set big = big + big;
+    }
+    expect_eq(
+        send(ctx, "POST", "/api/boards/group-1/messages", `{"text": "` + big + `"}`, anna).status,
+        413
+    );
+    expect_eq(
+        send(ctx, "POST", "/api/boards/group-1/messages", `{"text": "Heja!"}`, anna).status,
+        201
+    );
+    for i in 0..30 {
+        let flip = [`{"emoji": "🔥", "on": true}`, `{"emoji": "🔥", "on": false}`][i % 2];
+        expect_eq(send(ctx, "PUT", "/api/messages/1/reactions", flip, anna).status, 200);
+    }
+    let fire = `{"emoji": "🔥", "on": true}`;
+    expect_eq(send(ctx, "PUT", "/api/messages/1/reactions", fire, anna).status, 429);
+    set ctx.fixed_now = ctx.fixed_now + 60001;
+    expect_eq(send(ctx, "PUT", "/api/messages/1/reactions", fire, anna).status, 200);
+    let app: web.App[store.Ctx, uses clock, serve, entropy] = podium_app(fake_exchange);
+    let r = web.with_header(
+        web.request("PUT", "/api/admin/skiers/F1/photo?credit=x&source=javascript%3Aalert(1)", ""),
+        "Origin",
+        ctx.cfg.base
+    );
+    let bad_source = web.handle_bytes(app, ctx, web.bytes_request(
+        web.with_header(r, "Cookie", session.cookie_name + "=" + ada),
+        bytes.from_text("")
+    ));
+    expect_eq(bad_source.status, 400);
+    expect(skiers.web_address("https://commons.wikimedia.org/x.jpg"));
+    expect(not skiers.web_address("JavaScript:alert(1)"));
+    let start = ctx.fixed_now + 100000;
+    expect_eq(send(ctx, "POST", "/api/admin/import", season_body(start, 3), ada).status, 200);
+    set ctx.fixed_now = start + 1;
+    expect_eq(
+        send(ctx, "PATCH", "/api/admin/races/1", `{"start": "2030-01-01T10:00:00Z"}`, ada).status,
+        409
+    );
+    expect_eq(
+        send(ctx, "POST", "/api/boards/group-1/messages", `{"text": "rude"}`, anna).status,
+        201
+    );
+    expect_eq(send(ctx, "DELETE", "/api/messages/2", "", ada).status, 204);
 }
 
 test "reactions: one of eight emojis once per user, with the messages, live to the board, gone with the account"

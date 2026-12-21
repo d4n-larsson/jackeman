@@ -46,7 +46,7 @@ export async function viewGroup(id) {
       h("div", { class: "muted small" }, t(m.placed === 1 ? "{n} bet placed · joined {date}" : "{n} bets placed · joined {date}",
         { n: m.placed, date: new Date(m.joined_ms).toLocaleDateString(locale) }))),
     h("td", { class: "num" }, owner && m.user_id !== session.me.id ? h("button", { type: "button", class: "link", onclick: guarded(memberList, async () => {
-      if (!confirm(t("Remove {name} from the group?", { name: m.nickname }))) return;
+      if (!confirm(t("Remove {name} from the group? Your invite links stop working too; make a new one for the others.", { name: m.nickname }))) return;
       await api("DELETE", `/api/groups/${id}/members/${m.user_id}`);
       rerender();
     }) }, t("remove")) : null))))));

@@ -9,6 +9,7 @@ import std.http;
 import std.image;
 import std.option;
 import std.sqlite;
+import std.text;
 import std.web;
 import store;
 
@@ -332,6 +333,10 @@ export fn upload_photo[D: effects](
     let me = try session.signed_in_by(ctx, r.headers);
     try session.require_admin(me);
     let fis_code = get_or(vars, "fis_code", "");
+    let source = trim(api.query_param(r.query, "source"));
+    if not web_address(source) {
+        return err("bad_request: a photo's source is an http or https address");
+    }
     let jpeg = try map_err(
         fit_photo(r.body),
         fn(e) => "bad_request: a JPEG or PNG picture is expected"
@@ -343,10 +348,19 @@ export fn upload_photo[D: effects](
         store.text_v(fis_code),
         sqlite.Value.blob(jpeg),
         store.text_v(trim(api.query_param(r.query, "credit"))),
-        store.text_v(trim(api.query_param(r.query, "source"))),
+        store.text_v(source),
         store.int_v(store.now(ctx))
     ]);
     return ok(web.json_reply(200, try photo_of(ctx, fis_code)));
+}
+
+# Whether a photo's source link may be shown as a link: empty, or an http or https address.
+#     web_address("https://commons.wikimedia.org/wiki/File:X.jpg") is true
+#     web_address("javascript:alert(1)") is false
+#     web_address("") is true
+export fn web_address(s: str) -> bool {
+    let low = lower(s);
+    return s == "" or text.starts_with(low, "https://") or text.starts_with(low, "http://");
 }
 
 # A picture as podium keeps it: a JPEG that fits 480 by 480, upright, without metadata.

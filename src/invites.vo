@@ -210,6 +210,9 @@ export fn remove_member[D: effects](
     if target != me.id {
         let _ = try owned_group(ctx, t.id, me);
         let _ = try groups.member_group(ctx, t.id, target);
+        # The removed member may still have an invite link: every link of the group stops working, and
+        # the owner makes a new one for the others.
+        let _ = try sqlite.exec(ctx.db, sqlite.sql("delete from invites where group_id = ?"), [store.int_v(t.id)]);
     }
     let st = sqlite.sql("delete from members where group_id = ? and user_id = ?");
     let _ = try sqlite.exec(ctx.db, st, [store.int_v(t.id), store.int_v(target)]);

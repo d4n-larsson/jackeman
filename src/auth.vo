@@ -13,7 +13,8 @@ import std.time;
 import std.web;
 import store;
 
-const pending_cookie = "podium_signin";
+# __Host-: only this origin, over HTTPS, can set it, so nobody can plant their own sign-in in a browser.
+const pending_cookie = "__Host-podium_signin";
 
 record UserId {
     id: int;

@@ -1,4 +1,23 @@
+# Caddy has no admin API: it shares podium's network namespace, and nothing there should be able to
+# change the proxy's configuration. A new configuration means restarting the container.
+{
+	admin off
+}
+
 # SITE_ADDRESS ":80" serves plain HTTP; a domain name makes Caddy fetch a certificate and serve HTTPS.
 {$SITE_ADDRESS} {
+	# Browsers keep to HTTPS for a year (ignored over plain HTTP, so harmless locally).
+	header Strict-Transport-Security "max-age=31536000"
+
+	# Request bodies: a photo upload up to 16 MB (podium's own limit), everything else up to 4 MB (the
+	# season import); podium refuses larger JSON itself (64 KiB for everything but the import).
+	@not_photo not path /api/admin/skiers/*
+	request_body @not_photo {
+		max_size 4MB
+	}
+	request_body {
+		max_size 17MB
+	}
+
 	reverse_proxy 127.0.0.1:18500
 }

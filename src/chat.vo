@@ -95,6 +95,8 @@ const message_select = "select m.id, m.board, m.author_id, u.nickname, m.text, m
 const board_page = message_select + " where m.board = ? and m.deleted = 0 and (? = 0 or m.id < ?) order by m.id desc limit 50";
 const message_by_id = message_select + " where m.id = ? and m.deleted = 0";
 const per_minute = 10;
+const reactions_per_minute = 30;
+const sockets_per_user = 5;
 const reaction_select = "select r.message_id, r.emoji, r.user_id, u.nickname from reactions r join users u on u.id = r.user_id";
 const page_reactions = reaction_select + " join messages m on m.id = r.message_id where m.board = ? and r.message_id between ? and ? order by r.at_ms, r.rowid";
 const message_reactions = reaction_select + " where r.message_id = ? order by r.at_ms, r.rowid";
@@ -273,7 +275,7 @@ export fn delete_message[D: effects](
     let m = rows[0];
     let g = board_group(m.board);
     var owner = 0;
-    if g > 0 {
+    if g > 0 and not me.admin {
         let t = try groups.member_group(ctx, g, me.id);
         set owner = t.owner_id;
     }
@@ -309,13 +311,27 @@ export fn react[D: effects](
     if not lists.has_item(reaction_emojis(), input.emoji) {
         return err("bad_request: a reaction is one of 👍 ❤️ 😂 😮 😢 🔥 🎉 🥇");
     }
+    # Every change counts, on or off: a reaction toggled in a loop would reach everyone on the board.
+    let now = store.now(ctx);
+    let _ = try sqlite.exec(ctx.db, sqlite.sql("delete from reaction_log where user_id = ? and at_ms <= ?"), [
+        store.int_v(me.id),
+        store.int_v(now - 60000)
+    ]);
+    let recent = sqlite.sql("select count(*) as n from reaction_log where user_id = ?");
+    if try store.count(ctx.db, recent, [store.int_v(me.id)]) >= reactions_per_minute {
+        return err("too_many: at most 30 reactions a minute");
+    }
+    let _ = try sqlite.exec(ctx.db, sqlite.sql("insert into reaction_log (user_id, at_ms) values (?, ?)"), [
+        store.int_v(me.id),
+        store.int_v(now)
+    ]);
     if input.on {
         let st = sqlite.sql("insert or ignore into reactions (message_id, user_id, emoji, at_ms) values (?, ?, ?, ?)");
         let _ = try sqlite.exec(ctx.db, st, [
             store.int_v(id),
             store.int_v(me.id),
             store.text_v(input.emoji),
-            store.int_v(store.now(ctx))
+            store.int_v(now)
         ]);
     } else {
         let st = sqlite.sql("delete from reactions where message_id = ? and user_id = ? and emoji = ?");
@@ -350,6 +366,13 @@ export fn open_socket[D: effects](
     let me = try session.in_group(ctx, r);
     if option.or_else(http.request_header(r, "Origin"), "") != ctx.cfg.base {
         return err("forbidden: the socket is for this site's pages");
+    }
+    # At most a few sockets per user, so nobody can take all the server holds. The count is how many of
+    # the user's sockets a "hello" reaches (pages ignore it).
+    # ponytail: counts by publishing to the user's topic; keep a count per user if std.websocket gains one
+    let hello = websocket.Message.text(`{"kind":"hello"}`);
+    if value_or(websocket.publish_held(user_topic(me.id), hello), 0) >= sockets_per_user {
+        return err("too_many: at most 5 open pages per user");
     }
     let opts = new websocket.HoldOptions {
         origins: [ctx.cfg.base],

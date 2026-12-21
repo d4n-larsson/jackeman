@@ -74,7 +74,9 @@ async function route() {
   window.scrollTo(0, 0);
   if (!session.me) return viewSignedOut();
   if (location.pathname.startsWith("/invite/")) {
-    return viewInvite(decodeURIComponent(location.pathname.slice("/invite/".length)));
+    let code = "";
+    try { code = decodeURIComponent(location.pathname.slice("/invite/".length)); } catch (e) { /* a broken link: an unknown invite */ }
+    return viewInvite(code);
   }
   const hash = location.hash;
   if (!session.me.group_id && !hash.startsWith("#/profile") && !(session.me.admin && hash.startsWith("#/admin"))) {

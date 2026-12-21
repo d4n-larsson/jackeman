@@ -83,7 +83,7 @@ export async function openCard(fisCode, raceId, actions) {
   const photo = c.photo
     ? h("figure", { class: "card-photo" }, h("img", { src: c.photo.url, alt: `${c.name}` }),
       c.photo.credit ? h("figcaption", { class: "muted small" },
-        c.photo.source_url ? h("a", { href: c.photo.source_url, target: "_blank", rel: "noopener noreferrer" }, c.photo.credit) : c.photo.credit) : null)
+        /^https?:\/\//i.test(c.photo.source_url) ? h("a", { href: c.photo.source_url, target: "_blank", rel: "noopener noreferrer" }, c.photo.credit) : c.photo.credit) : null)
     : h("div", { class: "card-photo none" }, avatar({ fis_code: c.fis_code, name: c.name, photo: null }, "large"));
   put(dialog,
     h("div", { class: "card-head" },

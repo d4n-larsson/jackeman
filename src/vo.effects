@@ -30,14 +30,16 @@ app.vo:same_origin_only uses F
 app.vo:season_body pure
 app.vo:send uses clock, serve, entropy
 app.vo:sign_up uses clock, entropy
+app.vo:small_bodies uses F
 app.vo:test "a group is 404 for a user who is not a member, on every group route" uses clock, serve, entropy
 app.vo:test "a group's members show how many bets they placed, before any race is scored" uses clock, serve, entropy
 app.vo:test "a race's course: admins enter its figures and profile, the race page shows it" uses clock, serve, entropy
-app.vo:test "a removed member's socket stops getting the group's messages; joining again brings them back" uses clock, serve, entropy
+app.vo:test "a removed member's socket stops getting the group's messages; their old link is dead, a new one brings them back" uses clock, serve, entropy
 app.vo:test "a skier's card: facts from the import, picks only after the start, and a photo admins upload" uses clock, serve, entropy
 app.vo:test "a state-changing request from another origin is 403, before anything else" uses clock, serve, entropy
 app.vo:test "one group per user, and everything happens in a group: create or join first" uses clock, serve, entropy
 app.vo:test "reactions: one of eight emojis once per user, with the messages, live to the board, gone with the account" uses clock, serve, entropy
+app.vo:test "safety limits: large bodies, reaction bursts, a photo's source, the start after the start, admins moderating groups" uses clock, serve, entropy
 app.vo:test "sign-in: the state must be the cookie's, the ID token is checked, then a session starts" uses clock, serve, entropy
 app.vo:test "the betting close: a bet one millisecond before the start is taken, at the start it is 409" uses clock, serve, entropy
 app.vo:test "the import's standings give a race's entries their World Cup rank, by FIS code" uses clock, serve, entropy
@@ -217,6 +219,7 @@ skiers.vo:save uses D
 skiers.vo:show_photo uses clock, D
 skiers.vo:show_skier uses clock, D
 skiers.vo:upload_photo uses clock, D
+skiers.vo:web_address pure
 standings.vo:check pure
 standings.vo:discipline_of pure
 standings.vo:rank_of pure
