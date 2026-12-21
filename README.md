@@ -13,7 +13,8 @@ from another site.
 
 ## Running it
 
-You need Docker, and the `vo` binary for the build.
+You need Docker. The build downloads the `vo` it needs (the Dockerfile's `VO_VERSION`, checked against
+the release's checksums); `vo` itself is only needed to work on the code.
 
 1. Copy `.env.example` to `.env` and fill it in:
    - `JACKEMAN_GOOGLE_CLIENT_ID` and `JACKEMAN_GOOGLE_CLIENT_SECRET`: a Google OAuth client. Add
@@ -24,7 +25,6 @@ You need Docker, and the `vo` binary for the build.
      address). The privacy page at `/privacy` shows it; the law asks for it, and Google's sign-in setup
      asks for that page's address.
    - `BACKUP_DIR`: where the daily backups go (default `./backups`).
-   - `VO_DIR`: the directory that holds the `vo` binary itself (`dirname "$(readlink -f "$(which vo)")"`).
 2. Make the backup folder writable for jackeman's user (65532), once:
 
    ```sh
@@ -47,7 +47,7 @@ volume.
 
 jackeman runs at `https://jackeman.se`; `www.jackeman.se` redirects there. On a VPS with a public IP:
 
-1. **The server.** Install Docker with the Compose plugin and the `vo` binary. Open TCP 22, 80 and
+1. **The server.** Install Docker with the Compose plugin. Open TCP 22, 80 and
    443 and UDP 443 (HTTP/3) in its firewall, nothing else.
 2. **The code.** Clone this repository onto the server (push it to a private remote first: it has none
    yet), or copy it over with `rsync`.
@@ -72,7 +72,6 @@ jackeman runs at `https://jackeman.se`; `www.jackeman.se` redirects there. On a 
    JACKEMAN_ADMIN_EMAILS=you@gmail.com
    JACKEMAN_CONTACT=you@example.com
    BACKUP_DIR=./backups
-   VO_DIR=/path/to/the/vo/directory
    ```
 6. **Start it**, after making the backup folder (step 2 of "Running it"): `docker compose up -d --build`.
    Then open `https://jackeman.se`, sign in, and check `docker compose logs` if something is off.

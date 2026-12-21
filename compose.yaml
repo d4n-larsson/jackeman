@@ -14,8 +14,6 @@ services:
   jackeman:
     build:
       context: .
-      additional_contexts:
-        vo: ${VO_DIR:?set VO_DIR in .env to the directory that holds the vo binary itself (not a symlink)}
     image: jackeman
     init: true
     restart: unless-stopped
