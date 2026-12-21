@@ -1,9 +1,10 @@
 # Secrets: the Google client id and secret (copy .env.example to .env)
 .env
 
-# The database, its backups and anything else the server writes at run time
-data/
-backups/
+# The database, its backups and anything else the server writes at run time (only the top-level
+# folders: src/migrations/data/ is code)
+/data/
+/backups/
 *.db
 *.db-shm
 *.db-wal
