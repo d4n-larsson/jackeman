@@ -43,6 +43,45 @@ For production set `SITE_ADDRESS` to the domain, `PODIUM_BASE_URL` to `https://`
 `HTTP_PORT`/`HTTPS_PORT` to 80/443: Caddy gets the certificate. The database lives in the `podium-data`
 volume.
 
+### Publishing on jackeman.se
+
+podium runs at `https://jackeman.se`; `www.jackeman.se` redirects there. On a VPS with a public IP:
+
+1. **The server.** Install Docker with the Compose plugin and the `vo` binary. Open TCP 22, 80 and
+   443 and UDP 443 (HTTP/3) in its firewall, nothing else.
+2. **The code.** Clone this repository onto the server (push it to a private remote first: it has none
+   yet), or copy it over with `rsync`.
+3. **DNS at Loopia.** Point `jackeman.se` and `www.jackeman.se` at the server: an `A` record for each
+   with its IPv4 address (and `AAAA` for an IPv6 address). Remove the parking records Loopia set up,
+   and the wildcard `*` record if you do not want other names to reach the parking page. Wait until
+   `dig +short jackeman.se` gives the server's address: Caddy needs that to get the certificate.
+4. **Google sign-in.** In Google Cloud's OAuth client add the JavaScript origin `https://jackeman.se`
+   and the redirect URI `https://jackeman.se/auth/google/callback` (keep the localhost ones for
+   development). On the consent screen set the home page `https://jackeman.se`, the privacy policy
+   `https://jackeman.se/privacy` and the authorized domain `jackeman.se`, and publish the app
+   ("In production"): while it is "Testing", only the listed test users can sign in.
+5. **The settings.** On the server, `.env` (then `chmod 600 .env`):
+
+   ```sh
+   SITE_ADDRESS=jackeman.se, www.jackeman.se
+   PODIUM_BASE_URL=https://jackeman.se
+   HTTP_PORT=80
+   HTTPS_PORT=443
+   PODIUM_GOOGLE_CLIENT_ID=...
+   PODIUM_GOOGLE_CLIENT_SECRET=...
+   PODIUM_ADMIN_EMAILS=you@gmail.com
+   PODIUM_CONTACT=you@example.com
+   BACKUP_DIR=./backups
+   VO_DIR=/path/to/the/vo/directory
+   ```
+6. **Start it**, after making the backup folder (step 2 of "Running it"): `docker compose up -d --build`.
+   Then open `https://jackeman.se`, sign in, and check `docker compose logs` if something is off.
+7. **Backups off the server**, for example a nightly cron job on another machine:
+   `rsync -a jackeman.se:podium/backups/ ~/podium-backups/`.
+
+Updates: `git pull && docker compose up -d --build` on the server. The database and its migrations carry
+over; a new migration runs when podium starts.
+
 ### Backups
 
 Once a day podium writes a consistent copy of its database to `BACKUP_DIR` as `podium-YYYY-MM-DD.db`

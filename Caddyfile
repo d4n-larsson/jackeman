@@ -5,7 +5,12 @@
 }
 
 # SITE_ADDRESS ":80" serves plain HTTP; a domain name makes Caddy fetch a certificate and serve HTTPS.
+# "jackeman.se, www.jackeman.se" serves both, and the www name only redirects to the other: podium itself
+# answers on PODIUM_BASE_URL alone (sign-in and the same-origin check need the one origin).
 {$SITE_ADDRESS} {
+	@www header_regexp www Host ^www\.(.+)$
+	redir @www https://{re.www.1}{uri} permanent
+
 	# Browsers keep to HTTPS for a year (ignored over plain HTTP, so harmless locally).
 	header Strict-Transport-Security "max-age=31536000"
 
