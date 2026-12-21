@@ -628,6 +628,8 @@ button.reaction.on .n { color: var(--accent); font-weight: 600; }
 .reaction-pick button:hover { background: var(--surface); }
 .reaction-pick button[aria-pressed="true"] { background: var(--mine); }
 .emoji-toggle { flex: none; padding: 8px 12px; font-size: 1.2rem; line-height: 1; }
+/* Phones and tablets have emojis on their own keyboard: no picker of ours beside it. */
+@media (hover: none) and (pointer: coarse) { .emoji-toggle { display: none; } }
 .emoji-panel {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
