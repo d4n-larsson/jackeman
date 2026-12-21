@@ -190,11 +190,15 @@ export fn patch_me[D: effects](
     }
     if nick != me.nickname {
         let now = store.now(ctx);
-        let recent = sqlite.sql("select count(*) as n from users where id = ? and nick_changed_ms > 0 and nick_changed_ms > ?");
+        let recent = sqlite.sql(
+            "select count(*) as n from users where id = ? and nick_changed_ms > 0 and nick_changed_ms > ?"
+        );
         if try store.count(ctx.db, recent, [store.int_v(me.id), store.int_v(now - 86400000)]) > 0 {
             return err("too_many: you can change your nickname once a day");
         }
-        let st = sqlite.sql("update users set nickname = ?, nick_key = ?, nick_changed_ms = ? where id = ?");
+        let st = sqlite.sql(
+            "update users set nickname = ?, nick_key = ?, nick_changed_ms = ? where id = ?"
+        );
         let _ = try sqlite.exec(ctx.db, st, [
             store.text_v(nick),
             store.text_v(lower(nick)),

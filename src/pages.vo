@@ -40,9 +40,27 @@ export fn csp(base: str) -> str {
 # The version of the page's scripts and style: the start of the hash of them all.
 #     len(version()) is 12
 export fn version() -> str {
-    let files = admin_js + board_js + calendar_js + chat_js + course_js + flags_js + groups_js + home_js + icons_js
-        + live_js + picker_js + main_js + privacy_js + profile_js + races_js + skier_js + sv_js + ui_js + app_css;
-    return slice(crypto.sha256_hex(files), 0, 12);
+    let scripts = [
+        admin_js,
+        board_js,
+        calendar_js,
+        chat_js,
+        course_js,
+        flags_js,
+        groups_js,
+        home_js,
+        icons_js,
+        live_js,
+        picker_js,
+        main_js,
+        privacy_js,
+        profile_js,
+        races_js,
+        skier_js,
+        sv_js,
+        ui_js
+    ];
+    return slice(crypto.sha256_hex(join(scripts, "") + app_css), 0, 12);
 }
 
 # The page shell with its script and style named under their version.
@@ -141,7 +159,8 @@ export fn script[D: effects](
     vars: map[str, str]
 ) -> result[http.Response] {
     let body = try module_named(get_or(vars, "name", ""));
-    return ok(versioned(web.text_reply(200, "text/javascript; charset=utf-8", body), get_or(vars, "v", "")));
+    let reply = web.text_reply(200, "text/javascript; charset=utf-8", body);
+    return ok(versioned(reply, get_or(vars, "v", "")));
 }
 
 # GET /static/fonts/familjen-grotesk.woff2: the pages' font, cached for a year.
@@ -151,7 +170,9 @@ export fn font[D: effects](
     vars: map[str, str]
 ) -> result[http.Response] {
     # Familjen Grotesk (SIL Open Font License 1.1, static/fonts/OFL.txt), its variable Latin cut.
-    let reply = web.bytes_reply(200, "font/woff2", embed_bytes("static/fonts/familjen-grotesk.woff2"));
+    let reply = web.bytes_reply(200, "font/woff2", embed_bytes(
+        "static/fonts/familjen-grotesk.woff2"
+    ));
     return ok(web.with_response_header(reply, "Cache-Control", "public, max-age=31536000"));
 }
 
@@ -161,5 +182,6 @@ export fn style[D: effects](
     r: http.Request,
     vars: map[str, str]
 ) -> result[http.Response] {
-    return ok(versioned(web.text_reply(200, "text/css; charset=utf-8", app_css), get_or(vars, "v", "")));
+    let reply = web.text_reply(200, "text/css; charset=utf-8", app_css);
+    return ok(versioned(reply, get_or(vars, "v", "")));
 }

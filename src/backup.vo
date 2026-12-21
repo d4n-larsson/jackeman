@@ -24,7 +24,10 @@ export fn backup_name(ms: int) -> str {
 #     to_delete(["jackeman-2027-02-01.db", "notes.txt", "jackeman-2027-02-03.db", "jackeman-2027-02-02.db"], 2) is ["jackeman-2027-02-01.db"]
 #     to_delete(["jackeman-2027-02-01.db"], 14) is []
 export fn to_delete(names: list[str], keep_count: int) -> list[str] {
-    let backups = filter(names, fn(n) => text.starts_with(n, "jackeman-") and text.ends_with(n, ".db"));
+    let backups = filter(
+        names,
+        fn(n) => text.starts_with(n, "jackeman-") and text.ends_with(n, ".db")
+    );
     sort(backups);
     if len(backups) <= keep_count {
         return new list[str];

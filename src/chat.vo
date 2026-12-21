@@ -109,14 +109,20 @@ export fn reaction_emojis() -> list[str] {
 # The reactions to one message among these rows (in the order they were given): each emoji once, in the
 # order it was first given, with who gave it.
 fn reactions_of(rows: list[ReactionRow], message_id: int) -> list[Reaction] {
-    let by_emoji = lists.group_by(filter(rows, fn(x) => x.message_id == message_id), fn(x) => x.emoji);
-    return map(keys(by_emoji), fn(e) => new Reaction {
-        emoji: e,
-        users: map(get_or(by_emoji, e, new list[ReactionRow]), fn(x) => new Reactor {
-            user_id: x.user_id,
-            nickname: x.nickname
-        })
-    });
+    let by_emoji = lists.group_by(
+        filter(rows, fn(x) => x.message_id == message_id),
+        fn(x) => x.emoji
+    );
+    return map(
+        keys(by_emoji),
+        fn(e) => new Reaction {
+            emoji: e,
+            users: map(
+                get_or(by_emoji, e, new list[ReactionRow]),
+                fn(x) => new Reactor { user_id: x.user_id, nickname: x.nickname }
+            )
+        }
+    );
 }
 
 # The group a board name stands for: 0 for the global board, -1 for no board.
@@ -313,20 +319,24 @@ export fn react[D: effects](
     }
     # Every change counts, on or off: a reaction toggled in a loop would reach everyone on the board.
     let now = store.now(ctx);
-    let _ = try sqlite.exec(ctx.db, sqlite.sql("delete from reaction_log where user_id = ? and at_ms <= ?"), [
-        store.int_v(me.id),
-        store.int_v(now - 60000)
-    ]);
+    let _ = try sqlite.exec(
+        ctx.db,
+        sqlite.sql("delete from reaction_log where user_id = ? and at_ms <= ?"),
+        [store.int_v(me.id), store.int_v(now - 60000)]
+    );
     let recent = sqlite.sql("select count(*) as n from reaction_log where user_id = ?");
     if try store.count(ctx.db, recent, [store.int_v(me.id)]) >= reactions_per_minute {
         return err("too_many: at most 30 reactions a minute");
     }
-    let _ = try sqlite.exec(ctx.db, sqlite.sql("insert into reaction_log (user_id, at_ms) values (?, ?)"), [
-        store.int_v(me.id),
-        store.int_v(now)
-    ]);
+    let _ = try sqlite.exec(
+        ctx.db,
+        sqlite.sql("insert into reaction_log (user_id, at_ms) values (?, ?)"),
+        [store.int_v(me.id), store.int_v(now)]
+    );
     if input.on {
-        let st = sqlite.sql("insert or ignore into reactions (message_id, user_id, emoji, at_ms) values (?, ?, ?, ?)");
+        let st = sqlite.sql(
+            "insert or ignore into reactions (message_id, user_id, emoji, at_ms) values (?, ?, ?, ?)"
+        );
         let _ = try sqlite.exec(ctx.db, st, [
             store.int_v(id),
             store.int_v(me.id),
@@ -334,18 +344,18 @@ export fn react[D: effects](
             store.int_v(now)
         ]);
     } else {
-        let st = sqlite.sql("delete from reactions where message_id = ? and user_id = ? and emoji = ?");
+        let st = sqlite.sql(
+            "delete from reactions where message_id = ? and user_id = ? and emoji = ?"
+        );
         let _ = try sqlite.exec(ctx.db, st, [
             store.int_v(id),
             store.int_v(me.id),
             store.text_v(input.emoji)
         ]);
     }
-    let given: list[ReactionRow] = try sqlite.query_as(
-        ctx.db,
-        sqlite.sql(message_reactions),
-        [store.int_v(id)]
-    );
+    let given: list[ReactionRow] = try sqlite.query_as(ctx.db, sqlite.sql(message_reactions), [
+        store.int_v(id)
+    ]);
     let reactions = reactions_of(given, id);
     try publish(ctx, g, json.encode(new ReactionsEvent {
         kind: "reactions",

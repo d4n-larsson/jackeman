@@ -669,9 +669,11 @@ def session(tmp, svc):
     report(r.status == 403, "a change with Sec-Fetch-Site: cross-site: 403", r)
     r = request("POST", "/api/groups", {"name": "Nobody"}, origin="https://evil.example")
     report(r.status == 403, "another origin without a session: 403 before 401", r)
-    r = anna.call("PATCH", "/api/me", {"nickname": "Annie"}, origin=None, headers={"Sec-Fetch-Site": "same-origin"})
-    report(r.status == 200 and r.json and r.json.get("nickname") == "Annie",
-           "a change with Sec-Fetch-Site: same-origin is taken", r)
+    r = anna.call("PATCH", "/api/me", {"nickname": "Anna Ski-Fan_1"}, origin=None,
+                  headers={"Sec-Fetch-Site": "same-origin"})
+    report(r.status == 200 and r.json and r.json.get("nickname") == "Anna Ski-Fan_1",
+           "a change with Sec-Fetch-Site: same-origin is taken; letters, digits, a space, - and _", r)
+    anna.nickname = nick[anna.id] = "Anna Ski-Fan_1"
 
     # ---- the profile
     for bad in ("A", "x" * 25, "Bad!", "semi;colon"):
@@ -679,10 +681,9 @@ def session(tmp, svc):
         report(r.status == 400, f"nickname {bad[:12]!r}: 400", r)
     r = anna.call("PATCH", "/api/me", {"nickname": "bert"})
     report(r.status == 409, "a nickname another user has (case-insensitive): 409", r)
-    r = anna.call("PATCH", "/api/me", {"nickname": "Anna Ski-Fan_1"})
-    report(r.status == 200 and anna.get("/api/me").json.get("nickname") == "Anna Ski-Fan_1",
-           "a nickname with letters, digits, a space, - and _", r)
-    anna.nickname = nick[anna.id] = "Anna Ski-Fan_1"
+    r = anna.call("PATCH", "/api/me", {"nickname": "Annie"})
+    report(r.status == 429 and anna.get("/api/me").json.get("nickname") == "Anna Ski-Fan_1",
+           "a second nickname the same day: 429, the first one stays", r)
 
     # ---- sign-out
     phone = again
@@ -1057,8 +1058,8 @@ def session(tmp, svc):
            "the owner renames the group", r)
     inv2 = anna.call("POST", f"/api/groups/{gid}/invites").json or {}
     lst = anna.get(f"/api/groups/{gid}/invites")
-    report(lst.status == 200 and {i.get("code") for i in lst.json or []} >= {code, inv2.get("code")},
-           "GET invites: the owner's valid invites", lst)
+    report(lst.status == 200 and {i.get("code") for i in lst.json or []} == {inv2.get("code")},
+           "GET invites: the owner's valid invites (removing a member ended the earlier ones)", lst)
     r = member.call("DELETE", f"/api/invites/{inv2.get('code')}")
     report(r.status == 403, "revoking by a member who is not the owner: 403", r)
     r = anna.call("DELETE", f"/api/invites/{inv2.get('code')}")
@@ -1245,8 +1246,8 @@ def vo(args, cwd):
     return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
 
-ENV_NAMES = r"JACKEMAN_(?:BASE_URL|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|ADMIN_EMAILS|GOOGLE_AUTH_URL|GOOGLE_TOKEN_URL)"
-ALLOWED = re.compile(r'console|log|clock|entropy|file\.(read|write|delete)\("data/"\)'
+ENV_NAMES = r"JACKEMAN_(?:BASE_URL|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|ADMIN_EMAILS|GOOGLE_AUTH_URL|GOOGLE_TOKEN_URL|CONTACT)"
+ALLOWED = re.compile(r'console|log|clock|entropy|file\.(read|write|delete)\("data/"\)|file\.delete\("data/backups/"\)'
                      r'|net\((?:"(?:127\.0\.0\.1|oauth2\.googleapis\.com)"(?:, )?)+\)'
                      r'|serve\("18500"\)|env\((?:"' + ENV_NAMES + r'"(?:, )?)+\)')
 

@@ -281,7 +281,9 @@ test "sign-in: the state must be the cookie's, the ID token is checked, then a s
     expect_eq(done.status, 302);
     let cookie = split(header_of(done, "Set-Cookie"), ";")[0];
     expect(text.starts_with(cookie, "__Host-jackeman="));
-    let me = send(ctx, "GET", "/api/me", "", slice(cookie, len(session.cookie_name) + 1, len(cookie)));
+    let me = send(ctx, "GET", "/api/me", "", slice(cookie, len(session.cookie_name) + 1, len(
+        cookie
+    )));
     expect_eq(
         me.body,
         `{"id":1,"nickname":"Anna","email":"anna@example.com","admin":false,"group_id":null}`
@@ -543,13 +545,19 @@ test "reactions: one of eight emojis once per user, with the messages, live to t
         200
     );
     let only_anna = `"reactions":[{"emoji":"👍","users":[{"user_id":1,"nickname":"Anna"}]}]`;
-    expect(text.contains(send(ctx, "GET", "/api/boards/group-1/messages", "", anna).body, only_anna));
+    expect(text.contains(
+        send(ctx, "GET", "/api/boards/group-1/messages", "", anna).body,
+        only_anna
+    ));
     expect_eq(
         send(ctx, "PUT", "/api/messages/1/reactions", `{"emoji": "😂", "on": true}`, bert).status,
         200
     );
     expect_eq(send(ctx, "DELETE", "/api/me", "", bert).status, 204);
-    expect(text.contains(send(ctx, "GET", "/api/boards/group-1/messages", "", anna).body, only_anna));
+    expect(text.contains(
+        send(ctx, "GET", "/api/boards/group-1/messages", "", anna).body,
+        only_anna
+    ));
 }
 
 test "the rate limit counts messages across boards: the 11th within a minute is 429"

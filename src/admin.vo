@@ -81,7 +81,9 @@ export fn patch_race[D: effects](
     let body = try api.body_json(r.body);
     let input = try map_err(patched(seasons.race_in(race, []), body), bad);
     let data = try map_err(seasons.check_race(input), bad);
-    if data.start_ms != race.start_ms and (race.status != "scheduled" or races.started(race, store.now(ctx))) {
+    if data.start_ms != race.start_ms and (race.status != "scheduled" or races.started(race, store.now(
+        ctx
+    ))) {
         return err("conflict: the start time changes only before the start");
     }
     try seasons.update_race(ctx, race, data);

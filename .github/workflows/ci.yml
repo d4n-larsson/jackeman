@@ -1,0 +1,27 @@
+# Every push and pull request: the Swedish texts, the acceptance check (which also runs vo check,
+# vo fmt --check and vo test) and the Docker image, with the vo the Dockerfile builds with.
+name: ci
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: vo, the Dockerfile's VO_VERSION, checked against its release's SHA256SUMS
+        run: |
+          v=$(sed -n 's/^ARG VO_VERSION=//p' Dockerfile)
+          a=vo-linux-$(uname -m)
+          cd "$RUNNER_TEMP"
+          # each tried up to 5 times: GitHub's release files fail now and then
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "https://github.com/d4n-larsson/volang/releases/download/v$v/$a"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "https://github.com/d4n-larsson/volang/releases/download/v$v/SHA256SUMS"
+          grep " $a\$" SHA256SUMS | sha256sum -c
+          install -D "$a" "$RUNNER_TEMP/bin/vo"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - run: python3 docs/check-sv.py
+      - run: python3 docs/acceptance/check.py
+      - run: docker build -t jackeman .

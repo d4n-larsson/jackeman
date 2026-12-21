@@ -144,6 +144,9 @@ Where things are:
   of what jackeman stores.
 - `docs/SPEC.md`: what jackeman does; `docs/acceptance.md`: what the acceptance check showed.
 
+GitHub Actions (`.github/workflows/ci.yml`) runs `check-sv.py`, the acceptance check and the Docker build
+on every push; the acceptance check includes `vo check`, `vo fmt --check` and `vo test`.
+
 Every text on the pages is written in English as `t("...")`; its Swedish version goes in `js/sv.js`, and
 `docs/check-sv.py` tells you which one is missing.
 
