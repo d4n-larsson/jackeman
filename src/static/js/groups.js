@@ -3,7 +3,7 @@ import { api, guarded, h, locale, notice, put, rerender, session, show, t } from
 import { connect } from "./live.js";
 import { icon } from "./icons.js";
 
-// The welcome screen of a user in no group: podium is played in a group, so they create one or join one.
+// The welcome screen of a user in no group: jackeman is played in a group, so they create one or join one.
 export function viewWelcome() {
   const name = h("input", { name: "name", minlength: "3", maxlength: "40", required: true, placeholder: t("Group name"), "aria-label": t("Group name") });
   const create = h("form", { class: "card stack" },
@@ -28,7 +28,7 @@ export function viewWelcome() {
     location.href = `/invite/${encodeURIComponent(code)}`;
   }));
   show(h("h1", {}, t("Welcome, {name}", { name: session.me.nickname })),
-    h("p", {}, t("podium is played in a group: you bet against your friends, see each other's picks once a race "
+    h("p", {}, t("jackeman is played in a group: you bet against your friends, see each other's picks once a race "
       + "has started, and chat. Create a group and invite them, or join the group you were invited to.")),
     create, join);
 }
@@ -107,7 +107,7 @@ export async function ownerTools(group) {
 }
 
 export async function viewInvite(code) {
-  localStorage.removeItem("podium-invite");
+  localStorage.removeItem("jackeman-invite");
   let inv;
   try {
     inv = await api("GET", `/api/invites/${encodeURIComponent(code)}`);

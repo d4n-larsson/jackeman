@@ -14,7 +14,7 @@ import std.web;
 import store;
 
 # __Host-: only this origin, over HTTPS, can set it, so nobody can plant their own sign-in in a browser.
-const pending_cookie = "__Host-podium_signin";
+const pending_cookie = "__Host-jackeman_signin";
 
 record UserId {
     id: int;

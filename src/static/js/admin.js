@@ -99,7 +99,7 @@ function photos(race) {
   const skiers = race.entries.filter((e) => e.fis_code);
   const box = h("div", { class: "card stack" }, h("strong", {}, t("Photos")),
     h("p", { class: "muted small" }, t("Upload only photos you may use, and give the credit their licence asks for. "
-      + "podium shrinks them to 480 pixels and removes their metadata.")));
+      + "jackeman shrinks them to 480 pixels and removes their metadata.")));
   if (!skiers.length) box.append(h("p", { class: "muted" }, t("No skier with a FIS code in this race.")));
   for (const e of skiers) {
     const file = h("input", { type: "file", accept: "image/jpeg,image/png", "aria-label": t("Photo of {name}", { name: e.name }) });

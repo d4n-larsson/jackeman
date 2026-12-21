@@ -1,4 +1,4 @@
-# podium
+# jackeman
 
 Bet on the podium of every cross-country race of the World Championships (Falun 2027) with your friends.
 No money, only glory: pick first, second and third before the start, score 5 points for an exact place
@@ -16,16 +16,16 @@ from another site.
 You need Docker, and the `vo` binary for the build.
 
 1. Copy `.env.example` to `.env` and fill it in:
-   - `PODIUM_GOOGLE_CLIENT_ID` and `PODIUM_GOOGLE_CLIENT_SECRET`: a Google OAuth client. Add
-     `PODIUM_BASE_URL/auth/google/callback` to its authorized redirect URIs.
-   - `PODIUM_ADMIN_EMAILS`: the Google accounts that may manage races and results, comma-separated.
+   - `JACKEMAN_GOOGLE_CLIENT_ID` and `JACKEMAN_GOOGLE_CLIENT_SECRET`: a Google OAuth client. Add
+     `JACKEMAN_BASE_URL/auth/google/callback` to its authorized redirect URIs.
+   - `JACKEMAN_ADMIN_EMAILS`: the Google accounts that may manage races and results, comma-separated.
      Use Gmail or Workspace addresses: admin rights follow the address.
-   - `PODIUM_CONTACT`: who runs the site and how to reach them (an email address, or a name and
+   - `JACKEMAN_CONTACT`: who runs the site and how to reach them (an email address, or a name and
      address). The privacy page at `/privacy` shows it; the law asks for it, and Google's sign-in setup
      asks for that page's address.
    - `BACKUP_DIR`: where the daily backups go (default `./backups`).
    - `VO_DIR`: the directory that holds the `vo` binary itself (`dirname "$(readlink -f "$(which vo)")"`).
-2. Make the backup folder writable for podium's user (65532), once:
+2. Make the backup folder writable for jackeman's user (65532), once:
 
    ```sh
    mkdir -p backups && docker run --rm -v "$PWD/backups:/b" busybox chown 65532:65532 /b
@@ -37,15 +37,15 @@ You need Docker, and the `vo` binary for the build.
    ```
 
    The site is at <http://localhost:8080>. Run the command without a service name: Caddy shares
-   podium's network, and Compose only recreates it along with podium when both are part of the command.
+   jackeman's network, and Compose only recreates it along with jackeman when both are part of the command.
 
-For production set `SITE_ADDRESS` to the domain, `PODIUM_BASE_URL` to `https://` that domain and
-`HTTP_PORT`/`HTTPS_PORT` to 80/443: Caddy gets the certificate. The database lives in the `podium-data`
+For production set `SITE_ADDRESS` to the domain, `JACKEMAN_BASE_URL` to `https://` that domain and
+`HTTP_PORT`/`HTTPS_PORT` to 80/443: Caddy gets the certificate. The database lives in the `jackeman-data`
 volume.
 
 ### Publishing on jackeman.se
 
-podium runs at `https://jackeman.se`; `www.jackeman.se` redirects there. On a VPS with a public IP:
+jackeman runs at `https://jackeman.se`; `www.jackeman.se` redirects there. On a VPS with a public IP:
 
 1. **The server.** Install Docker with the Compose plugin and the `vo` binary. Open TCP 22, 80 and
    443 and UDP 443 (HTTP/3) in its firewall, nothing else.
@@ -64,65 +64,65 @@ podium runs at `https://jackeman.se`; `www.jackeman.se` redirects there. On a VP
 
    ```sh
    SITE_ADDRESS=jackeman.se, www.jackeman.se
-   PODIUM_BASE_URL=https://jackeman.se
+   JACKEMAN_BASE_URL=https://jackeman.se
    HTTP_PORT=80
    HTTPS_PORT=443
-   PODIUM_GOOGLE_CLIENT_ID=...
-   PODIUM_GOOGLE_CLIENT_SECRET=...
-   PODIUM_ADMIN_EMAILS=you@gmail.com
-   PODIUM_CONTACT=you@example.com
+   JACKEMAN_GOOGLE_CLIENT_ID=...
+   JACKEMAN_GOOGLE_CLIENT_SECRET=...
+   JACKEMAN_ADMIN_EMAILS=you@gmail.com
+   JACKEMAN_CONTACT=you@example.com
    BACKUP_DIR=./backups
    VO_DIR=/path/to/the/vo/directory
    ```
 6. **Start it**, after making the backup folder (step 2 of "Running it"): `docker compose up -d --build`.
    Then open `https://jackeman.se`, sign in, and check `docker compose logs` if something is off.
 7. **Backups off the server**, for example a nightly cron job on another machine:
-   `rsync -a jackeman.se:podium/backups/ ~/podium-backups/`.
+   `rsync -a jackeman.se:jackeman/backups/ ~/jackeman-backups/`.
 
 #### On kvitter's server
 
 On the VPS that runs kvitter, kvitter's Caddy already holds ports 80 and 443, so it serves jackeman.se
-too: it gets the certificate and passes the requests to podium over a shared Docker network, `edge`.
-podium publishes no ports there (`compose.shared.yaml`). The steps above change like this, in this order:
+too: it gets the certificate and passes the requests to jackeman over a shared Docker network, `edge`.
+jackeman publishes no ports there (`compose.shared.yaml`). The steps above change like this, in this order:
 
 1. Once: `docker network create edge`.
-2. podium's `.env` gets the shared settings in place of the ports and site address above:
+2. jackeman's `.env` gets the shared settings in place of the ports and site address above:
 
    ```sh
    COMPOSE_FILE=compose.yaml:compose.shared.yaml
    SITE_ADDRESS=:80
-   PODIUM_BASE_URL=https://jackeman.se
+   JACKEMAN_BASE_URL=https://jackeman.se
    ```
 
-   Then start podium (`docker compose up -d --build`): it runs, reachable only from `edge`.
+   Then start jackeman (`docker compose up -d --build`): it runs, reachable only from `edge`.
 3. DNS: `jackeman.se` and `www.jackeman.se` at the VPS's address (kvitter's).
-4. Release kvitter with its branch `podium-on-jackeman`: a block in its Caddyfile for jackeman.se, and its
+4. Release kvitter with its branch `jackeman-site`: a block in its Caddyfile for jackeman.se, and its
    `https` service on `edge`. Its deploy restarts Caddy, which then gets jackeman.se's certificate.
 5. Google sign-in as above.
 
 Updates: `git pull && docker compose up -d --build` on the server. The database and its migrations carry
-over; a new migration runs when podium starts.
+over; a new migration runs when jackeman starts.
 
 ### Backups
 
-Once a day podium writes a consistent copy of its database to `BACKUP_DIR` as `podium-YYYY-MM-DD.db`
+Once a day jackeman writes a consistent copy of its database to `BACKUP_DIR` as `jackeman-YYYY-MM-DD.db`
 (the first one when it starts) and keeps the newest 14. A backup that fails shows in
-`docker compose logs podium` and is tried again an hour later. The folder is on this machine: copy it
+`docker compose logs jackeman` and is tried again an hour later. The folder is on this machine: copy it
 somewhere else as well (another machine, a cloud drive), for example nightly from cron with `rsync` or
 `rclone`, or a lost disk takes the backups with it.
 
-To restore one, stop podium, put the copy in the volume as `podium.db`, and start again (the volume is
-`<folder>_podium-data`, as `docker volume ls` shows):
+To restore one, stop jackeman, put the copy in the volume as `jackeman.db`, and start again (the volume is
+`jackeman_data`):
 
 ```sh
 docker compose stop
-docker run --rm -v vopodium_podium-data:/data -v "$PWD/backups:/backups:ro" busybox sh -c \
-  'rm -f /data/podium.db-wal /data/podium.db-shm && cp /backups/podium-2027-02-27.db /data/podium.db && chown -R 65532:65532 /data'
+docker run --rm -v jackeman_data:/data -v "$PWD/backups:/backups:ro" busybox sh -c \
+  'rm -f /data/jackeman.db-wal /data/jackeman.db-shm && cp /backups/jackeman-2027-02-27.db /data/jackeman.db && chown -R 65532:65532 /data'
 docker compose up -d
 ```
 
 Without Docker: `vo run src/main.vo -- serve` serves on 127.0.0.1:18500, with the settings in the
-`PODIUM_*` environment variables and the database in `data/`.
+`JACKEMAN_*` environment variables and the database in `data/`.
 
 ## Working on it
 
@@ -137,13 +137,13 @@ Without Docker: `vo run src/main.vo -- serve` serves on 127.0.0.1:18500, with th
 Where things are:
 
 - `src/*.vo`: the server. `app.vo` has the routes, `chat.vo` the chat, reactions and live events.
-- `src/migrations/`: the database tables (`podium/`) and the seeded race data (`data/`).
+- `src/migrations/`: the database tables (`podium/`, the name the database knows them by) and the seeded race data (`data/`).
 - `src/static/`: the pages. One stylesheet (`app.css`, the "Vinterljus" theme with its snowfall), one
   script per view in `js/`, the Swedish texts in `js/sv.js`.
 - `import/`: the scripts and sources that built the seeded skiers, photos and courses.
 - `src/backup.vo`: the daily backups; `src/static/js/privacy.js`: the privacy page, which must stay true
-  of what podium stores.
-- `docs/SPEC.md`: what podium does; `docs/acceptance.md`: what the acceptance check showed.
+  of what jackeman stores.
+- `docs/SPEC.md`: what jackeman does; `docs/acceptance.md`: what the acceptance check showed.
 
 Every text on the pages is written in English as `t("...")`; its Swedish version goes in `js/sv.js`, and
 `docs/check-sv.py` tells you which one is missing.

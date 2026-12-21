@@ -3,13 +3,13 @@ import std.http;
 import std.lists;
 import std.text;
 
-export const base_url_var = "PODIUM_BASE_URL";
-export const client_id_var = "PODIUM_GOOGLE_CLIENT_ID";
-export const client_secret_var = "PODIUM_GOOGLE_CLIENT_SECRET";
-export const admins_var = "PODIUM_ADMIN_EMAILS";
-export const auth_url_var = "PODIUM_GOOGLE_AUTH_URL";
-export const token_url_var = "PODIUM_GOOGLE_TOKEN_URL";
-export const contact_var = "PODIUM_CONTACT";
+export const base_url_var = "JACKEMAN_BASE_URL";
+export const client_id_var = "JACKEMAN_GOOGLE_CLIENT_ID";
+export const client_secret_var = "JACKEMAN_GOOGLE_CLIENT_SECRET";
+export const admins_var = "JACKEMAN_ADMIN_EMAILS";
+export const auth_url_var = "JACKEMAN_GOOGLE_AUTH_URL";
+export const token_url_var = "JACKEMAN_GOOGLE_TOKEN_URL";
+export const contact_var = "JACKEMAN_CONTACT";
 
 # What the service needs to know from its environment.
 export record Config {
@@ -84,8 +84,8 @@ fn or_default(v: str, default: str) -> str {
 }
 
 # Whether s is an http:// or https:// origin: a host and perhaps a port, no path, no trailing "/".
-#     is_origin("https://podium.example") is true
-#     is_origin("https://podium.example/") is false
+#     is_origin("https://jackeman.example") is true
+#     is_origin("https://jackeman.example/") is false
 export fn is_origin(s: str) -> bool {
     var rest = "";
     if text.starts_with(s, "https://") {
@@ -109,12 +109,12 @@ export fn is_origin(s: str) -> bool {
 }
 
 # The WebSocket form of the origin, for the pages' Content-Security-Policy.
-#     ws_origin("https://podium.example") is "wss://podium.example"
+#     ws_origin("https://jackeman.example") is "wss://jackeman.example"
 export fn ws_origin(base: str) -> str {
     return "ws" + slice(base, 4, len(base));
 }
 
-# Whether the address is one of PODIUM_ADMIN_EMAILS, without regard to case.
+# Whether the address is one of JACKEMAN_ADMIN_EMAILS, without regard to case.
 export fn is_admin(cfg: Config, email: str) -> bool {
     return lists.has_item(cfg.admins, lower(email));
 }
@@ -128,12 +128,12 @@ fn values_of(base: str, id: str, secret: str) -> map[str, str] {
 }
 
 test "settings: required values, the origin rule and the defaults" {
-    expect_eq(make_config(values_of("", "id", "secret")), err("PODIUM_BASE_URL: not set"));
+    expect_eq(make_config(values_of("", "id", "secret")), err("JACKEMAN_BASE_URL: not set"));
     expect_eq(make_config(values_of("https://p.example", "", "s")), err(
-        "PODIUM_GOOGLE_CLIENT_ID: not set"
+        "JACKEMAN_GOOGLE_CLIENT_ID: not set"
     ));
     expect_eq(make_config(values_of("https://p.example", "i", "")), err(
-        "PODIUM_GOOGLE_CLIENT_SECRET: not set"
+        "JACKEMAN_GOOGLE_CLIENT_SECRET: not set"
     ));
     for bad in [
         "ftp://p.example",
@@ -142,7 +142,7 @@ test "settings: required values, the origin rule and the defaults" {
         "p.example",
         "https://"
     ] {
-        expect_eq(make_config(values_of(bad, "i", "s")), err("PODIUM_BASE_URL: must be an origin"));
+        expect_eq(make_config(values_of(bad, "i", "s")), err("JACKEMAN_BASE_URL: must be an origin"));
     }
     let m = values_of("http://127.0.0.1:18500", "i", "s");
     set m[admins_var] = " Boss@Example.com, ,a@b.c";

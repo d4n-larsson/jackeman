@@ -13,7 +13,7 @@ export function viewProfile() {
   }));
   // The language is kept in this browser; the page reloads in it.
   const language = h("select", { "aria-label": "Språk / Language", onchange: (ev) => {
-    localStorage.setItem("podium-lang", ev.target.value);
+    localStorage.setItem("jackeman-lang", ev.target.value);
     location.reload();
   } }, h("option", { value: "sv", selected: lang === "sv" }, "Svenska"), h("option", { value: "en", selected: lang === "en" }, "English"));
   const snow = h("input", { type: "checkbox", checked: snowOn(), onchange: (ev) => setSnow(ev.target.checked) });

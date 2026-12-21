@@ -1,7 +1,7 @@
 """Writes the Falun 2027 contenders' data:
 - src/migrations/data/0002_skiers.sql, their facts (import/skiers-2026-12.json);
 - src/seed/photos.bin and src/seed/photos.json, their photos (import/photos/FIS_CODE.jpg, already shrunk the
-  way podium shrinks uploads) with the credits in import/photo-credits.json. vo keeps migrations to schema
+  way jackeman shrinks uploads) with the credits in import/photo-credits.json. vo keeps migrations to schema
   and small data (1 MiB), so the program loads this bundle itself, once (seed.vo).
   python3 import/build-skiers-migration.py
 A migration or seed that a database has applied must not change: run this before they are first deployed."""
@@ -22,7 +22,7 @@ schema = open(os.path.join(HERE, "..", "src", "migrations", "podium", "0002_skie
 tables = [l.replace("create table ", "create table if not exists ", 1) for l in schema if l.startswith("create table skiers ")]
 
 out = ["""-- The Falun 2027 contenders: facts from their FIS biographies and English Wikipedia (as of 2026-12-20),
--- as podium shows them on a skier's card (their photos come with the program: seed.vo). It merges with
+-- as jackeman shows them on a skier's card (their photos come with the program: seed.vo). It merges with
 -- what a database has: a skier's facts that exist stay as they are.
 -- The tables it fills, as migrations/podium/0002_skiers.sql makes them: nothing on a database that set has
 -- prepared (it runs first); they let this file be checked on its own."""] + tables

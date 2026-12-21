@@ -25,8 +25,8 @@ app.vo:about pure
 app.vo:fake_exchange pure
 app.vo:header_of pure
 app.vo:health pure
+app.vo:jackeman_app pure
 app.vo:own_group uses clock, serve, entropy
-app.vo:podium_app pure
 app.vo:same_origin_only uses F
 app.vo:season_body pure
 app.vo:send uses clock, serve, entropy
@@ -133,9 +133,9 @@ invites.vo:revoke_invite uses clock, D
 invites.vo:show_invite uses clock, D
 invites.vo:team_of uses D
 invites.vo:valid_invite uses clock, D
-main.vo:main uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_CONTACT", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL"), serve("18500"), entropy
-main.vo:read_settings uses env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_CONTACT", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL")
-main.vo:serve uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_CONTACT", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+main.vo:main uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+main.vo:read_settings uses env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL")
+main.vo:serve uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
 oidc.vo:audience_ok pure
 oidc.vo:check_claims pure
 oidc.vo:good_claims pure

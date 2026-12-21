@@ -357,7 +357,7 @@ export fn react[D: effects](
 }
 
 # GET /ws: the live events of the global board and of the user's groups. The Origin must be exactly
-# PODIUM_BASE_URL: a page on another site could otherwise open the socket with the user's cookie.
+# JACKEMAN_BASE_URL: a page on another site could otherwise open the socket with the user's cookie.
 export fn open_socket[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,

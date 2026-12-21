@@ -363,7 +363,7 @@ export fn web_address(s: str) -> bool {
     return s == "" or text.starts_with(low, "https://") or text.starts_with(low, "http://");
 }
 
-# A picture as podium keeps it: a JPEG that fits 480 by 480, upright, without metadata.
+# A picture as jackeman keeps it: a JPEG that fits 480 by 480, upright, without metadata.
 export fn fit_photo(b: bytes) -> result[bytes] {
     return image.fit(b, 480, 480, "jpeg");
 }

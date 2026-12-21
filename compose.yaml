@@ -1,34 +1,38 @@
-# podium behind Caddy. podium serves only on 127.0.0.1:18500 inside its container (its grant allows
-# nothing else), so Caddy shares podium's network namespace and is the only thing that listens outside.
+# jackeman behind Caddy. jackeman serves only on 127.0.0.1:18500 inside its container (its grant allows
+# nothing else), so Caddy shares jackeman's network namespace and is the only thing that listens outside.
 #
 #   cp .env.example .env    # then fill in the Google client id and secret
 #   docker compose up -d --build
 #
 # Locally the site is http://localhost:8080. For production set SITE_ADDRESS to the domain,
-# PODIUM_BASE_URL to https://that-domain and HTTP_PORT/HTTPS_PORT to 80/443: Caddy gets the certificate.
+# JACKEMAN_BASE_URL to https://that-domain and HTTP_PORT/HTTPS_PORT to 80/443: Caddy gets the certificate.
+
+# The project's name, and so its volumes' (jackeman_data, ...), whatever the folder is called.
+name: jackeman
+
 services:
-  podium:
+  jackeman:
     build:
       context: .
       additional_contexts:
         vo: ${VO_DIR:?set VO_DIR in .env to the directory that holds the vo binary itself (not a symlink)}
-    image: podium
+    image: jackeman
     init: true
     restart: unless-stopped
-    # No privileges it does not need: podium runs as a non-root user and listens on a high port.
+    # No privileges it does not need: jackeman runs as a non-root user and listens on a high port.
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
     environment:
-      PODIUM_BASE_URL: ${PODIUM_BASE_URL:-http://localhost:8080}
-      PODIUM_GOOGLE_CLIENT_ID: ${PODIUM_GOOGLE_CLIENT_ID}
-      PODIUM_GOOGLE_CLIENT_SECRET: ${PODIUM_GOOGLE_CLIENT_SECRET}
-      PODIUM_ADMIN_EMAILS: ${PODIUM_ADMIN_EMAILS:-}
-      PODIUM_CONTACT: ${PODIUM_CONTACT:-}
+      JACKEMAN_BASE_URL: ${JACKEMAN_BASE_URL:-http://localhost:8080}
+      JACKEMAN_GOOGLE_CLIENT_ID: ${JACKEMAN_GOOGLE_CLIENT_ID}
+      JACKEMAN_GOOGLE_CLIENT_SECRET: ${JACKEMAN_GOOGLE_CLIENT_SECRET}
+      JACKEMAN_ADMIN_EMAILS: ${JACKEMAN_ADMIN_EMAILS:-}
+      JACKEMAN_CONTACT: ${JACKEMAN_CONTACT:-}
     volumes:
-      - podium-data:/app/data
-      # The daily backups, in a folder on the host so they outlive the volume (podium's user, 65532, must
+      - data:/app/data
+      # The daily backups, in a folder on the host so they outlive the volume (jackeman's user, 65532, must
       # be able to write it: see the README).
       - ${BACKUP_DIR:-./backups}:/app/data/backups
     ports:
@@ -39,13 +43,13 @@ services:
 
   proxy:
     image: caddy:2
-    network_mode: service:podium
+    network_mode: service:jackeman
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    # restart: sharing podium's network, the proxy must be recreated whenever podium is.
+    # restart: sharing jackeman's network, the proxy must be recreated whenever jackeman is.
     depends_on:
-      podium:
+      jackeman:
         condition: service_started
         restart: true
     environment:
@@ -55,5 +59,5 @@ services:
       - caddy-data:/data
 
 volumes:
-  podium-data:
+  data:
   caddy-data:

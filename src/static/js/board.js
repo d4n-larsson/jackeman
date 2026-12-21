@@ -29,7 +29,7 @@ export function boardTable(board, members) {
 // #/standings: the global standings and each of the user's groups, one tap apart.
 export async function viewStandings() {
   const groups = await api("GET", "/api/groups");
-  let pick = sessionStorage.getItem("podium-standings") || String(session.me.group_id);
+  let pick = sessionStorage.getItem("jackeman-standings") || String(session.me.group_id);
   if (pick !== "global" && !groups.some((g) => String(g.id) === pick)) pick = groups.length ? String(groups[0].id) : "global";
   const chips = h("div", { class: "chips scroll", role: "group", "aria-label": t("Standings") });
   const out = h("div", {});
@@ -37,7 +37,7 @@ export async function viewStandings() {
     chips.replaceChildren(...[...groups.map((g) => [String(g.id), g.name]), ["global", t("Everyone")]].map(([v, text]) =>
       h("button", {
         type: "button", class: v === pick ? "on" : null, "aria-pressed": String(v === pick),
-        onclick: () => { pick = v; sessionStorage.setItem("podium-standings", v); draw(); },
+        onclick: () => { pick = v; sessionStorage.setItem("jackeman-standings", v); draw(); },
       }, text)));
     const [board, group] = await Promise.all([
       api("GET", pick === "global" ? "/api/leaderboard" : `/api/groups/${pick}/leaderboard`),

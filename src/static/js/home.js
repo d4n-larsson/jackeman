@@ -14,7 +14,7 @@ function section(title, name, races, empty, hint) {
 }
 
 function howItWorks(races) {
-  if (localStorage.getItem("podium-howto") || races.some((r) => r.my_bet)) return null;
+  if (localStorage.getItem("jackeman-howto") || races.some((r) => r.my_bet)) return null;
   const card = h("div", { class: "card howto" },
     h("strong", {}, t("How it works")),
     h("ol", {},
@@ -22,7 +22,7 @@ function howItWorks(races) {
       h("li", {}, t("Exact place: 5 points. On the podium, other place: 2 points. Up to 15 a race.")),
       h("li", {}, t("Climb your group's standings. After a race's start you see each other's picks."))));
   card.append(h("button", { type: "button", class: "quiet", onclick: () => {
-    localStorage.setItem("podium-howto", "1");
+    localStorage.setItem("jackeman-howto", "1");
     card.remove();
   } }, t("Got it")));
   return card;

@@ -1,4 +1,4 @@
-// podium's pages: one script per view, hash routes (#/race/7), the JSON API and the /ws events.
+// jackeman's pages: one script per view, hash routes (#/race/7), the JSON API and the /ws events.
 // Everything a user typed is put on the page as text (textContent), never as HTML.
 import { api, h, lang, notice, put, rerender, runCleanups, session, setRouter, show, t } from "./ui.js";
 import { connect, onLiveAlways } from "./live.js";
@@ -107,7 +107,7 @@ async function route() {
 
 function viewSignedOut() {
   if (location.pathname.startsWith("/invite/")) {
-    localStorage.setItem("podium-invite", location.pathname);
+    localStorage.setItem("jackeman-invite", location.pathname);
   }
   show(h("section", { class: "hero" },
     h("h1", {}, t("Bet on the podium of every cross-country race of the World Championships.")),
@@ -122,7 +122,7 @@ function viewSignedOut() {
 
 async function start() {
   if (lang === "en") {
-    document.title = "podium · World Championships cross-country betting";
+    document.title = "jackeman · World Championships cross-country betting";
     nav.setAttribute("aria-label", "Main");
   }
   try {
@@ -131,9 +131,9 @@ async function start() {
     session.me = null;
   }
   if (session.me) {
-    const pending = localStorage.getItem("podium-invite");
+    const pending = localStorage.getItem("jackeman-invite");
     if (pending && !location.pathname.startsWith("/invite/")) {
-      localStorage.removeItem("podium-invite");
+      localStorage.removeItem("jackeman-invite");
       location.replace(pending);
       return;
     }

@@ -40,8 +40,8 @@ export function raceCard(r) {
 // #/races: the season as a calendar (the default) or a list, with filters for men and women.
 export async function viewSchedule() {
   const races = await api("GET", "/api/races");
-  let gender = localStorage.getItem("podium-gender") || "all";
-  let view = localStorage.getItem("podium-races-view") || "calendar";
+  let gender = localStorage.getItem("jackeman-gender") || "all";
+  let view = localStorage.getItem("jackeman-races-view") || "calendar";
   const body = h("div", {});
   const views = h("div", { class: "chips", role: "group", "aria-label": t("View") });
   const genders = h("div", { class: "chips", role: "group", "aria-label": t("Show") });
@@ -50,10 +50,10 @@ export async function viewSchedule() {
   }, text);
   const draw = () => {
     const shown = races.filter((r) => gender === "all" || r.gender === gender);
-    put(views, chip("calendar", view, [icon("calendar"), t("Calendar")], (v) => { view = v; localStorage.setItem("podium-races-view", v); draw(); }),
-      chip("list", view, [icon("races"), t("List")], (v) => { view = v; localStorage.setItem("podium-races-view", v); draw(); }));
+    put(views, chip("calendar", view, [icon("calendar"), t("Calendar")], (v) => { view = v; localStorage.setItem("jackeman-races-view", v); draw(); }),
+      chip("list", view, [icon("races"), t("List")], (v) => { view = v; localStorage.setItem("jackeman-races-view", v); draw(); }));
     put(genders, [["all", "All"], ["men", "Men"], ["women", "Women"]].map(([v, text]) =>
-      chip(v, gender, t(text), (g) => { gender = g; localStorage.setItem("podium-gender", g); draw(); })));
+      chip(v, gender, t(text), (g) => { gender = g; localStorage.setItem("jackeman-gender", g); draw(); })));
     if (view === "calendar") {
       put(body, calendar(shown));
       return;

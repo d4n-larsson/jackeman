@@ -6,7 +6,7 @@ import std.sqlite;
 
 export effects Storage = file.read("data/"), file.write("data/");
 
-export const db_path = "data/podium.db";
+export const db_path = "data/jackeman.db";
 
 # What a request works with: the database, the settings, and a clock tests may fix (0: the real one).
 export record Ctx[D: effects] {

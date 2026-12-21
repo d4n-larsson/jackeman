@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Acceptance check for podium (docs/SPEC.md, "Acceptance").
+"""Acceptance check for jackeman (docs/SPEC.md, "Acceptance").
 
 Copies the project's src/ into a fresh directory with an empty data/, plays Google (a fake identity
-provider on 127.0.0.1:18501, through PODIUM_GOOGLE_AUTH_URL and PODIUM_GOOGLE_TOKEN_URL), starts
-`vo run src/main.vo -- serve` there with PODIUM_BASE_URL=http://127.0.0.1:18500, and drives the API and
+provider on 127.0.0.1:18501, through JACKEMAN_GOOGLE_AUTH_URL and JACKEMAN_GOOGLE_TOKEN_URL), starts
+`vo run src/main.vo -- serve` there with JACKEMAN_BASE_URL=http://127.0.0.1:18500, and drives the API and
 the WebSocket through the session below: settings, sign-in and its checks, sessions, the origin rule,
 the admin routes and the import, betting and its close, scoring and corrections, leaderboards, groups (one
 per user, and everything happens in one) and invites, the chat and its live events, account deletion, the
@@ -41,7 +41,7 @@ PORT = 18500
 GPORT = 18501
 BASE = f"http://127.0.0.1:{PORT}"
 GBASE = f"http://127.0.0.1:{GPORT}"
-CLIENT_ID = "podium-acceptance.apps.googleusercontent.com"
+CLIENT_ID = "jackeman-acceptance.apps.googleusercontent.com"
 CLIENT_SECRET = "acceptance-client-secret-0123456789"
 ADMIN_EMAIL = "admin@example.com"
 SEASON = "2026-27"
@@ -479,10 +479,10 @@ class Service:
 
 
 def base_env(**extra):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PODIUM_")}
-    env.update({"PODIUM_BASE_URL": BASE, "PODIUM_GOOGLE_CLIENT_ID": CLIENT_ID,
-                "PODIUM_GOOGLE_CLIENT_SECRET": CLIENT_SECRET, "PODIUM_ADMIN_EMAILS": f"boss@example.com, {ADMIN_EMAIL}",
-                "PODIUM_GOOGLE_AUTH_URL": GBASE + "/auth", "PODIUM_GOOGLE_TOKEN_URL": GBASE + "/token"})
+    env = {k: v for k, v in os.environ.items() if not k.startswith("JACKEMAN_")}
+    env.update({"JACKEMAN_BASE_URL": BASE, "JACKEMAN_GOOGLE_CLIENT_ID": CLIENT_ID,
+                "JACKEMAN_GOOGLE_CLIENT_SECRET": CLIENT_SECRET, "JACKEMAN_ADMIN_EMAILS": f"boss@example.com, {ADMIN_EMAIL}",
+                "JACKEMAN_GOOGLE_AUTH_URL": GBASE + "/auth", "JACKEMAN_GOOGLE_TOKEN_URL": GBASE + "/token"})
     env.update(extra)
     return env
 
@@ -505,7 +505,7 @@ def settings_steps(tmp):
     report(code == 2 and "usage:" in err, "no command: usage text, exit 2", f"exit {code}: {err}")
     code, err = cli(tmp, ["frobnicate"], base_env())
     report(code == 2 and "usage:" in err, "an unknown command: usage text, exit 2", f"exit {code}: {err}")
-    for name in ("PODIUM_BASE_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET"):
+    for name in ("JACKEMAN_BASE_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET"):
         for value in (None, ""):
             env = base_env()
             if value is None:
@@ -515,10 +515,10 @@ def settings_steps(tmp):
             code, err = cli(tmp, ["serve"], env)
             report(code == 1 and f"error: {name}: not set" in err,
                    f"{name} {'missing' if value is None else 'empty'}: error, exit 1", f"exit {code}: {err}")
-    for bad in ("ftp://podium.example", "https://podium.example/", "https://podium.example/app", "podium.example"):
-        code, err = cli(tmp, ["serve"], base_env(PODIUM_BASE_URL=bad))
-        report(code == 1 and "error: PODIUM_BASE_URL: must be an origin" in err,
-               f"PODIUM_BASE_URL {bad!r}: error, exit 1", f"exit {code}: {err}")
+    for bad in ("ftp://jackeman.example", "https://jackeman.example/", "https://jackeman.example/app", "jackeman.example"):
+        code, err = cli(tmp, ["serve"], base_env(JACKEMAN_BASE_URL=bad))
+        report(code == 1 and "error: JACKEMAN_BASE_URL: must be an origin" in err,
+               f"JACKEMAN_BASE_URL {bad!r}: error, exit 1", f"exit {code}: {err}")
 
 
 # ---------------------------------------------------------------- the session
@@ -597,7 +597,7 @@ def session(tmp, svc):
         claims = good_claims("sub-bad", "bad@example.com", "Bad Claims", ps.get("nonce", ""))
         claims.update(over)
         r = u.finish(ps, claims)
-        report(r.status == 403 and "__Host-podium" not in u.cookies, f"an ID token with a wrong {what}: 403", r)
+        report(r.status == 403 and "__Host-jackeman" not in u.cookies, f"an ID token with a wrong {what}: 403", r)
     u = User("bad")
     _, ps, _ = u.start_sign_in()
     r = u.finish(ps, None, fail=500)
@@ -619,21 +619,21 @@ def session(tmp, svc):
            and form.get("client_secret") == CLIENT_SECRET and form.get("redirect_uri") == BASE + "/auth/google/callback",
            "the code exchange: a form with grant_type, code, redirect_uri, client_id and client_secret", ex)
     loc = r.header("Location") or ""
-    session_cookie = [cookie_attrs(c) for c in r.all("Set-Cookie") if c.startswith("__Host-podium=")]
+    session_cookie = [cookie_attrs(c) for c in r.all("Set-Cookie") if c.startswith("__Host-jackeman=")]
     report(r.status in (302, 303) and loc in ("/", BASE + "/"), "the callback signs in and sends the browser to /",
            f"{r.status} {loc}")
     attrs = session_cookie[0][2] if session_cookie else {}
     report(bool(session_cookie) and attrs.get("httponly") and attrs.get("secure")
            and str(attrs.get("samesite", "")).lower() == "lax" and attrs.get("path") == "/"
            and len(session_cookie[0][1]) >= 22,
-           "the session cookie __Host-podium: HttpOnly, Secure, SameSite=Lax, Path=/, at least 128 bits",
+           "the session cookie __Host-jackeman: HttpOnly, Secure, SameSite=Lax, Path=/, at least 128 bits",
            r.all("Set-Cookie"))
     me = anna.get("/api/me")
     report(me.status == 200 and me.json and me.json.get("nickname") == "Anna" and me.json.get("email") ==
            "anna@example.com" and me.json.get("admin") is False and isinstance(me.json.get("id"), int),
            "GET /api/me: id, nickname from the first word of the name, email, admin false", me)
     anna.id, anna.nickname = (me.json or {}).get("id"), "Anna"
-    token = anna.cookies.get("__Host-podium", "")
+    token = anna.cookies.get("__Host-jackeman", "")
     stored = b""
     for f in glob.glob(os.path.join(tmp, "data", "**", "*"), recursive=True):
         if os.path.isfile(f):
@@ -651,7 +651,7 @@ def session(tmp, svc):
     admin.sign_in("sub-admin", ADMIN_EMAIL.upper(), "Ada Admin")
     me = admin.get("/api/me")
     report(me.status == 200 and me.json and me.json.get("admin") is True,
-           "a user whose email is in PODIUM_ADMIN_EMAILS is an admin (case-insensitive)", me)
+           "a user whose email is in JACKEMAN_ADMIN_EMAILS is an admin (case-insensitive)", me)
 
     names = {"bert": "Bert Berg", "cara": "Cara Carlsson", "dan": "Dan Dahl", "eve": "Eve Ek", "frank": "Frank Fors"}
     for k, name in names.items():
@@ -1245,7 +1245,7 @@ def vo(args, cwd):
     return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
 
-ENV_NAMES = r"PODIUM_(?:BASE_URL|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|ADMIN_EMAILS|GOOGLE_AUTH_URL|GOOGLE_TOKEN_URL)"
+ENV_NAMES = r"JACKEMAN_(?:BASE_URL|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|ADMIN_EMAILS|GOOGLE_AUTH_URL|GOOGLE_TOKEN_URL)"
 ALLOWED = re.compile(r'console|log|clock|entropy|file\.(read|write|delete)\("data/"\)'
                      r'|net\((?:"(?:127\.0\.0\.1|oauth2\.googleapis\.com)"(?:, )?)+\)'
                      r'|serve\("18500"\)|env\((?:"' + ENV_NAMES + r'"(?:, )?)+\)')
@@ -1289,7 +1289,7 @@ def main():
             sys.exit(f"check: port {port} is in use")
         finally:
             s.close()
-    tmp = tempfile.mkdtemp(prefix="podium-check-")
+    tmp = tempfile.mkdtemp(prefix="jackeman-check-")
     svc = None
     try:
         shutil.copytree(os.path.join(PROJECT, "src"), os.path.join(tmp, "src"))

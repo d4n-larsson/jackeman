@@ -1,4 +1,4 @@
-# Sessions: a random token in the __Host-podium cookie, kept only as its hash, valid 30 days.
+# Sessions: a random token in the __Host-jackeman cookie, kept only as its hash, valid 30 days.
 import config;
 import std.crypto;
 import std.http;
@@ -8,7 +8,7 @@ import std.time;
 import std.web;
 import store;
 
-export const cookie_name = "__Host-podium";
+export const cookie_name = "__Host-jackeman";
 
 # The signed-in user, as GET /api/me gives it.
 export record Me {
@@ -63,7 +63,7 @@ export fn signed_in_by[D: effects](ctx: store.Ctx[uses D], headers: list[http.He
     }
 }
 
-# The signed-in user when they are in a group: everything in podium happens within one (admins may set
+# The signed-in user when they are in a group: everything in jackeman happens within one (admins may set
 # up races without). Someone in no group is forbidden until they create one or join one.
 export fn in_group[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[Me]
     uses clock, D {

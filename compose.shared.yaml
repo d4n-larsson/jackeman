@@ -1,15 +1,15 @@
 # On a server where another Caddy already holds ports 80 and 443 and gets the certificates (kvitter's,
-# on the VPS): podium publishes no ports and joins the shared Docker network "edge" as "podium", where
-# that Caddy reaches podium's own proxy on port 80 (plain HTTP inside the network). Turned on with
+# on the VPS): jackeman publishes no ports and joins the shared Docker network "edge" as "jackeman", where
+# that Caddy reaches jackeman's own proxy on port 80 (plain HTTP inside the network). Turned on with
 # COMPOSE_FILE=compose.yaml:compose.shared.yaml in .env; README, "On kvitter's server".
 services:
-  podium:
+  jackeman:
     ports: !reset []
     networks:
       default:
       edge:
         aliases:
-          - podium
+          - jackeman
 
 networks:
   edge:

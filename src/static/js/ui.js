@@ -2,15 +2,15 @@
 import { sv } from "./sv.js";
 
 // The language: Swedish unless the user chose English on their profile.
-export const lang = localStorage.getItem("podium-lang") === "en" ? "en" : "sv";
+export const lang = localStorage.getItem("jackeman-lang") === "en" ? "en" : "sv";
 export const locale = lang === "sv" ? "sv-SE" : "en-GB";
 document.documentElement.lang = lang;
 
 // Falling snow behind the page, unless the user turned it off on their profile (kept in this browser).
-export const snowOn = () => localStorage.getItem("podium-snow") !== "off";
+export const snowOn = () => localStorage.getItem("jackeman-snow") !== "off";
 export function setSnow(on) {
-  if (on) localStorage.removeItem("podium-snow");
-  else localStorage.setItem("podium-snow", "off");
+  if (on) localStorage.removeItem("jackeman-snow");
+  else localStorage.setItem("jackeman-snow", "off");
   document.documentElement.toggleAttribute("data-no-snow", !on);
 }
 setSnow(snowOn());

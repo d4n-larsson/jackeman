@@ -1,10 +1,10 @@
-# podium: World Cup cross-country betting for glory, written in vo
+# jackeman: World Cup cross-country betting for glory, written in vo
 
-You are building `podium` in the vo programming language. Read the language reference first
+You are building `jackeman` in the vo programming language. Read the language reference first
 (`vo reference`), and the standard library documentation as you need it (`vo doc std.web`,
 `vo doc std.security`, `vo doc std.websocket`, ...). Everything you need is in this file.
 
-`podium` is a web service where people bet on the top three of each FIS Cross-Country World Cup race.
+`jackeman` is a web service where people bet on the top three of each FIS Cross-Country World Cup race.
 There is no money: the prize is a place on a leaderboard. People sign in with their Google account, see
 the upcoming races and who starts in them, and pick first, second and third before the start. When the
 results are in, every bet is scored. There is one global leaderboard, and any user can create one group of
@@ -30,17 +30,17 @@ Settings come from the environment:
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `PODIUM_BASE_URL` | the public origin people use, such as `https://podium.example`, with no path; Google redirects back to `PODIUM_BASE_URL/auth/google/callback` | required |
-| `PODIUM_GOOGLE_CLIENT_ID` | the OAuth client id from Google Cloud | required |
-| `PODIUM_GOOGLE_CLIENT_SECRET` | its secret | required |
-| `PODIUM_ADMIN_EMAILS` | comma-separated Google addresses whose users are admins | empty: nobody is |
-| `PODIUM_GOOGLE_AUTH_URL` | where the browser is sent to sign in | `https://accounts.google.com/o/oauth2/v2/auth` |
-| `PODIUM_GOOGLE_TOKEN_URL` | where the service exchanges a code for tokens | `https://oauth2.googleapis.com/token` |
-| `PODIUM_CONTACT` | who runs the service and how to reach them, shown on the privacy page | empty: the page says to ask whoever runs the site |
+| `JACKEMAN_BASE_URL` | the public origin people use, such as `https://jackeman.example`, with no path; Google redirects back to `JACKEMAN_BASE_URL/auth/google/callback` | required |
+| `JACKEMAN_GOOGLE_CLIENT_ID` | the OAuth client id from Google Cloud | required |
+| `JACKEMAN_GOOGLE_CLIENT_SECRET` | its secret | required |
+| `JACKEMAN_ADMIN_EMAILS` | comma-separated Google addresses whose users are admins | empty: nobody is |
+| `JACKEMAN_GOOGLE_AUTH_URL` | where the browser is sent to sign in | `https://accounts.google.com/o/oauth2/v2/auth` |
+| `JACKEMAN_GOOGLE_TOKEN_URL` | where the service exchanges a code for tokens | `https://oauth2.googleapis.com/token` |
+| `JACKEMAN_CONTACT` | who runs the service and how to reach them, shown on the privacy page | empty: the page says to ask whoever runs the site |
 
 The two Google URLs exist so tests can run a fake identity provider on `127.0.0.1`. A required setting that is
-missing or empty is `error: PODIUM_...: not set` on stderr, exit status 1. A base URL that is not
-`http://` or `https://`, has a path, or ends in `/` is `error: PODIUM_BASE_URL: must be an origin`.
+missing or empty is `error: JACKEMAN_...: not set` on stderr, exit status 1. A base URL that is not
+`http://` or `https://`, has a path, or ends in `/` is `error: JACKEMAN_BASE_URL: must be an origin`.
 
 On SIGTERM it stops within 10 seconds with exit status 0: requests it has read are answered, and the chat
 connections are closed.
@@ -56,13 +56,13 @@ variable names above; `serve` scoped to `18500`. No unscoped file, network, env 
 
 OpenID Connect's authorization code flow, with the service as a confidential client:
 
-1. `GET /auth/google` answers 302 to `PODIUM_GOOGLE_AUTH_URL` with `client_id`, `redirect_uri`
-   (`PODIUM_BASE_URL/auth/google/callback`), `response_type=code`, `scope=openid email profile`, and a
+1. `GET /auth/google` answers 302 to `JACKEMAN_GOOGLE_AUTH_URL` with `client_id`, `redirect_uri`
+   (`JACKEMAN_BASE_URL/auth/google/callback`), `response_type=code`, `scope=openid email profile`, and a
    fresh random `state` and `nonce` (at least 128 bits each). It sets a short-lived (10 minutes),
    HttpOnly, Secure, SameSite=Lax cookie that lets the callback check both.
 2. `GET /auth/google/callback?code=...&state=...` checks that `state` is the one in that cookie (else
    400), then POSTs `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id` and
-   `client_secret` as a form to `PODIUM_GOOGLE_TOKEN_URL`. A failed or non-200 exchange is 502.
+   `client_secret` as a form to `JACKEMAN_GOOGLE_TOKEN_URL`. A failed or non-200 exchange is 502.
 3. From the token response it takes `id_token` and reads its claims (the middle part, base64url JSON).
    It received the token directly from the token endpoint over TLS, so OpenID Connect Core 3.1.3.7
    lets it skip the signature; it must still check that `iss` is `https://accounts.google.com` or
@@ -70,7 +70,7 @@ OpenID Connect's authorization code flow, with the service as a confidential cli
    one it sent, and that `email_verified` is true. Any failed check is 403.
 4. The user is found by `sub` (Google's stable id), or created with `email` and `name`. A new user's
    nickname is the first word of `name`, made unique with a number when taken (`Anna`, `Anna 2`).
-5. It starts a session: a random token (at least 128 bits) in a cookie named `__Host-podium` (HttpOnly,
+5. It starts a session: a random token (at least 128 bits) in a cookie named `__Host-jackeman` (HttpOnly,
    Secure, SameSite=Lax, Path=/), valid 30 days, stored as a hash, never in the clear. Then 302 to `/`.
 
 `POST /auth/sign-out` ends the session (204, and the cookie is cleared). A session of a deleted or
@@ -78,8 +78,8 @@ disabled user is no session. Browsers keep Secure cookies on `http://localhost`,
 works without TLS.
 
 Every API request below needs a session (else 401) unless it says otherwise. Every request that changes
-something (POST, PUT, PATCH, DELETE) must also come from the same origin as `PODIUM_BASE_URL` (the
-`Origin` or `Sec-Fetch-Site` header, as std.security's `same_origin` decides with `PODIUM_BASE_URL` as
+something (POST, PUT, PATCH, DELETE) must also come from the same origin as `JACKEMAN_BASE_URL` (the
+`Origin` or `Sec-Fetch-Site` header, as std.security's `same_origin` decides with `JACKEMAN_BASE_URL` as
 the origin setting: a request that sends neither is refused), else 403, before anything else. Admin routes
 are 403 for users who are not admins. A request body is at most 64 KiB (4 MiB for the season import, 16 MB
 for a photo upload), else 413 before it is read as JSON. A photo's source link is empty or an `http://` or
@@ -126,7 +126,7 @@ is, and the race page tells its user so while they can still change it.
 
 ## Leaderboards
 
-A leaderboard ranks users by points in a season, then by exact picks (5-point picks), then by podium
+A leaderboard ranks users by points in a season, then by exact picks (5-point picks), then by jackeman
 picks (2-point picks). Users equal on all three share a rank, and the next rank is skipped. Ties are
 listed by nickname. Users without a scored bet in the season are not on it.
 
@@ -164,7 +164,7 @@ group, for its members only.
 
 New and deleted messages reach every open page of the board's readers at once, over a WebSocket at
 `GET /ws`, signed in by the session cookie (401 without one). Its `Origin` header must be exactly
-`PODIUM_BASE_URL` (403 otherwise: `same_origin` lets every GET through, and a page on another site could
+`JACKEMAN_BASE_URL` (403 otherwise: `same_origin` lets every GET through, and a page on another site could
 otherwise open the socket with the user's cookie). The socket receives the events of the global
 board and of every group the user is a member of, and stops receiving a group's when the user leaves it or
 is removed. A user holds at most 5 sockets at a time (429 beyond), so nobody can take all the server holds.
@@ -204,7 +204,7 @@ the current season. `my_bet` and `my_points` are null when there is no bet or no
 | `DELETE /api/messages/{id}` | 204 |
 | `PUT /api/messages/{id}/reactions` `{emoji, on}` | the user's reaction given (`on` true) or taken back, by anyone who can read the board; `emoji` is one of 👍 ❤️ 😂 😮 😢 🔥 🎉 🥇 (else 400), once per user; 200 `{id, reactions}` |
 | `GET /api/health` | 200 `{"ok": true}` without a session |
-| `GET /api/about` | 200 `{"contact"}` (`PODIUM_CONTACT`) without a session, for the privacy page |
+| `GET /api/about` | 200 `{"contact"}` (`JACKEMAN_CONTACT`) without a session, for the privacy page |
 
 WebSocket events are JSON text messages: `{"kind": "message", "message": {...}}` (the message as the
 board's list gives it), `{"kind": "deleted", "id": 123, "board": "group-7"}` and `{"kind": "reactions", "id": 123,
@@ -254,7 +254,7 @@ picks it on their profile (kept in the browser). The English text is the key of 
 - **Signed out**: what this is, a "Sign in with Google" button, and a link to the privacy page.
 - **Privacy** (`/privacy`, signed in or not): what is stored, the cookies and the browser's storage, who
   sees what, why, how long and how to remove it (including that messages stay after an account is deleted
-  and that backups keep data for 14 days), the user's rights and `PODIUM_CONTACT`. Linked from the profile.
+  and that backups keep data for 14 days), the user's rights and `JACKEMAN_CONTACT`. Linked from the profile.
 - **Backups**: once a day a consistent copy of the database (`VACUUM INTO`) goes to `data/backups/`, the
   newest 14 kept; a failure is reported on stderr and retried an hour later, and the server keeps running.
 - **Races** (the start page): upcoming races of the season, the next one first, with the time in the
@@ -305,8 +305,8 @@ VO=/path/to/vo python3 docs/acceptance/check.py
 ```
 
 copies the project to a fresh directory with an empty `data/`, plays Google itself (a fake identity
-provider on `127.0.0.1:18501`, through the two URL settings), starts `podium` there with
-`PODIUM_BASE_URL=http://127.0.0.1:18500`, and checks the rules above through the API and the WebSocket:
+provider on `127.0.0.1:18501`, through the two URL settings), starts `jackeman` there with
+`JACKEMAN_BASE_URL=http://127.0.0.1:18500`, and checks the rules above through the API and the WebSocket:
 the settings, sign-in and every claim check, sessions, the origin rule, the admin routes and the import,
 betting and its close, scoring and corrections, the leaderboards, groups and invites, the chat and its
 live events, account deletion, the pages and their CSP, a restart, and SIGTERM. Last it checks the tests,
@@ -329,7 +329,7 @@ Write `docs/acceptance.md` as you go: for each step above, what you ran (or clic
 Money or anything of value; email; push notifications; reading race data from FIS or anywhere else;
 languages other than Swedish and English; more than one group owned per user; public groups or a group directory;
 editing messages; reactions other than the eight; images or links rendered in messages; sign-in other than Google; more
-than one `podium` process sharing the database; horizontal scaling.
+than one `jackeman` process sharing the database; horizontal scaling.
 
 ---
 
@@ -340,7 +340,7 @@ is tested against a Python reference implementation kept outside the kit
 (`vo-experiment-oracles/podium/`, run through its `fakevo.py`).
 
 To try it against Google: create an OAuth client of type "Web application" in Google Cloud, add
-`PODIUM_BASE_URL/auth/google/callback` as an authorized redirect URI (`http://localhost:18500/...` works
+`JACKEMAN_BASE_URL/auth/google/callback` as an authorized redirect URI (`http://localhost:18500/...` works
 for local development), and set the three required variables.
 
 Things to record:

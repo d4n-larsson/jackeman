@@ -70,7 +70,7 @@ export async function openCard(fisCode, raceId, actions) {
   const standings = c.standings.map((s) => fact(t("World Cup {kind}", { kind: t(s.discipline) }), t("#{rank} · {points} pts", { rank: s.rank, points: s.points })));
   const picks = c.picks && c.picks.bets
     ? h("div", { class: "picks-bar" },
-      h("span", { class: "muted small" }, t("Picked by podium users")),
+      h("span", { class: "muted small" }, t("Picked by jackeman users")),
       h("strong", {}, t("{n} of {bets} bets", { n: c.picks.first + c.picks.second + c.picks.third, bets: c.picks.bets })),
       h("span", { class: "small" }, `${t("1st")} ${c.picks.first} · ${t("2nd")} ${c.picks.second} · ${t("3rd")} ${c.picks.third}`))
     : null;

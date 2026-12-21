@@ -1,4 +1,4 @@
-# Backups: once a day a consistent copy of the database goes to data/backups/podium-YYYY-MM-DD.db (SQLite's
+# Backups: once a day a consistent copy of the database goes to data/backups/jackeman-YYYY-MM-DD.db (SQLite's
 # VACUUM INTO, safe while the workers write), and only the newest 14 are kept. In Docker the folder is a
 # host directory (compose.yaml), so the copies outlive the database's volume. A backup that fails is
 # reported on stderr and tried again an hour later; the server keeps running.
@@ -13,18 +13,18 @@ const keep = 14;
 const hour_ms = 3600000;
 
 # The file of the day a time falls on (UTC).
-#     backup_name(0) is "podium-1970-01-01.db"
-#     backup_name(86400000 * 365) is "podium-1971-01-01.db"
+#     backup_name(0) is "jackeman-1970-01-01.db"
+#     backup_name(86400000 * 365) is "jackeman-1971-01-01.db"
 export fn backup_name(ms: int) -> str {
-    return "podium-" + slice(time.format_time(ms), 0, 10) + ".db";
+    return "jackeman-" + slice(time.format_time(ms), 0, 10) + ".db";
 }
 
 # Of the files in the folder, the backups to delete: all but the newest `keep` (their names sort by date).
 # Other files are left alone.
-#     to_delete(["podium-2027-02-01.db", "notes.txt", "podium-2027-02-03.db", "podium-2027-02-02.db"], 2) is ["podium-2027-02-01.db"]
-#     to_delete(["podium-2027-02-01.db"], 14) is []
+#     to_delete(["jackeman-2027-02-01.db", "notes.txt", "jackeman-2027-02-03.db", "jackeman-2027-02-02.db"], 2) is ["jackeman-2027-02-01.db"]
+#     to_delete(["jackeman-2027-02-01.db"], 14) is []
 export fn to_delete(names: list[str], keep_count: int) -> list[str] {
-    let backups = filter(names, fn(n) => text.starts_with(n, "podium-") and text.ends_with(n, ".db"));
+    let backups = filter(names, fn(n) => text.starts_with(n, "jackeman-") and text.ends_with(n, ".db"));
     sort(backups);
     if len(backups) <= keep_count {
         return new list[str];

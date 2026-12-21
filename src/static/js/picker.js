@@ -18,7 +18,7 @@ export function picker(race, entries, onDone) {
   let active = null;
   const ranked = entries.some((e) => e.wc_rank !== null && e.wc_rank !== undefined);
   const bibs = entries.some((e) => e.bib !== null);
-  let order = ranked ? (localStorage.getItem("podium-order") || "start") : "start";
+  let order = ranked ? (localStorage.getItem("jackeman-order") || "start") : "start";
 
   const box = h("div", { class: "card picker" });
   const slots = h("div", { class: "podium" });
@@ -106,7 +106,7 @@ export function picker(race, entries, onDone) {
     put(sorter, ranked ? [["start", t(bibs ? "Start order" : "By name")], ["wc", t("World Cup {kind} rank", { kind: t(wcStandings(race.format)) })]].map(([v, text]) =>
       h("button", {
         type: "button", class: v === order ? "on" : null, "aria-pressed": String(v === order),
-        onclick: () => { order = v; localStorage.setItem("podium-order", v); draw(); },
+        onclick: () => { order = v; localStorage.setItem("jackeman-order", v); draw(); },
       }, text)) : []);
     const left = 3 - count();
     hint.textContent = active ? t("Tap a skier for {place}.", { place: PLACES.find(([k]) => k === active)[2] })
