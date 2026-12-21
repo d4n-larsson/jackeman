@@ -140,10 +140,20 @@ function podium(race, byId, ranks) {
       pts === null ? null : h("span", { class: "badge" + (pts ? " good" : "") }, t("{n} points", { n: pts })),
       h("div", { class: "pl" }, place));
   };
+  const swede = race.my_bet.swede === null ? null : byId.get(race.my_bet.swede);
+  const swedePts = ranks && swede ? swedePoints(race, swede.id, ranks) : null;
   return h("div", { class: "card" },
     h("div", { class: "row spread" }, h("strong", {}, t("Your podium")),
       race.my_points === null ? null : h("strong", { class: "score" }, icon("trophy"), " ", t("{n} points", { n: race.my_points }))),
-    h("div", { class: "podium" }, step("second", 2), step("first", 1), step("third", 3)));
+    h("div", { class: "podium" }, step("second", 2), step("first", 1), step("third", 3)),
+    swede ? h("p", { class: "swede-line" }, h("span", { class: "muted" }, t("Best Swede") + ": "), skierName(swede, race),
+      swedePts === null ? null : h("span", { class: "badge" + (swedePts ? " good" : "") }, t("{n} points", { n: swedePts }))) : null);
+}
+
+// The points of a best-Swede pick: 3 when the pick has the best rank among the race's Swedes.
+function swedePoints(race, pick, ranks) {
+  const best = Math.min(...race.swedes.map((id) => ranks.get(id)).filter((r) => typeof r === "number"));
+  return ranks.get(pick) === best ? 3 : 0;
 }
 
 function resultsTable(race, byId) {
@@ -165,11 +175,13 @@ async function groupPicks(race, byId, ranks) {
   const bets = [...new Map(lists.flat().map((b) => [b.user_id, b])).values()]
     .sort((a, b) => (b.points ?? -1) - (a.points ?? -1) || a.nickname.localeCompare(b.nickname));
   const n = (id) => { const e = byId.get(id); return e ? h("span", { class: "skier" }, flag(e.nation), " ", e.name) : t("(gone)"); };
+  const asks = race.swedes.length > 0;
   return [h("h2", {}, icon("groups"), " ", t("Your friends' picks")), bets.length ? h("div", { class: "card scroll" }, h("table", {},
-    h("thead", {}, h("tr", {}, h("th", {}, t("Who")), h("th", {}, t("1st")), h("th", {}, t("2nd")), h("th", {}, t("3rd")),
-      ranks ? h("th", { class: "num" }, t("Points")) : null)),
-    h("tbody", {}, bets.map((b) => h("tr", {}, h("td", {}, b.nickname), h("td", {}, n(b.first)), h("td", {}, n(b.second)),
-      h("td", {}, n(b.third)), ranks ? h("td", { class: "num" }, b.points ?? "–") : null)))))
+    h("thead", {}, h("tr", {}, h("th", {}, t("Who")), ranks ? h("th", { class: "num" }, t("Points")) : null,
+      h("th", {}, t("1st")), h("th", {}, t("2nd")), h("th", {}, t("3rd")), asks ? h("th", {}, t("Best Swede")) : null)),
+    h("tbody", {}, bets.map((b) => h("tr", {}, h("td", {}, b.nickname), ranks ? h("td", { class: "num" }, b.points ?? "–") : null,
+      h("td", {}, n(b.first)), h("td", {}, n(b.second)), h("td", {}, n(b.third)),
+      asks ? h("td", {}, b.swede === null ? "–" : n(b.swede)) : null)))))
     : h("p", { class: "muted" }, t("None of your friends bet on this race."))];
 }
 

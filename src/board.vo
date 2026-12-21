@@ -1,5 +1,6 @@
-# Leaderboards: each user's season totals from their scored bets, ranked.
+# Leaderboards: each user's season totals from their scored bets and championship answers, ranked.
 import calendar;
+import championship;
 import races;
 import scoring;
 import session;
@@ -16,6 +17,7 @@ record ScoredBet {
     first: int;
     second: int;
     third: int;
+    swede: option.Option[int];
 }
 
 # A leaderboard as the API gives it: the first 100 rows and the viewer's own row.
@@ -24,24 +26,30 @@ export record Board {
     me: option.Option[scoring.Row];
 }
 
-# Every user's totals in a season, from their bets on its finished races.
+# Every user's totals in a season: their bets on its finished races, and their championship answers once
+# every race is done.
 export fn season_totals[D: effects](
     ctx: store.Ctx[uses D],
     season: str
 ) -> result[list[scoring.Totals]] uses D {
     let st = sqlite.sql(
-        "select b.user_id, u.nickname, b.race_id, b.first, b.second, b.third from bets b join races r on r.id = b.race_id join users u on u.id = b.user_id where r.season = ? and r.status = 'finished'"
+        "select b.user_id, u.nickname, b.race_id, b.first, b.second, b.third, b.swede from bets b join races r on r.id = b.race_id join users u on u.id = b.user_id where r.season = ? and r.status = 'finished'"
     );
     let bets: list[ScoredBet] = try sqlite.query_as(ctx.db, st, [store.text_v(season)]);
     let ranks = try races.season_ranks(ctx, season);
+    let swedes = try races.season_swedes(ctx, season);
     let totals = new map[int, scoring.Totals];
     for b in bets {
-        let s = scoring.score_bet([b.first, b.second, b.third], get_or(
-            ranks,
-            b.race_id,
-            new map[int, int]
-        ));
+        let s = scoring.score_full(
+            [b.first, b.second, b.third],
+            b.swede,
+            get_or(swedes, b.race_id, new list[int]),
+            get_or(ranks, b.race_id, new map[int, int])
+        );
         scoring.add_score(totals, b.user_id, b.nickname, s);
+    }
+    for p in try championship.season_points(ctx, season) {
+        scoring.add_bonus(totals, p.user_id, p.nickname, p.points);
     }
     return ok(map(keys(totals), fn(k) => totals[k]));
 }

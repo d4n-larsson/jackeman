@@ -490,6 +490,18 @@ label.check > input { display: inline-block; width: 20px; height: 20px; margin: 
 .chips button:hover, a.chip:hover { background: transparent; color: var(--text); }
 .chips button.on, a.chip.on { background: var(--card); color: var(--text); box-shadow: var(--shadow); font-weight: 600; }
 .chips button .icon { margin-right: 6px; }
+/* The best Swede: the race's Swedes as chips that wrap, one of them picked. */
+.swede { margin: 0 0 16px; }
+.swede p { margin: 2px 0 6px; }
+.chips.swede-chips { display: flex; flex-wrap: wrap; border-radius: 16px; }
+.chips.swede-chips button { display: inline-flex; align-items: center; padding: 4px 12px 4px 4px; }
+.chips.swede-chips .avatar.small { width: 26px; height: 26px; margin-right: 8px; }
+.swede-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 0; }
+/* The championship questions. */
+.questions .question { margin: 18px 0; }
+.questions .question label { font-size: 1rem; font-weight: 600; color: var(--text); }
+.questions .question p { margin: 2px 0 8px; }
+.questions select, .questions input[type=number] { width: 100%; max-width: 420px; }
 
 /* ---------------------------------------------------------------- tables */
 

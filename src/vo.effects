@@ -27,11 +27,10 @@ app.vo:header_of pure
 app.vo:health pure
 app.vo:jackeman_app pure
 app.vo:own_group uses clock, serve, entropy
-app.vo:same_origin_only uses F
 app.vo:season_body pure
+app.vo:season_of_nations pure
 app.vo:send uses clock, serve, entropy
 app.vo:sign_up uses clock, entropy
-app.vo:small_bodies uses F
 app.vo:test "a group is 404 for a user who is not a member, on every group route" uses clock, serve, entropy
 app.vo:test "a group's members show how many bets they placed, before any race is scored" uses clock, serve, entropy
 app.vo:test "a nickname changes at most once a day; saving the same one again does not count" uses clock, serve, entropy
@@ -44,6 +43,7 @@ app.vo:test "reactions: one of eight emojis once per user, with the messages, li
 app.vo:test "safety limits: large bodies, reaction bursts, a photo's source, the start after the start, admins moderating groups" uses clock, serve, entropy
 app.vo:test "sign-in: the state must be the cookie's, the ID token is checked, then a session starts" uses clock, serve, entropy
 app.vo:test "the betting close: a bet one millisecond before the start is taken, at the start it is 409" uses clock, serve, entropy
+app.vo:test "the extra questions: the best Swede with the bet, the championship answers until the first start, both in the points" uses clock, serve, entropy
 app.vo:test "the import's standings give a race's entries their World Cup rank, by FIS code" uses clock, serve, entropy
 app.vo:test "the page names its script and style under their version; that version is kept for a year, another is not" uses clock, serve, entropy
 app.vo:test "the rate limit counts messages across boards: the 11th within a minute is 429" uses clock, serve, entropy
@@ -69,11 +69,31 @@ backup.vo:to_delete pure
 bets.vo:check_picks pure
 bets.vo:delete_bet uses clock, D
 bets.vo:put_bet uses clock, D
+bets.vo:swede_v pure
 board.vo:board_of pure
 board.vo:leaderboard uses clock, D
 board.vo:season_totals uses D
 calendar.vo:current_season uses clock, D
 calendar.vo:season_of uses clock, D
+championship.vo:ahead pure
+championship.vo:answer uses clock, D
+championship.vo:answers_of pure
+championship.vo:closes_ms pure
+championship.vo:int_or_null pure
+championship.vo:my_answers uses D
+championship.vo:nations_of uses D
+championship.vo:no_answers pure
+championship.vo:outcome uses D
+championship.vo:outcome_of pure
+championship.vo:placing pure
+championship.vo:points_of pure
+championship.vo:season_points uses D
+championship.vo:settled pure
+championship.vo:show uses clock, D
+championship.vo:skiers_of uses D
+championship.vo:test "championship points: 10 a right answer, 5 for Sweden's medals one off, nothing unanswered" pure
+championship.vo:test "the outcome: individual golds by skier, Sweden's medals with relays, the medal table with ties" pure
+championship.vo:text_or_null pure
 chat.vo:board_group pure
 chat.vo:delete_message uses clock, serve, D
 chat.vo:list_messages uses clock, D
@@ -124,6 +144,8 @@ groups.vo:rename_group uses clock, D
 groups.vo:role_of pure
 groups.vo:show_group uses clock, D
 groups.vo:view_of uses clock, D
+guards.vo:same_origin_only uses F
+guards.vo:small_bodies uses F
 invites.vo:accept_invite uses clock, D
 invites.vo:create_invite uses clock, entropy, D
 invites.vo:list_invites uses clock, D
@@ -161,26 +183,31 @@ pages.vo:versioned pure
 races.vo:betting_open pure
 races.vo:find_bet uses D
 races.vo:find_by_key uses D
-races.vo:items_of pure
-races.vo:list_races uses clock, D
 races.vo:load_entries uses D
 races.vo:load_race uses D
 races.vo:load_results uses D
-races.vo:maybe_bet pure
 races.vo:photo_of pure
 races.vo:picks_list pure
 races.vo:points_of pure
-races.vo:race_item pure
 races.vo:race_view uses clock, D
 races.vo:rank_json pure
 races.vo:rank_of pure
 races.vo:ranks_map pure
 races.vo:season_races uses D
 races.vo:season_ranks uses D
+races.vo:season_swedes uses D
 races.vo:show_race uses clock, D
 races.vo:shown_status pure
 races.vo:started pure
+races.vo:swedes_in pure
+races.vo:swedes_of pure
+schedule.vo:items_of pure
+schedule.vo:list_races uses clock, D
+schedule.vo:maybe_bet pure
+schedule.vo:race_item pure
+scoring.vo:add_bonus pure
 scoring.vo:add_score pure
+scoring.vo:best_rank pure
 scoring.vo:pick_points pure
 scoring.vo:prop "a bet scores 0 to 15, 15 exactly when all three picks are exact; a swap on the podium costs 3 each" pure
 scoring.vo:prop "ranking season totals: ranks start at 1, never fall, and are equal exactly for equal scores" pure
@@ -188,7 +215,10 @@ scoring.vo:rank_rows pure
 scoring.vo:ranks_of pure
 scoring.vo:same_score pure
 scoring.vo:score_bet pure
+scoring.vo:score_full pure
+scoring.vo:swede_points pure
 scoring.vo:test "scoring: a shared rank, dnf and a pick of 1st that finished 3rd" pure
+scoring.vo:test "the best Swede: 3 points for the best-ranked Swede, a shared best counts, nothing when none is ranked" pure
 seasons.vo:bib_of pure
 seasons.vo:check_race pure
 seasons.vo:check_season pure

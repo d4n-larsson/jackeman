@@ -1,11 +1,14 @@
 # Scoring bets and ranking season totals: the rules of "Bets and scores" and "Leaderboards", pure.
 import std.lists;
+import std.option;
 
-# The points of one bet or of a season, with its exact picks (5 points) and podium picks (2 points).
+# The points of one bet or of a season, with its exact picks (5 points), podium picks (2 points) and the
+# points of the extra questions (the best Swede, the championship questions), all of them in points.
 export record Score {
     points: int;
     exact: int;
     podium: int;
+    bonus: int;
 }
 
 # A user's season: their score and how many of their bets were scored.
@@ -15,6 +18,7 @@ export record Totals {
     points: int;
     exact: int;
     podium: int;
+    bonus: int;
     bets: int;
 }
 
@@ -26,6 +30,7 @@ export record Row {
     points: int;
     exact: int;
     podium: int;
+    bonus: int;
     bets: int;
 }
 
@@ -65,7 +70,51 @@ export fn score_bet(picks: list[int], ranks: map[int, int]) -> Score {
             set podium = podium + 1;
         }
     }
-    return new Score { points: points, exact: exact, podium: podium };
+    return new Score { points: points, exact: exact, podium: podium, bonus: 0 };
+}
+
+# The best rank among the race's Swedes (swedes, their entry ids), 0 when none of them is ranked.
+#     best_rank([1, 2], new map[int, int]) is 0
+export fn best_rank(swedes: list[int], ranks: map[int, int]) -> int {
+    var best = 0;
+    for e in swedes {
+        let r = get_or(ranks, e, 0);
+        if r > 0 and (best == 0 or r < best) {
+            set best = r;
+        }
+    }
+    return best;
+}
+
+# The points of a best-Swede pick: 3 when the picked Swede's rank is the best of the race's Swedes (a
+# shared best counts), else 0.
+export fn swede_points(pick: option.Option[int], swedes: list[int], ranks: map[int, int]) -> int {
+    match pick {
+        case some(e) {
+            let best = best_rank(swedes, ranks);
+            if best > 0 and lists.has_item(swedes, e) and get_or(ranks, e, 0) == best {
+                return 3;
+            }
+            return 0;
+        }
+        case none {
+            return 0;
+        }
+    }
+}
+
+# The score of a whole bet: its podium and its best-Swede pick.
+export fn score_full(
+    picks: list[int],
+    swede: option.Option[int],
+    swedes: list[int],
+    ranks: map[int, int]
+) -> Score {
+    let s = score_bet(picks, ranks);
+    let extra = swede_points(swede, swedes, ranks);
+    set s.points = s.points + extra;
+    set s.bonus = extra;
+    return s;
 }
 
 # The totals with one more scored bet of the user.
@@ -77,6 +126,7 @@ export fn add_score(totals: map[int, Totals], user_id: int, nickname: str, s: Sc
             points: 0,
             exact: 0,
             podium: 0,
+            bonus: 0,
             bets: 0
         };
     }
@@ -84,7 +134,20 @@ export fn add_score(totals: map[int, Totals], user_id: int, nickname: str, s: Sc
     set t.points = t.points + s.points;
     set t.exact = t.exact + s.exact;
     set t.podium = t.podium + s.podium;
+    set t.bonus = t.bonus + s.bonus;
     set t.bets = t.bets + 1;
+}
+
+# The totals with points from the championship questions, which are no bet on a race.
+export fn add_bonus(totals: map[int, Totals], user_id: int, nickname: str, points: int) {
+    add_score(totals, user_id, nickname, new Score {
+        points: points,
+        exact: 0,
+        podium: 0,
+        bonus: points
+    });
+    let t = totals[user_id];
+    set t.bets = t.bets - 1;
 }
 
 # The totals ranked: by points, exact picks and podium picks; equals share a rank, the next is skipped;
@@ -114,6 +177,7 @@ export fn rank_rows(totals: list[Totals]) -> list[Row] {
             points: t.points,
             exact: t.exact,
             podium: t.podium,
+            bonus: t.bonus,
             bets: t.bets
         });
     }
@@ -153,7 +217,12 @@ prop "a bet scores 0 to 15, 15 exactly when all three picks are exact; a swap on
     );
     let perfect = ranks_of([a, b, c]);
     expect_eq(score_bet([a, b, c], perfect).points, 15);
-    expect_eq(score_bet([b, a, c], perfect), new Score { points: 9, exact: 1, podium: 2 });
+    expect_eq(score_bet([b, a, c], perfect), new Score {
+        points: 9,
+        exact: 1,
+        podium: 2,
+        bonus: 0
+    });
     expect_eq(score_bet([a, c, b], perfect).points, 9);
     expect_eq(score_bet([c, b, a], perfect).points, 9);
 }
@@ -165,8 +234,18 @@ test "scoring: a shared rank, dnf and a pick of 1st that finished 3rd" {
     set ranks[12] = 2;
     set ranks[13] = 4;
     set ranks[14] = 0;
-    expect_eq(score_bet([12, 11, 10], ranks), new Score { points: 9, exact: 1, podium: 2 });
-    expect_eq(score_bet([10, 11, 12], ranks), new Score { points: 12, exact: 2, podium: 1 });
+    expect_eq(score_bet([12, 11, 10], ranks), new Score {
+        points: 9,
+        exact: 1,
+        podium: 2,
+        bonus: 0
+    });
+    expect_eq(score_bet([10, 11, 12], ranks), new Score {
+        points: 12,
+        exact: 2,
+        podium: 1,
+        bonus: 0
+    });
     expect_eq(score_bet([13, 14, 99], ranks).points, 0);
     expect_eq(pick_points(1, 3), 2);
 }
@@ -182,6 +261,7 @@ prop "ranking season totals: ranks start at 1, never fall, and are equal exactly
             points: abs(x % 5),
             exact: abs(x / 5 % 2),
             podium: abs(x / 10 % 2),
+            bonus: 0,
             bets: 1
         });
     }
@@ -201,4 +281,21 @@ prop "ranking season totals: ranks start at 1, never fall, and are equal exactly
         }
     }
     expect(lists.sum(map(rows, fn(r) => r.user_id)) == lists.sum(map(totals, fn(t) => t.user_id)));
+}
+
+test "the best Swede: 3 points for the best-ranked Swede, a shared best counts, nothing when none is ranked" {
+    let ranks = new map[int, int];
+    set ranks[1] = 9;
+    set ranks[2] = 4;
+    set ranks[3] = 4;
+    set ranks[4] = 0;
+    let swedes = [1, 2, 3, 4];
+    expect_eq(swede_points(option.Option.some(2), swedes, ranks), 3);
+    expect_eq(swede_points(option.Option.some(3), swedes, ranks), 3);
+    expect_eq(swede_points(option.Option.some(1), swedes, ranks), 0);
+    expect_eq(swede_points(option.Option.some(4), swedes, ranks), 0);
+    expect_eq(swede_points(option.Option.none, swedes, ranks), 0);
+    expect_eq(swede_points(option.Option.some(2), [4], ranks), 0);
+    let s = score_full([2, 1, 3], option.Option.some(2), swedes, ranks);
+    expect_eq(s, new Score { points: 3, exact: 0, podium: 0, bonus: 3 });
 }

@@ -20,12 +20,28 @@ function howItWorks(races) {
     h("ol", {},
       h("li", {}, t("Pick first, second and third for a race. You can change your picks until the start.")),
       h("li", {}, t("Exact place: 5 points. On the podium, other place: 2 points. Up to 15 a race.")),
+      h("li", {}, t("Extra points: pick the best Swede in a race (3), and answer the championship questions before the first start (up to 30).")),
       h("li", {}, t("Climb your group's standings. After a race's start you see each other's picks."))));
   card.append(h("button", { type: "button", class: "quiet", onclick: () => {
     localStorage.setItem("jackeman-howto", "1");
     card.remove();
   } }, t("Got it")));
   return card;
+}
+
+// The championship questions: a nudge while they are open, then where they stand.
+function championshipCard(q) {
+  if (!q.closes_ms) return null;
+  const answered = ["golds", "swe_medals", "nation"].filter((k) => q.mine[k] !== null).length;
+  const line = q.open ? (answered === 3 ? t("All three answered. You can change them until the first race starts.")
+    : t("{n} of 3 answered · closes in {time}", { n: answered, time: closesIn(q.closes_ms) }))
+    : q.settled ? t("{n} points from these questions.", { n: q.my_points })
+      : t("Closed. Scored when the last race is done.");
+  return [h("h2", {}, icon("trophy"), " ", t("Championship questions")),
+    h("a", { class: "card", href: "/#/championship" },
+      h("div", { class: "row spread" }, h("strong", {}, t("Most golds, Swedish medals, top nation")),
+        q.open && answered < 3 ? h("span", { class: "badge warn" }, t("answer")) : null),
+      h("div", { class: "muted small" }, line))];
 }
 
 function standing(group, groupBoard, board) {
@@ -40,8 +56,8 @@ function standing(group, groupBoard, board) {
 }
 
 export async function viewHome() {
-  const [races, board, groups] = await Promise.all([
-    api("GET", "/api/races"), api("GET", "/api/leaderboard"), api("GET", "/api/groups"),
+  const [races, board, groups, questions] = await Promise.all([
+    api("GET", "/api/races"), api("GET", "/api/leaderboard"), api("GET", "/api/groups"), api("GET", "/api/championship"),
   ]);
   const group = groups[0];
   const groupBoard = await api("GET", `/api/groups/${group.id}/leaderboard`);
@@ -59,10 +75,12 @@ export async function viewHome() {
     h("p", { class: "group-line" }, h("a", { href: "/#/friends" }, icon("groups"), ` ${group.name}`),
       h("span", { class: "muted" }, " · " + t(group.members === 1 ? "{n} member" : "{n} members", { n: group.members }))),
     howItWorks(races),
+    questions.open ? championshipCard(questions) : null,
     section("Bet now", "clock", toBet, placed.length ? t("You have bet on every open race.") : nothingOpen),
     section("Your bets", "check", placed, null, "You can change them until the start."),
     section("Waiting for results", "races", running, null),
     section("Latest results", "trophy", latest, null),
+    questions.open ? null : championshipCard(questions),
     h("h2", {}, icon("standings"), " ", t("Your standing")), standing(group, groupBoard, board),
     h("p", {}, h("a", { href: "/#/races" }, t("The season's calendar →"))),
   );

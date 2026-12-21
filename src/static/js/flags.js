@@ -122,6 +122,12 @@ function chip(code) {
   return el;
 }
 
+// A nation's name in the user's language, or its code when it has none.
+export function nationName(code) {
+  const name = FLAGS[code] ? FLAGS[code][0] : NAMES[code];
+  return name ? t(name) : code;
+}
+
 // A nation as shown next to a skier: its flag and its code.
 export function nation(code) {
   const el = document.createElement("span");

@@ -12,8 +12,11 @@ const PODIUM_ORDER = [PLACES[1], PLACES[0], PLACES[2]];
 // The picker for an open race; onDone(text) runs after the bet is saved or withdrawn.
 export function picker(race, entries, onDone) {
   const byId = new Map(entries.map((e) => [e.id, e]));
-  const saved = { first: null, second: null, third: null };
+  const saved = { first: null, second: null, third: null, swede: null };
   if (race.my_bet) for (const [k] of PLACES) if (byId.has(race.my_bet[k])) saved[k] = race.my_bet[k];
+  // The best Swede: an optional extra pick among the race's Swedes, in a race that asks it.
+  const swedes = (race.swedes || []).map((id) => byId.get(id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+  if (race.my_bet && swedes.some((e) => e.id === race.my_bet.swede)) saved.swede = race.my_bet.swede;
   const chosen = { ...saved };
   let active = null;
   const ranked = entries.some((e) => e.wc_rank !== null && e.wc_rank !== undefined);
@@ -29,11 +32,12 @@ export function picker(race, entries, onDone) {
   const hint = h("span", { class: "hint" });
   const save = h("button", { type: "button" });
   const status = h("p", { class: "sr", "aria-live": "polite" });
+  const swedeChips = h("div", { class: "chips swede-chips", role: "group", "aria-label": t("Best Swede") });
 
   const placeOf = (id) => PLACES.find(([k]) => chosen[k] === id);
   const nextEmpty = () => (PLACES.find(([k]) => chosen[k] === null) || [null])[0];
   const count = () => PLACES.filter(([k]) => chosen[k] !== null).length;
-  const changed = () => PLACES.some(([k]) => chosen[k] !== saved[k]);
+  const changed = () => PLACES.some(([k]) => chosen[k] !== saved[k]) || chosen.swede !== saved.swede;
   const say = (text) => { status.textContent = text; };
 
   function pick(id) {
@@ -97,6 +101,10 @@ export function picker(race, entries, onDone) {
 
   function draw() {
     put(slots, PODIUM_ORDER.map(slot));
+    put(swedeChips, swedes.map((e) => h("button", {
+      type: "button", class: chosen.swede === e.id ? "on" : null, "aria-pressed": String(chosen.swede === e.id),
+      onclick: () => { chosen.swede = chosen.swede === e.id ? null : e.id; draw(); },
+    }, avatar(e), e.name)));
     const q = query.value.trim().toLowerCase();
     const shown = entries.filter((e) => !q || e.name.toLowerCase().includes(q) || e.nation.toLowerCase() === q
       || e.nation.toLowerCase().startsWith(q) || (e.bib !== null && String(e.bib) === q));
@@ -129,7 +137,12 @@ export function picker(race, entries, onDone) {
     h("strong", {}, t(race.my_bet ? "Your podium" : "Pick your podium")),
     h("p", { class: "muted small" }, t("Tap skiers to fill the podium; tap a place to change it. "
       + "Exact place: 5 points. On the podium, other place: 2.")),
-    slots, query, sorter, list,
+    slots,
+    swedes.length ? h("div", { class: "swede" },
+      h("strong", {}, t("Best Swede")),
+      h("p", { class: "muted small" }, t("Which Swede finishes best? 3 points if you are right. Optional.")),
+      swedeChips) : null,
+    query, sorter, list,
     h("div", { class: "save-bar" }, hint, withdraw, save),
     status);
   draw();

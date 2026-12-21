@@ -4,18 +4,33 @@ import races;
 import session;
 import std.http;
 import std.lists;
+import std.option;
 import std.sqlite;
 import std.web;
 import store;
 
-# ok when the picks are three different entries of the race, else bad_request.
-export fn check_picks(p: races.Picks, entries: list[races.Entry]) -> result[void] {
+# ok when the picks are three different entries of the race and the best Swede, if given, is one of the
+# Swedes the race asks about (swedes); else bad_request.
+export fn check_picks(
+    p: races.Picks,
+    entries: list[races.Entry],
+    swedes: list[int]
+) -> result[void] {
     let ids = map(entries, fn(e) => e.id);
     if not all(races.picks_list(p), fn(x) => lists.has_item(ids, x)) {
         return err("bad_request: every pick must be an entry of this race");
     }
     if p.first == p.second or p.second == p.third or p.first == p.third {
         return err("bad_request: the three picks must be different entries");
+    }
+    match p.swede {
+        case some(e) {
+            if not lists.has_item(swedes, e) {
+                return err("bad_request: the best Swede must be a Swede of this race");
+            }
+        }
+        case none {
+        }
     }
     return ok();
 }
@@ -33,18 +48,30 @@ export fn put_bet[D: effects](
         return err("conflict: betting on this race is closed");
     }
     let picks: races.Picks = try api.parse_body(r.body);
-    try check_picks(picks, entries);
+    try check_picks(picks, entries, races.swedes_of(race, entries));
     let st = sqlite.sql(
-        "insert into bets (user_id, race_id, first, second, third) values (?, ?, ?, ?, ?) on conflict (user_id, race_id) do update set first = excluded.first, second = excluded.second, third = excluded.third"
+        "insert into bets (user_id, race_id, first, second, third, swede) values (?, ?, ?, ?, ?, ?) on conflict (user_id, race_id) do update set first = excluded.first, second = excluded.second, third = excluded.third, swede = excluded.swede"
     );
     let _ = try sqlite.exec(ctx.db, st, [
         store.int_v(me.id),
         store.int_v(race.id),
         store.int_v(picks.first),
         store.int_v(picks.second),
-        store.int_v(picks.third)
+        store.int_v(picks.third),
+        swede_v(picks.swede)
     ]);
     return ok(web.json_reply(200, try races.race_view(ctx, race, me.id)));
+}
+
+fn swede_v(swede: option.Option[int]) -> sqlite.Value {
+    match swede {
+        case some(e) {
+            return store.int_v(e);
+        }
+        case none {
+            return sqlite.Value.null;
+        }
+    }
 }
 
 # DELETE /api/races/{id}/bet: withdraws the bet before the start.

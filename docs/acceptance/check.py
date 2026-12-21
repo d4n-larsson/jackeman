@@ -810,7 +810,7 @@ def session(tmp, svc):
     e = eid["later"]
     r = anna.call("PUT", f"/api/races/{later}/bet", {"first": e[0], "second": e[1], "third": e[2]})
     d = anna.get(f"/api/races/{later}")
-    report(r.status == 200 and d.json and d.json.get("my_bet") == {"first": e[0], "second": e[1], "third": e[2]},
+    report(r.status == 200 and d.json and d.json.get("my_bet") == {"first": e[0], "second": e[1], "third": e[2], "swede": None},
            "PUT a bet: 200, and the race shows it as my_bet", (r, d))
     r = anna.call("PUT", f"/api/races/{later}/bet", {"first": e[3], "second": e[1], "third": e[2]})
     d = anna.get(f"/api/races/{later}")
@@ -854,7 +854,7 @@ def session(tmp, svc):
     report(r.status == 200 and got.get(later_entries[0]["name"], {}).get("id") == e[0]
            and got.get(later_entries[1]["name"], {}).get("id") == e[1] and got.get(later_entries[1]["name"], {}).get("bib") == 42
            and e[3] not in [x["id"] for x in got.values()] and "New Skier" in got
-           and d.json.get("my_bet") == {"first": e[0], "second": e[1], "third": e[3]},
+           and d.json.get("my_bet") == {"first": e[0], "second": e[1], "third": e[3], "swede": None},
            "replacing entries: the same FIS code keeps its id; a bet on a removed entry stays as it was", d)
     rel = [{"name": "Norway I", "nation": "NOR", "bib": 1, "fis_code": None},
            {"name": "Finland I", "nation": "FIN", "bib": 3, "fis_code": None},

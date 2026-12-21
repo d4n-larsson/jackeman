@@ -1,0 +1,429 @@
+# The championship questions: who wins the most individual golds, how many medals Sweden takes, and
+# which nation tops the medal table. Answered once a season until its first race starts, scored once
+# every race of it is finished or cancelled.
+import api;
+import calendar;
+import races;
+import session;
+import standings;
+import std.http;
+import std.lists;
+import std.option;
+import std.sqlite;
+import std.web;
+import store;
+
+# A user's answers, each optional: the FIS code of the skier with the most individual golds, Sweden's
+# medals, and the nation on top of the medal table.
+export record Answers {
+    golds: option.Option[str];
+    swe_medals: option.Option[int];
+    nation: option.Option[str];
+}
+
+# What the finished races say: the skiers with the most individual golds (all of them on a tie, none
+# before a gold), Sweden's medals, and the nations on top of the medal table (by golds, then silvers,
+# then bronzes; all of them on a tie, none before a medal).
+export record Outcome {
+    golds: list[str];
+    swe_medals: int;
+    nations: list[str];
+}
+
+# A medal: a ranked entry of a finished race.
+export record Placing {
+    format: str;
+    nation: str;
+    fis_code: option.Option[str];
+    rank: str;
+}
+
+export record Skier {
+    fis_code: str;
+    name: str;
+    nation: str;
+}
+
+record NationRow {
+    nation: str;
+}
+
+record AnswerRow {
+    user_id: int;
+    nickname: str;
+    golds: option.Option[str];
+    swe_medals: option.Option[int];
+    nation: option.Option[str];
+}
+
+# A user's championship points.
+export record UserPoints {
+    user_id: int;
+    nickname: str;
+    points: int;
+}
+
+# The questions as GET /api/championship gives them.
+export record Questions {
+    # the first race's start (0 when the season has none): the answers close then
+    closes_ms: int;
+    open: bool;
+    # every race finished or cancelled: the outcome is final and scored
+    settled: bool;
+    skiers: list[Skier];
+    nations: list[str];
+    mine: Answers;
+    outcome: Outcome;
+    my_points: option.Option[int];
+}
+
+const placings_sql = "select r.format, e.nation, e.fis_code, x.rank from results x join races r on r.id = x.race_id join entries e on e.id = x.entry_id where r.season = ? and r.status = 'finished'";
+
+# The outcome of a season's placings.
+export fn outcome_of(placings: list[Placing]) -> Outcome {
+    let golds = new map[str, int];
+    let medals = new map[str, list[int]];
+    var swe = 0;
+    for p in placings {
+        let rank = races.rank_of(p.rank);
+        if rank < 1 or rank > 3 {
+            continue;
+        }
+        if not has(medals, p.nation) {
+            set medals[p.nation] = [0, 0, 0];
+        }
+        set medals[p.nation][rank - 1] = medals[p.nation][rank - 1] + 1;
+        if p.nation == "SWE" {
+            set swe = swe + 1;
+        }
+        match p.fis_code {
+            case some(code) {
+                if rank == 1 and standings.discipline_of(p.format) != "" {
+                    set golds[code] = get_or(golds, code, 0) + 1;
+                }
+            }
+            case none {
+            }
+        }
+    }
+    var most = 0;
+    for k in keys(golds) {
+        if golds[k] > most {
+            set most = golds[k];
+        }
+    }
+    var top = new list[str];
+    for n in keys(medals) {
+        if len(top) == 0 or ahead(medals[n], medals[top[0]]) {
+            set top = [n];
+        } else if medals[n] == medals[top[0]] {
+            push(top, n);
+        }
+    }
+    sort(top);
+    let most_golds = most;
+    let best = filter(keys(golds), fn(k) => golds[k] == most_golds);
+    sort(best);
+    return new Outcome { golds: best, swe_medals: swe, nations: top };
+}
+
+# Whether medals a ([golds, silvers, bronzes]) rank above b in a medal table.
+#     ahead([1, 0, 0], [0, 5, 5]) is true
+#     ahead([1, 2, 0], [1, 1, 9]) is true
+#     ahead([1, 1, 1], [1, 1, 1]) is false
+fn ahead(a: list[int], b: list[int]) -> bool {
+    for i in [0, 1, 2] {
+        if a[i] != b[i] {
+            return a[i] > b[i];
+        }
+    }
+    return false;
+}
+
+# The points of answers given the final outcome: 10 for the skier with the most golds (a shared most
+# counts), 10 for Sweden's medals exactly or 5 when one off, 10 for the nation on top (a shared top
+# counts).
+export fn points_of(a: Answers, o: Outcome) -> int {
+    var points = 0;
+    match a.golds {
+        case some(code) {
+            if lists.has_item(o.golds, code) {
+                set points = points + 10;
+            }
+        }
+        case none {
+        }
+    }
+    match a.swe_medals {
+        case some(n) {
+            if n == o.swe_medals {
+                set points = points + 10;
+            } else if abs(n - o.swe_medals) == 1 {
+                set points = points + 5;
+            }
+        }
+        case none {
+        }
+    }
+    match a.nation {
+        case some(code) {
+            if lists.has_item(o.nations, code) {
+                set points = points + 10;
+            }
+        }
+        case none {
+        }
+    }
+    return points;
+}
+
+# When the answers close: the start of the season's first race that is not cancelled (0 for none).
+export fn closes_ms(season_races: list[races.Race]) -> int {
+    var first = 0;
+    for r in season_races {
+        if r.status != "cancelled" and (first == 0 or r.start_ms < first) {
+            set first = r.start_ms;
+        }
+    }
+    return first;
+}
+
+# Whether the outcome is final: every race finished or cancelled, and one finished at least.
+export fn settled(season_races: list[races.Race]) -> bool {
+    return any(season_races, fn(r) => r.status == "finished") and all(season_races, fn(r) => r.status == "finished" or r.status == "cancelled");
+}
+
+fn outcome[D: effects](ctx: store.Ctx[uses D], season: str) -> result[Outcome] uses D {
+    let placings: list[Placing] = try sqlite.query_as(ctx.db, sqlite.sql(placings_sql), [
+        store.text_v(season)
+    ]);
+    return ok(outcome_of(placings));
+}
+
+# Every user's championship points in a season: none until it is settled, and only users with points.
+export fn season_points[D: effects](ctx: store.Ctx[uses D], season: str) -> result[list[UserPoints]]
+    uses D {
+    if not settled(try races.season_races(ctx, season)) {
+        return ok(new list[UserPoints]);
+    }
+    let o = try outcome(ctx, season);
+    let st = sqlite.sql(
+        "select a.user_id, u.nickname, a.golds, a.swe_medals, a.nation from season_bets a join users u on u.id = a.user_id where a.season = ?"
+    );
+    let rows: list[AnswerRow] = try sqlite.query_as(ctx.db, st, [store.text_v(season)]);
+    let out = new list[UserPoints];
+    for row in rows {
+        let points = points_of(answers_of(row), o);
+        if points > 0 {
+            push(out, new UserPoints {
+                user_id: row.user_id,
+                nickname: row.nickname,
+                points: points
+            });
+        }
+    }
+    return ok(out);
+}
+
+fn answers_of(row: AnswerRow) -> Answers {
+    return new Answers { golds: row.golds, swe_medals: row.swe_medals, nation: row.nation };
+}
+
+fn no_answers() -> Answers {
+    return new Answers {
+        golds: option.Option.none,
+        swe_medals: option.Option.none,
+        nation: option.Option.none
+    };
+}
+
+fn my_answers[D: effects](ctx: store.Ctx[uses D], user_id: int, season: str) -> result[Answers]
+    uses D {
+    let st = sqlite.sql(
+        "select a.user_id, u.nickname, a.golds, a.swe_medals, a.nation from season_bets a join users u on u.id = a.user_id where a.user_id = ? and a.season = ?"
+    );
+    let rows: list[AnswerRow] = try sqlite.query_as(ctx.db, st, [
+        store.int_v(user_id),
+        store.text_v(season)
+    ]);
+    if len(rows) == 0 {
+        return ok(no_answers());
+    }
+    return ok(answers_of(rows[0]));
+}
+
+# The skiers of the season's individual races, by name: the choices for the most golds.
+fn skiers_of[D: effects](ctx: store.Ctx[uses D], season: str) -> result[list[Skier]] uses D {
+    let st = sqlite.sql(
+        "select e.fis_code, min(e.name) as name, min(e.nation) as nation from entries e join races r on r.id = e.race_id where r.season = ? and e.fis_code is not null and r.format not in ('relay', 'team_sprint') group by e.fis_code order by name"
+    );
+    return sqlite.query_as(ctx.db, st, [store.text_v(season)]);
+}
+
+# The nations of the season's entries: the choices for the top of the medal table.
+fn nations_of[D: effects](ctx: store.Ctx[uses D], season: str) -> result[list[str]] uses D {
+    let st = sqlite.sql(
+        "select distinct e.nation from entries e join races r on r.id = e.race_id where r.season = ? order by e.nation"
+    );
+    let rows: list[NationRow] = try sqlite.query_as(ctx.db, st, [store.text_v(season)]);
+    return ok(map(rows, fn(n) => n.nation));
+}
+
+# GET /api/championship?season=: the questions, the user's answers, the outcome so far, and the user's
+# points once it is settled.
+export fn show[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.in_group(ctx, r);
+    let season = try calendar.season_of(ctx, r);
+    let season_races = try races.season_races(ctx, season);
+    let closes = closes_ms(season_races);
+    let done = settled(season_races);
+    let mine = try my_answers(ctx, me.id, season);
+    let o = try outcome(ctx, season);
+    var my_points: option.Option[int] = option.Option.none;
+    if done {
+        set my_points = option.Option.some(points_of(mine, o));
+    }
+    return ok(web.json_reply(200, new Questions {
+        closes_ms: closes,
+        open: store.now(ctx) < closes,
+        settled: done,
+        skiers: try skiers_of(ctx, season),
+        nations: try nations_of(ctx, season),
+        mine: mine,
+        outcome: o,
+        my_points: my_points
+    }));
+}
+
+# PUT /api/championship?season= {golds, swe_medals, nation}: saves the user's answers until the first
+# race starts; each must be one of the choices (Sweden's medals 0 to 3 a race), or null.
+export fn answer[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.in_group(ctx, r);
+    let season = try calendar.season_of(ctx, r);
+    let season_races = try races.season_races(ctx, season);
+    if store.now(ctx) >= closes_ms(season_races) {
+        return err("conflict: the championship questions are closed");
+    }
+    let a: Answers = try api.parse_body(r.body);
+    match a.golds {
+        case some(code) {
+            if not any(try skiers_of(ctx, season), fn(s) => s.fis_code == code) {
+                return err("bad_request: golds must be a skier of the season's individual races");
+            }
+        }
+        case none {
+        }
+    }
+    match a.swe_medals {
+        case some(n) {
+            if n < 0 or n > 3 * len(season_races) {
+                return err("bad_request: swe_medals must be from 0 to 3 a race");
+            }
+        }
+        case none {
+        }
+    }
+    match a.nation {
+        case some(code) {
+            if not lists.has_item(try nations_of(ctx, season), code) {
+                return err("bad_request: nation must be a nation of the season's entries");
+            }
+        }
+        case none {
+        }
+    }
+    let st = sqlite.sql(
+        "insert into season_bets (user_id, season, golds, swe_medals, nation) values (?, ?, ?, ?, ?) on conflict (user_id, season) do update set golds = excluded.golds, swe_medals = excluded.swe_medals, nation = excluded.nation"
+    );
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.int_v(me.id),
+        store.text_v(season),
+        text_or_null(a.golds),
+        int_or_null(a.swe_medals),
+        text_or_null(a.nation)
+    ]);
+    return show(ctx, r, vars);
+}
+
+fn text_or_null(x: option.Option[str]) -> sqlite.Value {
+    match x {
+        case some(v) {
+            return store.text_v(v);
+        }
+        case none {
+            return sqlite.Value.null;
+        }
+    }
+}
+
+fn int_or_null(x: option.Option[int]) -> sqlite.Value {
+    match x {
+        case some(v) {
+            return store.int_v(v);
+        }
+        case none {
+            return sqlite.Value.null;
+        }
+    }
+}
+
+fn placing(race_format: str, nation: str, code: str, rank: str) -> Placing {
+    var fis: option.Option[str] = option.Option.none;
+    if code != "" {
+        set fis = option.Option.some(code);
+    }
+    return new Placing { format: race_format, nation: nation, fis_code: fis, rank: rank };
+}
+
+test "the outcome: individual golds by skier, Sweden's medals with relays, the medal table with ties" {
+    let o = outcome_of([
+        placing("sprint", "NOR", "K", "1"),
+        placing("sprint", "SWE", "A", "2"),
+        placing("sprint", "SWE", "B", "3"),
+        placing("sprint", "FIN", "C", "4"),
+        placing("distance", "SWE", "A", "1"),
+        placing("distance", "NOR", "K", "2"),
+        placing("distance", "NOR", "N", "dnf"),
+        placing("relay", "NOR", "", "1"),
+        placing("relay", "SWE", "", "2")
+    ]);
+    expect_eq(o.golds, ["A", "K"]);
+    expect_eq(o.swe_medals, 4);
+    expect_eq(o.nations, ["NOR"]);
+    let tie = outcome_of([placing("sprint", "NOR", "K", "1"), placing("sprint", "SWE", "A", "1")]);
+    expect_eq(tie.nations, ["NOR", "SWE"]);
+    let none = outcome_of(new list[Placing]);
+    expect_eq(none.golds, new list[str]);
+    expect_eq(none.nations, new list[str]);
+}
+
+test "championship points: 10 a right answer, 5 for Sweden's medals one off, nothing unanswered" {
+    let o = new Outcome { golds: ["A", "K"], swe_medals: 4, nations: ["NOR"] };
+    let all_right = new Answers {
+        golds: option.Option.some("K"),
+        swe_medals: option.Option.some(4),
+        nation: option.Option.some("NOR")
+    };
+    expect_eq(points_of(all_right, o), 30);
+    let close = new Answers {
+        golds: option.Option.some("C"),
+        swe_medals: option.Option.some(3),
+        nation: option.Option.some("SWE")
+    };
+    expect_eq(points_of(close, o), 5);
+    let far = new Answers {
+        golds: option.Option.none,
+        swe_medals: option.Option.some(6),
+        nation: option.Option.none
+    };
+    expect_eq(points_of(far, o), 0);
+    expect_eq(points_of(no_answers(), o), 0);
+}

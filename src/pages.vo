@@ -13,6 +13,7 @@ const index_html = embed("static/index.html");
 const admin_js = embed("static/js/admin.js");
 const board_js = embed("static/js/board.js");
 const calendar_js = embed("static/js/calendar.js");
+const championship_js = embed("static/js/championship.js");
 const chat_js = embed("static/js/chat.js");
 const course_js = embed("static/js/course.js");
 const flags_js = embed("static/js/flags.js");
@@ -44,6 +45,7 @@ export fn version() -> str {
         admin_js,
         board_js,
         calendar_js,
+        championship_js,
         chat_js,
         course_js,
         flags_js,
@@ -100,6 +102,9 @@ fn module_named(name: str) -> result[str] {
         }
         case "calendar.js" {
             return ok(calendar_js);
+        }
+        case "championship.js" {
+            return ok(championship_js);
         }
         case "chat.js" {
             return ok(chat_js);

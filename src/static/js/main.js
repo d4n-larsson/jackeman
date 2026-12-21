@@ -6,6 +6,7 @@ import { viewHome } from "./home.js";
 import { viewRace, viewSchedule } from "./races.js";
 import { viewStandings } from "./board.js";
 import { viewChat } from "./chat.js";
+import { viewChampionship } from "./championship.js";
 import { viewGroup, viewInvite, viewWelcome } from "./groups.js";
 import { viewProfile } from "./profile.js";
 import { viewPrivacy } from "./privacy.js";
@@ -60,6 +61,7 @@ const routes = [
   [/^#\/races$/, () => viewSchedule()],
   [/^#\/race\/(\d+)$/, (m) => viewRace(+m[1])],
   [/^#\/standings$/, () => viewStandings()],
+  [/^#\/championship$/, () => viewChampionship()],
   [/^#\/friends$/, () => viewGroup(session.me.group_id)],
   [/^#\/groups?(\/\d+)?$/, () => location.replace("/#/friends")],
   [/^#\/chat$/, () => viewChat(false)],

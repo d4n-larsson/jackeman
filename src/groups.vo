@@ -63,6 +63,7 @@ record MemberBet {
     first: int;
     second: int;
     third: int;
+    swede: option.Option[int];
 }
 
 record MemberBetOut {
@@ -71,6 +72,7 @@ record MemberBetOut {
     first: int;
     second: int;
     third: int;
+    swede: option.Option[int];
     points: option.Option[int];
 }
 
@@ -339,6 +341,7 @@ export fn member_totals(
                 points: 0,
                 exact: 0,
                 podium: 0,
+                bonus: 0,
                 bets: 0
             });
         }
@@ -375,13 +378,14 @@ export fn race_bets[D: effects](
         return err("conflict: nobody sees another's picks before the start");
     }
     let st = sqlite.sql(
-        "select b.user_id, u.nickname, b.first, b.second, b.third from bets b join members m on m.user_id = b.user_id and m.group_id = ? join users u on u.id = b.user_id where b.race_id = ? order by u.nick_key"
+        "select b.user_id, u.nickname, b.first, b.second, b.third, b.swede from bets b join members m on m.user_id = b.user_id and m.group_id = ? join users u on u.id = b.user_id where b.race_id = ? order by u.nick_key"
     );
     let bets: list[MemberBet] = try sqlite.query_as(ctx.db, st, [
         store.int_v(t.id),
         store.int_v(race.id)
     ]);
     let ranks = races.ranks_map(try races.load_results(ctx, race.id));
+    let swedes = races.swedes_of(race, try races.load_entries(ctx, race.id));
     let out = map(
         bets,
         fn(b) => new MemberBetOut {
@@ -390,14 +394,17 @@ export fn race_bets[D: effects](
             first: b.first,
             second: b.second,
             third: b.third,
+            swede: b.swede,
             points: races.points_of(
                 race,
                 option.Option.some(new races.Picks {
                     first: b.first,
                     second: b.second,
-                    third: b.third
+                    third: b.third,
+                    swede: b.swede
                 }),
-                ranks
+                ranks,
+                swedes
             )
         }
     );

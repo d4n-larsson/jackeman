@@ -8,7 +8,7 @@ export function boardTable(board, members) {
   const mine = board.me ? board.me.user_id : (session.me ? session.me.id : null);
   const row = (r) => h("tr", { class: r.user_id === mine ? "mine" : null },
     h("td", { class: "num" }, r.rank), h("td", {}, r.nickname), h("td", { class: "num" }, r.points),
-    h("td", { class: "num" }, r.exact), h("td", { class: "num" }, r.podium),
+    h("td", { class: "num" }, r.exact), h("td", { class: "num" }, r.podium), h("td", { class: "num" }, r.bonus),
     placed ? h("td", { class: "num" }, placed.get(r.user_id) ?? "–") : null, h("td", { class: "num" }, r.bets));
   const rows = board.rows.map(row);
   if (board.me && !board.rows.some((r) => r.user_id === board.me.user_id)) rows.push(row(board.me));
@@ -16,6 +16,7 @@ export function boardTable(board, members) {
     h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, t("Name")), h("th", { class: "num" }, t("Points")),
       h("th", { class: "num", title: t("exact picks: 5 points each") }, t("Exact")),
       h("th", { class: "num", title: t("on the podium in another place: 2 points each") }, t("Podium")),
+      h("th", { class: "num", title: t("points from the best Swede and the championship questions") }, t("Bonus")),
       placed ? h("th", { class: "num", title: t("bets placed this season, races still to come included") }, t("Placed")) : null,
       h("th", { class: "num", title: t("bets on finished races") }, t("Scored")))),
     h("tbody", {}, rows));

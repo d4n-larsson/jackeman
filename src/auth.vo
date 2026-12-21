@@ -220,6 +220,7 @@ fn delete_user[D: effects](ctx: store.Ctx[uses D], user_id: int) -> result[void]
     for st in [
         sqlite.sql("delete from members where user_id = ?"),
         sqlite.sql("delete from bets where user_id = ?"),
+        sqlite.sql("delete from season_bets where user_id = ?"),
         sqlite.sql("delete from sessions where user_id = ?"),
         sqlite.sql("delete from reactions where user_id = ?"),
         sqlite.sql("update messages set author_id = null where author_id = ?"),

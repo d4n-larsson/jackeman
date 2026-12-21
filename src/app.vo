@@ -4,12 +4,15 @@ import api;
 import auth;
 import bets;
 import board;
+import championship;
 import chat;
 import config;
 import groups;
+import guards;
 import invites;
 import pages;
 import races;
+import schedule;
 import seasons;
 import session;
 import skiers;
@@ -53,39 +56,6 @@ fn health[D: effects](
     return ok(web.json_reply(200, new Health { ok: true }));
 }
 
-# A request that changes something must come from JACKEMAN_BASE_URL (Origin or Sec-Fetch-Site, as
-# std.security decides), else 403 before anything else.
-fn same_origin_only[D: effects, F: effects](
-    ctx: store.Ctx[uses D],
-    r: http.Request,
-    next: fn(http.Request) -> http.Response uses F
-) -> http.Response uses F {
-    let site = option.or_else(http.request_header(r, "Sec-Fetch-Site"), "");
-    let origin = option.or_else(http.request_header(r, "Origin"), "");
-    let host = option.or_else(http.request_header(r, "Host"), "");
-    if not security.same_origin(r.method, site, origin, host, ctx.cfg.base) {
-        return web.problem_reply(403, "a change must come from the service's own pages");
-    }
-    return next(r);
-}
-
-# Request bodies the API reads as JSON stay small: 64 KiB, 4 MiB for the season import (a whole season);
-# a photo upload has its own limit on its route. A larger body is 413 before it is parsed.
-fn small_bodies[D: effects, F: effects](
-    ctx: store.Ctx[uses D],
-    r: http.Request,
-    next: fn(http.Request) -> http.Response uses F
-) -> http.Response uses F {
-    var limit = 65536;
-    if r.path == "/api/admin/import" {
-        set limit = 4194304;
-    }
-    if len(r.body) > limit {
-        return web.problem_reply(413, "the request is too large");
-    }
-    return next(r);
-}
-
 # The application; exchange trades a sign-in code for the token endpoint's answer (tests replace it).
 export fn jackeman_app[D: effects, X: effects](
     exchange: fn(config.Config, str) -> result[str] uses X
@@ -102,7 +72,7 @@ export fn jackeman_app[D: effects, X: effects](
         web.on_request("GET", "/api/me", auth.get_me),
         web.on_request("PATCH", "/api/me", auth.patch_me),
         web.on_request("DELETE", "/api/me", auth.delete_me),
-        web.on_request("GET", "/api/races", races.list_races),
+        web.on_request("GET", "/api/races", schedule.list_races),
         web.on_request("GET", "/api/races/{id}", races.show_race),
         web.on_request("PUT", "/api/races/{id}/bet", bets.put_bet),
         web.on_request("DELETE", "/api/races/{id}/bet", bets.delete_bet),
@@ -132,6 +102,8 @@ export fn jackeman_app[D: effects, X: effects](
         web.on_request("DELETE", "/api/admin/races/{id}/course", admin.delete_course),
         web.on_request("POST", "/api/admin/races/{id}/cancel", admin.cancel_race),
         web.on_request("POST", "/api/admin/import", admin.import_season),
+        web.on_request("GET", "/api/championship", championship.show),
+        web.on_request("PUT", "/api/championship", championship.answer),
         web.on_request("GET", "/api/skiers/{fis_code}", skiers.show_skier),
         web.on_request("GET", "/api/skiers/{fis_code}/photo", skiers.show_photo),
         web.on_upload("PUT", "/api/admin/skiers/{fis_code}/photo", 16000000, skiers.upload_photo),
@@ -147,11 +119,11 @@ export fn jackeman_app[D: effects, X: effects](
     ];
     let guard = new web.Step[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
         prefix: "/",
-        run: fn(ctx, r, next) => same_origin_only(ctx, r, next)
+        run: fn(ctx, r, next) => guards.same_origin_only(ctx, r, next)
     };
     let limit = new web.Step[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
         prefix: "/",
-        run: fn(ctx, r, next) => small_bodies(ctx, r, next)
+        run: fn(ctx, r, next) => guards.small_bodies(ctx, r, next)
     };
     return new web.App[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
         routes: routes,
@@ -204,13 +176,22 @@ fn own_group(ctx: store.Ctx, token: str, name: str) uses clock, serve, entropy {
 }
 
 fn season_body(start: int, entries: int) -> str {
+    let nations = new list[str];
+    for _ in 0..entries {
+        push(nations, "NOR");
+    }
+    return season_of_nations(start, nations);
+}
+
+# A season of one race at start whose entries are of these nations, with FIS codes F0, F1, ...
+fn season_of_nations(start: int, nations: list[str]) -> str {
     let es = new list[startlist.EntryIn];
-    for i in 0..entries {
+    for i, n in nations {
         push(es, new startlist.EntryIn {
             name: "Skier " + str(i),
-            nation: "NOR",
+            nation: n,
             bib: option.Option.some(i + 1),
-            fis_code: option.Option.none
+            fis_code: option.Option.some("F" + str(i))
         });
     }
     let race = new seasons.RaceIn {
@@ -323,6 +304,58 @@ test "a state-changing request from another origin is 403, before anything else"
     expect_eq(send(ctx, "GET", "/api/me", "", "not-a-session").status, 401);
 }
 
+test "the extra questions: the best Swede with the bet, the championship answers until the first start, both in the points"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let ada = sign_up(ctx, "Ada", "admin@example.com");
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    let bert = sign_up(ctx, "Bert", "bert@example.com");
+    own_group(ctx, anna, "Team Anna");
+    own_group(ctx, bert, "Team Bert");
+    let start = 5000000;
+    let body = season_of_nations(start, ["NOR", "SWE", "SWE", "SWE"]);
+    expect_eq(send(ctx, "POST", "/api/admin/import", body, ada).status, 200);
+    set ctx.fixed_now = start - 1;
+    expect(text.contains(send(ctx, "GET", "/api/races/1", "", anna).body, `"swedes":[2,3,4]`));
+    let norwegian = `{"first": 4, "second": 1, "third": 2, "swede": 1}`;
+    expect_eq(send(ctx, "PUT", "/api/races/1/bet", norwegian, anna).status, 400);
+    let bet = `{"first": 4, "second": 1, "third": 2, "swede": 4}`;
+    expect_eq(send(ctx, "PUT", "/api/races/1/bet", bet, anna).status, 200);
+    let plain = `{"first": 1, "second": 2, "third": 3}`;
+    expect_eq(send(ctx, "PUT", "/api/races/1/bet", plain, bert).status, 200);
+    let open = send(ctx, "GET", "/api/championship", "", anna).body;
+    expect(text.contains(open, `"closes_ms":5000000,"open":true,"settled":false`));
+    for bad in [`{"golds": "X"}`, `{"swe_medals": 4}`, `{"nation": "XXX"}`] {
+        expect_eq(send(ctx, "PUT", "/api/championship", bad, anna).status, 400);
+    }
+    let answers = `{"golds": "F3", "swe_medals": 2, "nation": "SWE"}`;
+    expect_eq(send(ctx, "PUT", "/api/championship", answers, anna).status, 200);
+    expect_eq(send(ctx, "PUT", "/api/championship", `{"nation": "NOR"}`, bert).status, 200);
+    set ctx.fixed_now = start;
+    expect_eq(send(ctx, "PUT", "/api/championship", `{"nation": "SWE"}`, bert).status, 409);
+    let results = `[{"entry_id": 4, "rank": 1}, {"entry_id": 1, "rank": 2}, {"entry_id": 2, "rank": 3}, {"entry_id": 3, "rank": "dnf"}]`;
+    expect_eq(send(ctx, "PUT", "/api/admin/races/1/results", results, ada).status, 200);
+    expect(text.contains(send(ctx, "GET", "/api/races/1", "", anna).body, `"my_points":18`));
+    let done = send(ctx, "GET", "/api/championship", "", anna).body;
+    expect(text.contains(done, `"settled":true`));
+    expect(text.contains(
+        done,
+        `"outcome":{"golds":["F3"],"swe_medals":2,"nations":["SWE"]},"my_points":30`
+    ));
+    let standing = send(ctx, "GET", "/api/leaderboard", "", anna).body;
+    expect(text.contains(
+        standing,
+        `"nickname":"Anna","points":48,"exact":3,"podium":0,"bonus":33,"bets":1`
+    ));
+    expect(text.contains(
+        standing,
+        `"nickname":"Bert","points":4,"exact":0,"podium":2,"bonus":0,"bets":1`
+    ));
+    expect_eq(send(ctx, "DELETE", "/api/me", "", anna).status, 204);
+    let left = sqlite.query(ctx.db, sqlite.sql("select user_id from season_bets"), []);
+    expect_eq(len(value_or(left, new list[sqlite.Row])), 1);
+}
+
 test "the betting close: a bet one millisecond before the start is taken, at the start it is 409"
     uses clock, serve, entropy {
     let ctx = store.memory(config.test_config());
@@ -353,10 +386,13 @@ test "the betting close: a bet one millisecond before the start is taken, at the
     let results = `[{"entry_id": 1, "rank": 3}, {"entry_id": 2, "rank": 2}, {"entry_id": 3, "rank": "dnf"}]`;
     expect_eq(send(ctx, "PUT", "/api/admin/races/1/results", results, ada).status, 200);
     let shown = send(ctx, "GET", "/api/races", "", anna).body;
-    expect(text.contains(shown, `"my_bet":{"first":1,"second":2,"third":3},"my_points":7`));
+    expect(text.contains(
+        shown,
+        `"my_bet":{"first":1,"second":2,"third":3,"swede":null},"my_points":7`
+    ));
     expect(text.contains(
         send(ctx, "GET", "/api/leaderboard", "", anna).body,
-        `"rank":1,"user_id":2,"nickname":"Anna","points":7,"exact":1,"podium":1,"bets":1`
+        `"rank":1,"user_id":2,"nickname":"Anna","points":7,"exact":1,"podium":1,"bonus":0,"bets":1`
     ));
 }
 

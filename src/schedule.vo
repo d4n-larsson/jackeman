@@ -1,0 +1,131 @@
+# GET /api/races: the season's races in start order, each with the user's bet and its points.
+import calendar;
+import races;
+import session;
+import std.http;
+import std.option;
+import std.sqlite;
+import std.web;
+import store;
+
+record RaceItem {
+    id: int;
+    name: str;
+    venue: str;
+    country: str;
+    zone: str;
+    start_ms: int;
+    gender: str;
+    format: str;
+    technique: str;
+    status: str;
+    entries: int;
+    my_bet: option.Option[races.Picks];
+    my_points: option.Option[int];
+}
+
+record BetRow {
+    race_id: int;
+    first: int;
+    second: int;
+    third: int;
+    swede: option.Option[int];
+}
+
+record EntryCount {
+    race_id: int;
+    n: int;
+}
+
+fn race_item(
+    race: races.Race,
+    entries: int,
+    bet: option.Option[races.Picks],
+    ranks: map[int, int],
+    swedes: list[int],
+    now: int
+) -> RaceItem {
+    return new RaceItem {
+        id: race.id,
+        name: race.name,
+        venue: race.venue,
+        country: race.country,
+        zone: race.zone,
+        start_ms: race.start_ms,
+        gender: race.gender,
+        format: race.format,
+        technique: race.technique,
+        status: races.shown_status(race, now),
+        entries: entries,
+        my_bet: bet,
+        my_points: races.points_of(race, bet, ranks, swedes)
+    };
+}
+
+fn items_of(
+    season: list[races.Race],
+    counts: list[EntryCount],
+    bets: list[BetRow],
+    ranks: map[int, map[int, int]],
+    swedes: map[int, list[int]],
+    now: int
+) -> list[RaceItem] {
+    let n = new map[int, int];
+    for c in counts {
+        set n[c.race_id] = c.n;
+    }
+    let mine = new map[int, races.Picks];
+    for b in bets {
+        set mine[b.race_id] = new races.Picks {
+            first: b.first,
+            second: b.second,
+            third: b.third,
+            swede: b.swede
+        };
+    }
+    return map(
+        season,
+        fn(race) => race_item(
+            race,
+            get_or(n, race.id, 0),
+            maybe_bet(mine, race.id),
+            get_or(ranks, race.id, new map[int, int]),
+            get_or(swedes, race.id, new list[int]),
+            now
+        )
+    );
+}
+
+fn maybe_bet(mine: map[int, races.Picks], race_id: int) -> option.Option[races.Picks] {
+    if has(mine, race_id) {
+        return option.Option.some(mine[race_id]);
+    }
+    return option.Option.none;
+}
+
+# GET /api/races?season=: the season's races in start order.
+export fn list_races[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.in_group(ctx, r);
+    let season = try calendar.season_of(ctx, r);
+    let season_races = try races.season_races(ctx, season);
+    let count_st = sqlite.sql(
+        "select e.race_id, count(*) as n from entries e join races r on r.id = e.race_id where r.season = ? group by e.race_id"
+    );
+    let counts: list[EntryCount] = try sqlite.query_as(ctx.db, count_st, [store.text_v(season)]);
+    let bet_st = sqlite.sql(
+        "select b.race_id, b.first, b.second, b.third, b.swede from bets b join races r on r.id = b.race_id where b.user_id = ? and r.season = ?"
+    );
+    let bets: list[BetRow] = try sqlite.query_as(ctx.db, bet_st, [
+        store.int_v(me.id),
+        store.text_v(season)
+    ]);
+    let ranks = try races.season_ranks(ctx, season);
+    let swedes = try races.season_swedes(ctx, season);
+    return ok(web.json_reply(200, items_of(season_races, counts, bets, ranks, swedes, store.now(
+        ctx
+    ))));
+}

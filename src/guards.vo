@@ -1,0 +1,40 @@
+# The steps in front of every route: the origin rule and the size of request bodies (app.vo tests them
+# through the whole application).
+import std.http;
+import std.option;
+import std.security;
+import std.web;
+import store;
+
+# A request that changes something must come from JACKEMAN_BASE_URL (Origin or Sec-Fetch-Site, as
+# std.security decides), else 403 before anything else.
+export fn same_origin_only[D: effects, F: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    next: fn(http.Request) -> http.Response uses F
+) -> http.Response uses F {
+    let site = option.or_else(http.request_header(r, "Sec-Fetch-Site"), "");
+    let origin = option.or_else(http.request_header(r, "Origin"), "");
+    let host = option.or_else(http.request_header(r, "Host"), "");
+    if not security.same_origin(r.method, site, origin, host, ctx.cfg.base) {
+        return web.problem_reply(403, "a change must come from the service's own pages");
+    }
+    return next(r);
+}
+
+# Request bodies the API reads as JSON stay small: 64 KiB, 4 MiB for the season import (a whole season);
+# a photo upload has its own limit on its route. A larger body is 413 before it is parsed.
+export fn small_bodies[D: effects, F: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    next: fn(http.Request) -> http.Response uses F
+) -> http.Response uses F {
+    var limit = 65536;
+    if r.path == "/api/admin/import" {
+        set limit = 4194304;
+    }
+    if len(r.body) > limit {
+        return web.problem_reply(413, "the request is too large");
+    }
+    return next(r);
+}

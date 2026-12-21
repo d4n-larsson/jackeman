@@ -99,7 +99,9 @@ for a photo upload), else 413 before it is read as JSON. A photo's source link i
   race is another entry (the import below may give a FIS code to tie them together for display).
 - **Result**: for a finished race, each entry's rank (an integer from 1), or `dnf`, `dns` or `dsq`. Two
   entries may share a rank (a photo finish), and then the next rank is skipped.
-- **Bet**: a user's three picks for a race: the entries for first, second and third, all different.
+- **Bet**: a user's three picks for a race: the entries for first, second and third, all different; and,
+  in a race that asks it, optionally the best Swede: one of the race's Swedish entries.
+- **Championship answers**: a user's answers to a season's three championship questions, each optional.
 - **Group**: a name, an owner, members (the owner is one), invites and a chat.
 - **Message**: a board (the global board or a group's), the author, up to 500 characters of plain text
   and the time.
@@ -116,7 +118,26 @@ When a race is finished, each pick of a bet scores:
 - **2 points** when the picked entry's rank is 1, 2 or 3 but not the place it was picked for;
 - **0 points** otherwise (rank above 3, `dnf`, `dns`, `dsq`, or an entry no longer in the race).
 
-A bet scores the sum of its picks, at most 15. A cancelled race scores nothing, and its bets count as not
+A bet scores the sum of its picks, at most 15, plus its best Swede.
+
+**The best Swede.** An individual race (not a relay or team sprint) with at least two entries of nation
+`SWE` asks which of them finishes best. The pick is optional and part of the bet (placed, changed and
+closed with it). It scores **3 points** when the picked entry's rank is the best rank among the race's
+Swedes (a shared best counts), and 0 otherwise or when no Swede is ranked.
+
+**The championship questions.** Once a season, each user may answer three questions, each optional:
+
+- who wins the most individual golds (a skier of the season's individual races, by FIS code): **10
+  points** when they are among those with the most (a shared most counts);
+- how many medals Sweden takes (every race, relays included; a medal is a rank of 1 to 3): **10 points**
+  exactly right, **5 points** one off;
+- which nation tops the medal table (by golds, then silvers, then bronzes): **10 points** when it is
+  among the nations on top (a shared top counts).
+
+The answers can be changed until the season's first race that is not cancelled starts, and are scored
+once every race of the season is finished or cancelled (and one at least is finished).
+
+A cancelled race scores nothing, and its bets count as not
 placed. When an admin changes a result, every bet of that race is scored again.
 
 Admins may replace a race's entries before the start (a preliminary list first, the official start list
@@ -126,9 +147,10 @@ is, and the race page tells its user so while they can still change it.
 
 ## Leaderboards
 
-A leaderboard ranks users by points in a season, then by exact picks (5-point picks), then by jackeman
-picks (2-point picks). Users equal on all three share a rank, and the next rank is skipped. Ties are
-listed by nickname. Users without a scored bet in the season are not on it.
+A leaderboard ranks users by points in a season, then by exact picks (5-point picks), then by podium
+picks (2-point picks). Points include the best Swede and the championship questions, which each row also
+counts as its bonus. Users equal on all three share a rank, and the next rank is skipped. Ties are
+listed by nickname. Users without a scored bet or championship points in the season are not on it.
 
 The global leaderboard has every user. A group's leaderboard has its members, with points from every race
 of the season (not only those after they joined), and only members can see it.
@@ -181,18 +203,20 @@ the current season. `my_bet` and `my_points` are null when there is no bet or no
 | `GET /api/me` | `{id, nickname, email, admin}` |
 | `PATCH /api/me` `{nickname}` | 2 to 24 characters, letters, digits, spaces, `-` and `_`, unique (case-insensitive; 409 when taken) |
 | `DELETE /api/me` | deletes the account: bets, memberships and sessions are removed, the group they own is deleted, and their messages stay with the author shown as `deleted user`. 204 |
-| `GET /api/races?season=2026-27` | the season's races in start order, each with `{id, name, venue, country, zone, start_ms, gender, format, technique, status, entries, my_bet, my_points}` (`entries`: the count; `my_bet`: `{first, second, third}`, entry ids) |
-| `GET /api/races/{id}` | the race as in the list, with `entries` the list of `{id, name, nation, bib}` instead of the count, and `results` (`[{entry_id, rank}]`, `rank` an integer or `"dnf"`, `"dns"`, `"dsq"`) when finished, else null |
-| `PUT /api/races/{id}/bet` `{first, second, third}` | entry ids of this race, all different; 409 when betting is closed; 400 otherwise wrong |
+| `GET /api/races?season=2026-27` | the season's races in start order, each with `{id, name, venue, country, zone, start_ms, gender, format, technique, status, entries, my_bet, my_points}` (`entries`: the count; `my_bet`: `{first, second, third, swede}`, entry ids, `swede` null when not picked) |
+| `GET /api/races/{id}` | the race as in the list, with `entries` the list of `{id, name, nation, bib}` instead of the count, `swedes` the entry ids the best-Swede question is about (`[]` when the race does not ask it), and `results` (`[{entry_id, rank}]`, `rank` an integer or `"dnf"`, `"dns"`, `"dsq"`) when finished, else null |
+| `PUT /api/races/{id}/bet` `{first, second, third, swede}` | entry ids of this race, all different, and `swede` (optional) one of the race's `swedes`; 409 when betting is closed; 400 otherwise wrong |
 | `DELETE /api/races/{id}/bet` | 204; 409 when betting is closed |
-| `GET /api/leaderboard?season=2026-27` | `{rows: [{rank, user_id, nickname, points, exact, podium, bets}], me}`: the first 100 rows, and `me` as a row (null when not on the board) |
+| `GET /api/championship?season=2026-27` | `{closes_ms, open, settled, skiers: [{fis_code, name, nation}], nations, mine: {golds, swe_medals, nation}, outcome: {golds, swe_medals, nations}, my_points}`: the choices, the user's answers (each null when not given), what the finished races say so far, and `my_points` once settled (else null) |
+| `PUT /api/championship?season=2026-27` `{golds, swe_medals, nation}` | the user's answers, each null or one of the choices (`swe_medals` 0 to 3 a race); 409 once the first race has started; answers as the GET |
+| `GET /api/leaderboard?season=2026-27` | `{rows: [{rank, user_id, nickname, points, exact, podium, bonus, bets}], me}`: the first 100 rows, and `me` as a row (null when not on the board) |
 | `GET /api/groups` | the user's groups `{id, name, owner, members, my_role}` |
 | `POST /api/groups` `{name}` | 201 with the group; 409 when the user already owns one or the name is taken |
 | `GET /api/groups/{id}` | `{id, name, owner, members: [{user_id, nickname, joined_ms}]}` |
 | `PATCH /api/groups/{id}` `{name}` | owner only |
 | `DELETE /api/groups/{id}` | owner only; 204 |
 | `GET /api/groups/{id}/leaderboard?season=...` | as the global one, every member a row |
-| `GET /api/groups/{id}/races/{race}/bets` | the members' bets on that race, once betting on it has closed (409 before): before the start nobody sees another's picks. `[{user_id, nickname, first, second, third, points}]`, `points` null until scored |
+| `GET /api/groups/{id}/races/{race}/bets` | the members' bets on that race, once betting on it has closed (409 before): before the start nobody sees another's picks. `[{user_id, nickname, first, second, third, swede, points}]`, `points` null until scored |
 | `POST /api/groups/{id}/invites` | owner only; 201 `{code, url, expires_ms}` |
 | `GET /api/groups/{id}/invites` | owner only; the invites that are still valid |
 | `DELETE /api/invites/{code}` | owner only; 204 |
@@ -262,7 +286,10 @@ picks it on their profile (kept in the browser). The English text is the key of 
   Finished races further down, with the user's points.
 - **A race**: its entries (bib order when known, else by name), the bet form (three places, each an entry
   not picked for another place), a countdown to the close, and after the race the results and the
-  user's points per pick.
+  user's points per pick. In a race that asks it, the race's Swedes to pick the best of.
+- **Championship questions** (`#/championship`, on the home page while open): the three questions with a
+  countdown to the close; after it the user's answers beside what the results say, and the points once
+  settled.
 - **Leaderboard**: the global one, the user's row marked.
 - **Friends**: the people of the user's group (the group is the whole app, so it has no page of its own):
   members, and for the owner the invites, member management, rename and delete; a member can leave. The
