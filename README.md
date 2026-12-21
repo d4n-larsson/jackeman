@@ -79,6 +79,27 @@ podium runs at `https://jackeman.se`; `www.jackeman.se` redirects there. On a VP
 7. **Backups off the server**, for example a nightly cron job on another machine:
    `rsync -a jackeman.se:podium/backups/ ~/podium-backups/`.
 
+#### On kvitter's server
+
+On the VPS that runs kvitter, kvitter's Caddy already holds ports 80 and 443, so it serves jackeman.se
+too: it gets the certificate and passes the requests to podium over a shared Docker network, `edge`.
+podium publishes no ports there (`compose.shared.yaml`). The steps above change like this, in this order:
+
+1. Once: `docker network create edge`.
+2. podium's `.env` gets the shared settings in place of the ports and site address above:
+
+   ```sh
+   COMPOSE_FILE=compose.yaml:compose.shared.yaml
+   SITE_ADDRESS=:80
+   PODIUM_BASE_URL=https://jackeman.se
+   ```
+
+   Then start podium (`docker compose up -d --build`): it runs, reachable only from `edge`.
+3. DNS: `jackeman.se` and `www.jackeman.se` at the VPS's address (kvitter's).
+4. Release kvitter with its branch `podium-on-jackeman`: a block in its Caddyfile for jackeman.se, and its
+   `https` service on `edge`. Its deploy restarts Caddy, which then gets jackeman.se's certificate.
+5. Google sign-in as above.
+
 Updates: `git pull && docker compose up -d --build` on the server. The database and its migrations carry
 over; a new migration runs when podium starts.
 
