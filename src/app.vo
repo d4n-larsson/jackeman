@@ -402,6 +402,18 @@ test "a removed member's socket stops getting the group's messages; their old li
     expect_eq(got[1], websocket.Message.text(`{"kind":"deleted","id":1,"board":"group-1"}`));
 }
 
+test "a nickname changes at most once a day; saving the same one again does not count"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    expect_eq(send(ctx, "PATCH", "/api/me", `{"nickname": "Annie"}`, anna).status, 200);
+    expect_eq(send(ctx, "PATCH", "/api/me", `{"nickname": "Annie"}`, anna).status, 200);
+    expect_eq(send(ctx, "PATCH", "/api/me", `{"nickname": "Bert"}`, anna).status, 429);
+    expect(text.contains(send(ctx, "GET", "/api/me", "", anna).body, `"nickname":"Annie"`));
+    set ctx.fixed_now = ctx.fixed_now + 86400001;
+    expect_eq(send(ctx, "PATCH", "/api/me", `{"nickname": "Bert"}`, anna).status, 200);
+}
+
 test "safety limits: large bodies, reaction bursts, a photo's source, the start after the start, admins moderating groups"
     uses clock, serve, entropy {
     let ctx = store.memory(config.test_config());

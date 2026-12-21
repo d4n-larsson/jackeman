@@ -5,7 +5,7 @@ import { icon } from "./icons.js";
 export function viewProfile() {
   const nick = h("input", { value: session.me.nickname, minlength: "2", maxlength: "24", required: true, "aria-label": t("Nickname") });
   const form = h("form", { class: "card stack" }, h("label", {}, t("Nickname"), nick),
-    h("p", { class: "muted small" }, t("2 to 24 letters, digits, spaces, - and _.")),
+    h("p", { class: "muted small" }, t("2 to 24 letters, digits, spaces, - and _. You can change it once a day.")),
     h("button", { type: "submit" }, t("Save")));
   form.addEventListener("submit", guarded(form, async () => {
     session.me = await api("PATCH", "/api/me", { nickname: nick.value });

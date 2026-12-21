@@ -33,6 +33,7 @@ app.vo:sign_up uses clock, entropy
 app.vo:small_bodies uses F
 app.vo:test "a group is 404 for a user who is not a member, on every group route" uses clock, serve, entropy
 app.vo:test "a group's members show how many bets they placed, before any race is scored" uses clock, serve, entropy
+app.vo:test "a nickname changes at most once a day; saving the same one again does not count" uses clock, serve, entropy
 app.vo:test "a race's course: admins enter its figures and profile, the race page shows it" uses clock, serve, entropy
 app.vo:test "a removed member's socket stops getting the group's messages; their old link is dead, a new one brings them back" uses clock, serve, entropy
 app.vo:test "a skier's card: facts from the import, picks only after the start, and a photo admins upload" uses clock, serve, entropy

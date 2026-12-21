@@ -172,7 +172,8 @@ export fn get_me[D: effects](
     return ok(web.json_reply(200, try session.signed_in(ctx, r)));
 }
 
-# PATCH /api/me {nickname}: unique without regard to case.
+# PATCH /api/me {nickname}: unique without regard to case, changed at most once a day (saving the same
+# nickname again changes nothing and does not count).
 export fn patch_me[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
@@ -187,12 +188,20 @@ export fn patch_me[D: effects](
     if try nick_taken(ctx, nick, me.id) {
         return err("conflict: that nickname is taken");
     }
-    let st = sqlite.sql("update users set nickname = ?, nick_key = ? where id = ?");
-    let _ = try sqlite.exec(ctx.db, st, [
-        store.text_v(nick),
-        store.text_v(lower(nick)),
-        store.int_v(me.id)
-    ]);
+    if nick != me.nickname {
+        let now = store.now(ctx);
+        let recent = sqlite.sql("select count(*) as n from users where id = ? and nick_changed_ms > 0 and nick_changed_ms > ?");
+        if try store.count(ctx.db, recent, [store.int_v(me.id), store.int_v(now - 86400000)]) > 0 {
+            return err("too_many: you can change your nickname once a day");
+        }
+        let st = sqlite.sql("update users set nickname = ?, nick_key = ?, nick_changed_ms = ? where id = ?");
+        let _ = try sqlite.exec(ctx.db, st, [
+            store.text_v(nick),
+            store.text_v(lower(nick)),
+            store.int_v(now),
+            store.int_v(me.id)
+        ]);
+    }
     return ok(web.json_reply(200, new session.Me {
         id: me.id,
         nickname: nick,
