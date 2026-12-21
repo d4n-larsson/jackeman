@@ -1,0 +1,134 @@
+# The pages: one HTML shell with its script and style, embedded in the program. Every page answer
+# carries a Content-Security-Policy that allows only the service's own origin and no inline script.
+import config;
+import std.http;
+import std.web;
+import store;
+
+const index_html = embed("static/index.html");
+const admin_js = embed("static/js/admin.js");
+const board_js = embed("static/js/board.js");
+const calendar_js = embed("static/js/calendar.js");
+const chat_js = embed("static/js/chat.js");
+const course_js = embed("static/js/course.js");
+const flags_js = embed("static/js/flags.js");
+const groups_js = embed("static/js/groups.js");
+const home_js = embed("static/js/home.js");
+const icons_js = embed("static/js/icons.js");
+const live_js = embed("static/js/live.js");
+const picker_js = embed("static/js/picker.js");
+const main_js = embed("static/js/main.js");
+const profile_js = embed("static/js/profile.js");
+const races_js = embed("static/js/races.js");
+const skier_js = embed("static/js/skier.js");
+const sv_js = embed("static/js/sv.js");
+const ui_js = embed("static/js/ui.js");
+const app_css = embed("static/app.css");
+
+# The policy of the pages: scripts, styles, images and connections (the WebSocket too) from the
+# service's own origin only.
+#     csp("http://h") is "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' ws://h; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+export fn csp(base: str) -> str {
+    return "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' " + config.ws_origin(base) + "; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+}
+
+# GET / and /invite/{code}: the page shell; its script shows the view the path and hash name.
+export fn index[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] {
+    let page = web.text_reply(200, "text/html; charset=utf-8", index_html);
+    return ok(web.with_response_header(page, "Content-Security-Policy", csp(ctx.cfg.base)));
+}
+
+# The page's script modules by file name.
+#     module_named("main.js") is ok(main_js)
+fn module_named(name: str) -> result[str] {
+    match name {
+        case "admin.js" {
+            return ok(admin_js);
+        }
+        case "board.js" {
+            return ok(board_js);
+        }
+        case "calendar.js" {
+            return ok(calendar_js);
+        }
+        case "chat.js" {
+            return ok(chat_js);
+        }
+        case "course.js" {
+            return ok(course_js);
+        }
+        case "flags.js" {
+            return ok(flags_js);
+        }
+        case "groups.js" {
+            return ok(groups_js);
+        }
+        case "home.js" {
+            return ok(home_js);
+        }
+        case "icons.js" {
+            return ok(icons_js);
+        }
+        case "live.js" {
+            return ok(live_js);
+        }
+        case "main.js" {
+            return ok(main_js);
+        }
+        case "picker.js" {
+            return ok(picker_js);
+        }
+        case "profile.js" {
+            return ok(profile_js);
+        }
+        case "races.js" {
+            return ok(races_js);
+        }
+        case "skier.js" {
+            return ok(skier_js);
+        }
+        case "sv.js" {
+            return ok(sv_js);
+        }
+        case "ui.js" {
+            return ok(ui_js);
+        }
+        else {
+            return err("not_found: no such script");
+        }
+    }
+}
+
+# GET /static/js/{name}: one of the page's script modules.
+export fn script[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] {
+    let body = try module_named(get_or(vars, "name", ""));
+    return ok(web.text_reply(200, "text/javascript; charset=utf-8", body));
+}
+
+# GET /static/fonts/familjen-grotesk.woff2: the pages' font, cached for a year.
+export fn font[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] {
+    # Familjen Grotesk (SIL Open Font License 1.1, static/fonts/OFL.txt), its variable Latin cut.
+    let reply = web.bytes_reply(200, "font/woff2", embed_bytes("static/fonts/familjen-grotesk.woff2"));
+    return ok(web.with_response_header(reply, "Cache-Control", "public, max-age=31536000"));
+}
+
+# GET /static/app.css.
+export fn style[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] {
+    return ok(web.text_reply(200, "text/css; charset=utf-8", app_css));
+}

@@ -1,0 +1,99 @@
+# Data that comes with the program and is too big for a migration (vo keeps those to 1 MiB): the
+# contenders' photos, one bundle of JPEGs with an index. It is loaded once into a database, noted in the
+# table seeds, so a photo an admin removes later stays removed.
+import config;
+import std.json;
+import std.migrations;
+import std.sqlite;
+import store;
+
+record SeedPhoto {
+    fis_code: str;
+    offset: int;
+    length: int;
+    credit: str;
+    source_url: str;
+}
+
+record SeedIndex {
+    name: str;
+    at_ms: int;
+    photos: list[SeedPhoto];
+}
+
+fn photo_index() -> result[SeedIndex] {
+    return json.from_json(try json.parse_json(embed("seed/photos.json")));
+}
+
+# Loads the photo bundle into the database file (after store.prepare_file).
+export fn load_file() -> result[void] uses store.Storage {
+    let db = try sqlite.open(store.db_path);
+    try load_photos(db);
+    sqlite.close(db);
+    return ok();
+}
+
+# Loads the photo bundle into the database unless it was loaded before; a skier with a photo keeps it.
+export fn load_photos[D: effects](db: sqlite.Database[uses D]) -> result[void] uses D {
+    let index = try photo_index();
+    let done = sqlite.sql("select count(*) as n from seeds where name = ?");
+    if try store.count(db, done, [store.text_v(index.name)]) > 0 {
+        return ok();
+    }
+    let blob = embed_bytes("seed/photos.bin");
+    return sqlite.atomically(db, fn() => save_photos(db, index, blob));
+}
+
+fn save_photos[D: effects](
+    db: sqlite.Database[uses D],
+    index: SeedIndex,
+    blob: bytes
+) -> result[void] uses D {
+    let st = sqlite.sql(
+        "insert or ignore into photos (fis_code, image, credit, source_url, updated_ms) values (?, ?, ?, ?, ?)"
+    );
+    for p in index.photos {
+        let _ = try sqlite.exec(db, st, [
+            store.text_v(p.fis_code),
+            sqlite.Value.blob(slice(blob, p.offset, p.offset + p.length)),
+            store.text_v(p.credit),
+            store.text_v(p.source_url),
+            store.int_v(index.at_ms)
+        ]);
+    }
+    let noted = sqlite.sql("insert into seeds (name, applied_ms) values (?, ?)");
+    let _ = try sqlite.exec(db, noted, [store.text_v(index.name), store.int_v(index.at_ms)]);
+    return ok();
+}
+
+test "the photo bundle loads once, keeps an existing photo, and does not bring back a removed one" {
+    let ctx = store.memory(config.test_config());
+    let n = value_or(photo_index(), new SeedIndex { name: "", at_ms: 0, photos: [] });
+    expect(len(n.photos) > 0);
+    let first = n.photos[0].fis_code;
+    let mine = sqlite.sql(
+        "insert into photos (fis_code, image, credit, source_url, updated_ms) values (?, x'00', 'mine', '', 1)"
+    );
+    expect_eq(sqlite.exec(ctx.db, mine, [store.text_v(first)]), ok(new sqlite.Changes {
+        changed: 1,
+        last_id: 1
+    }));
+    expect_eq(load_photos(ctx.db), ok());
+    let photos = sqlite.sql("select count(*) as n from photos");
+    let all_n: result[int] = store.count(ctx.db, photos, new list[sqlite.Value]);
+    expect_eq(all_n, ok(len(n.photos)));
+    let kept = sqlite.sql(
+        "select count(*) as n from photos where fis_code = ? and credit = 'mine'"
+    );
+    let kept_n: result[int] = store.count(ctx.db, kept, [store.text_v(first)]);
+    expect_eq(kept_n, ok(1));
+    let removed = sqlite.sql("delete from photos where fis_code = ?");
+    let _ = value_or(
+        sqlite.exec(ctx.db, removed, [store.text_v(n.photos[1].fis_code)]),
+        new sqlite.Changes { changed: 0, last_id: 0 }
+    );
+    expect_eq(load_photos(ctx.db), ok());
+    let after_n: result[int] = store.count(ctx.db, photos, new list[sqlite.Value]);
+    expect_eq(after_n, ok(len(n.photos) - 1));
+    expect_eq(sqlite.migration_status(ctx.db, migrations.named("podium")), ok(new list[str]));
+}

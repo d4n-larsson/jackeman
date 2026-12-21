@@ -1,0 +1,39 @@
+// The user's profile: nickname, language and snowfall, signing out, deleting the account.
+import { api, guarded, h, lang, notice, session, setSnow, show, snowOn, t } from "./ui.js";
+import { icon } from "./icons.js";
+
+export function viewProfile() {
+  const nick = h("input", { value: session.me.nickname, minlength: "2", maxlength: "24", required: true, "aria-label": t("Nickname") });
+  const form = h("form", { class: "card stack" }, h("label", {}, t("Nickname"), nick),
+    h("p", { class: "muted small" }, t("2 to 24 letters, digits, spaces, - and _.")),
+    h("button", { type: "submit" }, t("Save")));
+  form.addEventListener("submit", guarded(form, async () => {
+    session.me = await api("PATCH", "/api/me", { nickname: nick.value });
+    form.append(notice(t("Saved.")));
+  }));
+  // The language is kept in this browser; the page reloads in it.
+  const language = h("select", { "aria-label": "Språk / Language", onchange: (ev) => {
+    localStorage.setItem("podium-lang", ev.target.value);
+    location.reload();
+  } }, h("option", { value: "sv", selected: lang === "sv" }, "Svenska"), h("option", { value: "en", selected: lang === "en" }, "English"));
+  const snow = h("input", { type: "checkbox", checked: snowOn(), onchange: (ev) => setSnow(ev.target.checked) });
+  const languageCard = h("div", { class: "card stack" }, h("label", {}, "Språk / Language", language),
+    h("label", { class: "check" }, snow, t("Show falling snow")));
+  const out = h("div", { class: "card stack" });
+  out.append(
+    h("p", {}, t("Signed in as"), " ", h("strong", {}, session.me.email), session.me.admin ? t(" (admin)") : ""),
+    h("button", { type: "button", class: "quiet", onclick: guarded(out, async () => {
+      await api("POST", "/auth/sign-out");
+      location.href = "/";
+    }) }, icon("logout"), t("Sign out")));
+  const del = h("div", { class: "card stack" });
+  del.append(
+    h("p", { class: "small muted" }, t("Deleting your account removes your bets and memberships and deletes the group you own. "
+      + "Your chat messages stay, shown as from a deleted user.")),
+    h("button", { type: "button", class: "danger", onclick: guarded(del, async () => {
+      if (!confirm(t("Delete your account for good?"))) return;
+      await api("DELETE", "/api/me");
+      location.href = "/";
+    }) }, icon("trash"), t("Delete my account")));
+  show(h("h1", {}, t("Profile")), form, languageCard, out, h("h2", {}, t("Delete account")), del);
+}

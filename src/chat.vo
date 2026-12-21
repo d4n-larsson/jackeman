@@ -1,0 +1,370 @@
+# The chat: the global board and one per group, messages and their reactions over the API, and live events
+# over /ws.
+# A socket holds the topics "global" and "user-ID"; a group's events go to each member's own topic, so
+# who receives them follows the membership at the moment they happen.
+import api;
+import groups;
+import session;
+import std.http;
+import std.json;
+import std.lists;
+import std.option;
+import std.sqlite;
+import std.text;
+import std.web;
+import std.websocket;
+import store;
+
+# A message's author; a deleted account shows as "deleted user".
+export record Author {
+    user_id: option.Option[int];
+    nickname: str;
+}
+
+# Who gave a reaction.
+export record Reactor {
+    user_id: int;
+    nickname: str;
+}
+
+# One emoji's reactions to a message: who gave it, first first.
+export record Reaction {
+    emoji: str;
+    users: list[Reactor];
+}
+
+# A message as the boards and the events give it, its reactions in the order each emoji was first given.
+export record MessageOut {
+    id: int;
+    board: str;
+    author: Author;
+    text: str;
+    at_ms: int;
+    reactions: list[Reaction];
+}
+
+record ReactionsEvent {
+    kind: str;
+    id: int;
+    board: str;
+    reactions: list[Reaction];
+}
+
+record ReactionsOut {
+    id: int;
+    reactions: list[Reaction];
+}
+
+record ReactionRow {
+    message_id: int;
+    emoji: str;
+    user_id: int;
+    nickname: str;
+}
+
+record ReactionIn {
+    emoji: str;
+    on: bool;
+}
+
+record MessageEvent {
+    kind: str;
+    message: MessageOut;
+}
+
+record DeletedEvent {
+    kind: str;
+    id: int;
+    board: str;
+}
+
+record MessageRow {
+    id: int;
+    board: str;
+    author_id: option.Option[int];
+    nickname: option.Option[str];
+    text: str;
+    at_ms: int;
+}
+
+record TextIn {
+    text: str;
+}
+
+const message_select = "select m.id, m.board, m.author_id, u.nickname, m.text, m.at_ms from messages m left join users u on u.id = m.author_id";
+const board_page = message_select + " where m.board = ? and m.deleted = 0 and (? = 0 or m.id < ?) order by m.id desc limit 50";
+const message_by_id = message_select + " where m.id = ? and m.deleted = 0";
+const per_minute = 10;
+const reaction_select = "select r.message_id, r.emoji, r.user_id, u.nickname from reactions r join users u on u.id = r.user_id";
+const page_reactions = reaction_select + " join messages m on m.id = r.message_id where m.board = ? and r.message_id between ? and ? order by r.at_ms, r.rowid";
+const message_reactions = reaction_select + " where r.message_id = ? order by r.at_ms, r.rowid";
+
+# The emojis a message can get as reactions, each once per user.
+export fn reaction_emojis() -> list[str] {
+    return ["👍", "❤️", "😂", "😮", "😢", "🔥", "🎉", "🥇"];
+}
+
+# The reactions to one message among these rows (in the order they were given): each emoji once, in the
+# order it was first given, with who gave it.
+fn reactions_of(rows: list[ReactionRow], message_id: int) -> list[Reaction] {
+    let by_emoji = lists.group_by(filter(rows, fn(x) => x.message_id == message_id), fn(x) => x.emoji);
+    return map(keys(by_emoji), fn(e) => new Reaction {
+        emoji: e,
+        users: map(get_or(by_emoji, e, new list[ReactionRow]), fn(x) => new Reactor {
+            user_id: x.user_id,
+            nickname: x.nickname
+        })
+    });
+}
+
+# The group a board name stands for: 0 for the global board, -1 for no board.
+#     board_group("global") is 0
+#     board_group("group-7") is 7
+#     board_group("group-07") is -1
+export fn board_group(board: str) -> int {
+    if board == "global" {
+        return 0;
+    }
+    if text.starts_with(board, "group-") {
+        let n = value_or(parse_int(slice(board, 6, len(board))), -1);
+        if n > 0 and board == "group-" + str(n) {
+            return n;
+        }
+    }
+    return -1;
+}
+
+# The topic of a user's own events.
+export fn user_topic(user_id: int) -> str {
+    return "user-" + str(user_id);
+}
+
+# A message's text: 1 to 500 characters after trimming, else bad_request.
+export fn message_text(t: str) -> result[str] {
+    let s = trim(t);
+    let n = text.char_count(s);
+    if n < 1 or n > 500 {
+        return err("bad_request: a message is 1 to 500 characters");
+    }
+    return ok(s);
+}
+
+fn readable[D: effects](ctx: store.Ctx[uses D], board: str, me: session.Me) -> result[int] uses D {
+    let g = board_group(board);
+    if g < 0 {
+        return err("not_found: no such board");
+    }
+    if g > 0 {
+        let _ = try groups.member_group(ctx, g, me.id);
+    }
+    return ok(g);
+}
+
+fn out_of(m: MessageRow, reactions: list[Reaction]) -> MessageOut {
+    var author = new Author { user_id: option.Option.none, nickname: "deleted user" };
+    match m.author_id {
+        case some(id) {
+            set author = new Author {
+                user_id: option.Option.some(id),
+                nickname: option.or_else(m.nickname, "deleted user")
+            };
+        }
+        case none {
+        }
+    }
+    return new MessageOut {
+        id: m.id,
+        board: m.board,
+        author: author,
+        text: m.text,
+        at_ms: m.at_ms,
+        reactions: reactions
+    };
+}
+
+fn publish[D: effects](ctx: store.Ctx[uses D], group_id: int, event: str) -> result[void]
+    uses serve, D {
+    let m = websocket.Message.text(event);
+    if group_id == 0 {
+        let _ = value_or(websocket.publish_held("global", m), 0);
+        return ok();
+    }
+    for id in try groups.member_ids(ctx, group_id) {
+        let _ = value_or(websocket.publish_held(user_topic(id), m), 0);
+    }
+    return ok();
+}
+
+# GET /api/boards/{board}/messages?before=: the 50 newest before that message, newest first.
+export fn list_messages[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.in_group(ctx, r);
+    let board = get_or(vars, "board", "");
+    let _ = try readable(ctx, board, me);
+    let before = value_or(parse_int(api.query_param(r.query, "before")), 0);
+    let rows: list[MessageRow] = try sqlite.query_as(ctx.db, sqlite.sql(board_page), [
+        store.text_v(board),
+        store.int_v(before),
+        store.int_v(before)
+    ]);
+    if len(rows) == 0 {
+        return ok(web.json_reply(200, new list[MessageOut]));
+    }
+    let given: list[ReactionRow] = try sqlite.query_as(ctx.db, sqlite.sql(page_reactions), [
+        store.text_v(board),
+        store.int_v(rows[len(rows) - 1].id),
+        store.int_v(rows[0].id)
+    ]);
+    return ok(web.json_reply(200, map(rows, fn(m) => out_of(m, reactions_of(given, m.id)))));
+}
+
+# POST /api/boards/{board}/messages: at most 10 a minute per user, across all boards.
+export fn post_message[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, serve, D {
+    let me = try session.in_group(ctx, r);
+    let board = get_or(vars, "board", "");
+    let g = try readable(ctx, board, me);
+    let input: TextIn = try api.parse_body(r.body);
+    let t = try message_text(input.text);
+    let now = store.now(ctx);
+    let recent = sqlite.sql("select count(*) as n from messages where author_id = ? and at_ms > ?");
+    if try store.count(ctx.db, recent, [store.int_v(me.id), store.int_v(now - 60000)]) >= per_minute {
+        return err("too_many: at most 10 messages a minute");
+    }
+    let st = sqlite.sql("insert into messages (board, author_id, text, at_ms) values (?, ?, ?, ?)");
+    let ch = try sqlite.exec(ctx.db, st, [
+        store.text_v(board),
+        store.int_v(me.id),
+        store.text_v(t),
+        store.int_v(now)
+    ]);
+    let m = new MessageOut {
+        id: ch.last_id,
+        board: board,
+        author: new Author { user_id: option.Option.some(me.id), nickname: me.nickname },
+        text: t,
+        at_ms: now,
+        reactions: new list[Reaction]
+    };
+    try publish(ctx, g, json.encode(new MessageEvent { kind: "message", message: m }));
+    return ok(web.created("/api/messages/" + str(m.id), m));
+}
+
+# DELETE /api/messages/{id}: by its author, the group's owner, or an admin.
+export fn delete_message[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, serve, D {
+    let me = try session.in_group(ctx, r);
+    let id = try api.path_id(vars, "id");
+    let rows: list[MessageRow] = try sqlite.query_as(ctx.db, sqlite.sql(message_by_id), [
+        store.int_v(id)
+    ]);
+    if len(rows) == 0 {
+        return err("not_found: no such message");
+    }
+    let m = rows[0];
+    let g = board_group(m.board);
+    var owner = 0;
+    if g > 0 {
+        let t = try groups.member_group(ctx, g, me.id);
+        set owner = t.owner_id;
+    }
+    if option.or_else(m.author_id, 0) != me.id and owner != me.id and not me.admin {
+        return err("forbidden: you may not delete this message");
+    }
+    let _ = try sqlite.exec(ctx.db, sqlite.sql("update messages set deleted = 1 where id = ?"), [
+        store.int_v(id)
+    ]);
+    try publish(ctx, g, json.encode(new DeletedEvent { kind: "deleted", id: id, board: m.board }));
+    return ok(web.no_content());
+}
+
+# PUT /api/messages/{id}/reactions {emoji, on}: the user's reaction with that emoji given (on) or taken
+# back; anyone who can read the board may react. Answers the message's reactions, which the board's
+# readers also get as an event.
+export fn react[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, serve, D {
+    let me = try session.in_group(ctx, r);
+    let id = try api.path_id(vars, "id");
+    let rows: list[MessageRow] = try sqlite.query_as(ctx.db, sqlite.sql(message_by_id), [
+        store.int_v(id)
+    ]);
+    if len(rows) == 0 {
+        return err("not_found: no such message");
+    }
+    let board = rows[0].board;
+    let g = try readable(ctx, board, me);
+    let input: ReactionIn = try api.parse_body(r.body);
+    if not lists.has_item(reaction_emojis(), input.emoji) {
+        return err("bad_request: a reaction is one of 👍 ❤️ 😂 😮 😢 🔥 🎉 🥇");
+    }
+    if input.on {
+        let st = sqlite.sql("insert or ignore into reactions (message_id, user_id, emoji, at_ms) values (?, ?, ?, ?)");
+        let _ = try sqlite.exec(ctx.db, st, [
+            store.int_v(id),
+            store.int_v(me.id),
+            store.text_v(input.emoji),
+            store.int_v(store.now(ctx))
+        ]);
+    } else {
+        let st = sqlite.sql("delete from reactions where message_id = ? and user_id = ? and emoji = ?");
+        let _ = try sqlite.exec(ctx.db, st, [
+            store.int_v(id),
+            store.int_v(me.id),
+            store.text_v(input.emoji)
+        ]);
+    }
+    let given: list[ReactionRow] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql(message_reactions),
+        [store.int_v(id)]
+    );
+    let reactions = reactions_of(given, id);
+    try publish(ctx, g, json.encode(new ReactionsEvent {
+        kind: "reactions",
+        id: id,
+        board: board,
+        reactions: reactions
+    }));
+    return ok(web.json_reply(200, new ReactionsOut { id: id, reactions: reactions }));
+}
+
+# GET /ws: the live events of the global board and of the user's groups. The Origin must be exactly
+# PODIUM_BASE_URL: a page on another site could otherwise open the socket with the user's cookie.
+export fn open_socket[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, serve, D {
+    let me = try session.in_group(ctx, r);
+    if option.or_else(http.request_header(r, "Origin"), "") != ctx.cfg.base {
+        return err("forbidden: the socket is for this site's pages");
+    }
+    let opts = new websocket.HoldOptions {
+        origins: [ctx.cfg.base],
+        protocols: [],
+        max_message: 4096,
+        max_held: 1000
+    };
+    return ok(websocket.ws_hold(r, opts, ["global", user_topic(me.id)], str(me.id), []));
+}
+
+# What a page sends over its socket: nothing is expected, and it is ignored.
+export fn on_message[D: effects](
+    ctx: store.Ctx[uses D],
+    c: websocket.HeldConversation,
+    m: websocket.Incoming
+) -> result[void] {
+    return ok();
+}

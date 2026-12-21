@@ -1,0 +1,445 @@
+# Races, their entries and results, the current season, and the user's own bets.
+import api;
+import calendar;
+import courses;
+import scoring;
+import session;
+import standings;
+import std.http;
+import std.json;
+import std.option;
+import std.sqlite;
+import std.web;
+import store;
+
+# A race as stored.
+export record Race {
+    id: int;
+    season: str;
+    key: option.Option[str];
+    name: str;
+    venue: str;
+    country: str;
+    zone: str;
+    start_ms: int;
+    gender: str;
+    format: str;
+    technique: str;
+    status: str;
+}
+
+# Who starts in a race.
+export record Entry {
+    id: int;
+    name: str;
+    nation: str;
+    bib: option.Option[int];
+    fis_code: option.Option[str];
+}
+
+# A bet's picks: the entries for first, second and third.
+export record Picks {
+    first: int;
+    second: int;
+    third: int;
+}
+
+# A result: an entry's rank, "1", "2", ... or "dnf", "dns", "dsq".
+export record Placed {
+    entry_id: int;
+    rank: str;
+}
+
+# An entry as a race page shows it: with its World Cup rank in the standings of the race's kind.
+export record EntryView {
+    id: int;
+    name: str;
+    nation: str;
+    bib: option.Option[int];
+    fis_code: option.Option[str];
+    wc_rank: option.Option[int];
+    photo: option.Option[str];
+}
+
+export record ResultOut {
+    entry_id: int;
+    rank: json.Json;
+}
+
+record RaceItem {
+    id: int;
+    name: str;
+    venue: str;
+    country: str;
+    zone: str;
+    start_ms: int;
+    gender: str;
+    format: str;
+    technique: str;
+    status: str;
+    entries: int;
+    my_bet: option.Option[Picks];
+    my_points: option.Option[int];
+}
+
+# A race with its entries and results, as GET /api/races/{id} gives it.
+export record RaceView {
+    id: int;
+    season: str;
+    name: str;
+    venue: str;
+    country: str;
+    zone: str;
+    start_ms: int;
+    gender: str;
+    format: str;
+    technique: str;
+    status: str;
+    entries: list[EntryView];
+    wc_as_of: str;
+    course: option.Option[courses.CourseIn];
+    results: option.Option[list[ResultOut]];
+    my_bet: option.Option[Picks];
+    my_points: option.Option[int];
+}
+
+record BetRow {
+    race_id: int;
+    first: int;
+    second: int;
+    third: int;
+}
+
+record PhotoCode {
+    fis_code: str;
+    updated_ms: int;
+}
+
+record RankRow {
+    race_id: int;
+    entry_id: int;
+    rank: str;
+}
+
+record EntryCount {
+    race_id: int;
+    n: int;
+}
+
+const race_select = "select id, season, key, name, venue, country, zone, start_ms, gender, format, technique, status from races";
+const race_by_id = race_select + " where id = ?";
+const races_of_season = race_select + " where season = ? order by start_ms, id";
+const race_by_key = race_select + " where season = ? and key = ?";
+
+# The status answers show: a scheduled race whose start has passed is running.
+export fn shown_status(race: Race, now: int) -> str {
+    if race.status == "scheduled" and now >= race.start_ms {
+        return "running";
+    }
+    return race.status;
+}
+
+# Whether betting on the race has closed for good: it started, finished or was cancelled.
+export fn started(race: Race, now: int) -> bool {
+    return race.status != "scheduled" or now >= race.start_ms;
+}
+
+# Whether bets are taken: scheduled, before the start (to the millisecond) and at least 3 entries.
+export fn betting_open(race: Race, entries: int, now: int) -> bool {
+    return not started(race, now) and entries >= 3;
+}
+
+# A rank as a number for scoring: 0 for dnf, dns and dsq.
+#     rank_of("2") is 2
+#     rank_of("dnf") is 0
+export fn rank_of(rank: str) -> int {
+    return value_or(parse_int(rank), 0);
+}
+
+fn rank_json(rank: str) -> json.Json {
+    match parse_int(rank) {
+        case ok(n) {
+            return json.Json.integer(n);
+        }
+        case err(_) {
+            return json.Json.text(rank);
+        }
+    }
+}
+
+export fn picks_list(p: Picks) -> list[int] {
+    return [p.first, p.second, p.third];
+}
+
+# Each entry's rank for scoring.
+export fn ranks_map(placed: list[Placed]) -> map[int, int] {
+    let m = new map[int, int];
+    for p in placed {
+        set m[p.entry_id] = rank_of(p.rank);
+    }
+    return m;
+}
+
+# The points of a bet on a race: none until the race is finished.
+export fn points_of(
+    race: Race,
+    bet: option.Option[Picks],
+    ranks: map[int, int]
+) -> option.Option[int] {
+    if race.status != "finished" {
+        return option.Option.none;
+    }
+    match bet {
+        case some(p) {
+            return option.Option.some(scoring.score_bet(picks_list(p), ranks).points);
+        }
+        case none {
+            return option.Option.none;
+        }
+    }
+}
+
+export fn load_race[D: effects](ctx: store.Ctx[uses D], id: int) -> result[Race] uses D {
+    let found: list[Race] = try sqlite.query_as(ctx.db, sqlite.sql(race_by_id), [store.int_v(id)]);
+    if len(found) == 0 {
+        return err("not_found: no such race");
+    }
+    return ok(found[0]);
+}
+
+# The race of a season with this key (none for the key "").
+export fn find_by_key[D: effects](
+    ctx: store.Ctx[uses D],
+    season: str,
+    key: str
+) -> result[option.Option[Race]] uses D {
+    if key == "" {
+        return ok(option.Option.none);
+    }
+    let found: list[Race] = try sqlite.query_as(ctx.db, sqlite.sql(race_by_key), [
+        store.text_v(season),
+        store.text_v(key)
+    ]);
+    if len(found) == 0 {
+        return ok(option.Option.none);
+    }
+    return ok(option.Option.some(found[0]));
+}
+
+# A season's races in start order.
+export fn season_races[D: effects](ctx: store.Ctx[uses D], season: str) -> result[list[Race]]
+    uses D {
+    return sqlite.query_as(ctx.db, sqlite.sql(races_of_season), [store.text_v(season)]);
+}
+
+# A race's entries: in bib order when known, else in the order they were entered.
+export fn load_entries[D: effects](ctx: store.Ctx[uses D], race_id: int) -> result[list[Entry]]
+    uses D {
+    let st = sqlite.sql(
+        "select id, name, nation, bib, fis_code from entries where race_id = ? order by bib is null, bib, id"
+    );
+    return sqlite.query_as(ctx.db, st, [store.int_v(race_id)]);
+}
+
+export fn load_results[D: effects](ctx: store.Ctx[uses D], race_id: int) -> result[list[Placed]]
+    uses D {
+    let st = sqlite.sql(
+        "select entry_id, rank from results where race_id = ? order by cast(rank as integer) = 0, cast(rank as integer), entry_id"
+    );
+    return sqlite.query_as(ctx.db, st, [store.int_v(race_id)]);
+}
+
+# The ranks of every finished race of a season: race id to entry id to rank.
+export fn season_ranks[D: effects](
+    ctx: store.Ctx[uses D],
+    season: str
+) -> result[map[int, map[int, int]]] uses D {
+    let st = sqlite.sql(
+        "select x.race_id, x.entry_id, x.rank from results x join races r on r.id = x.race_id where r.season = ? and r.status = 'finished'"
+    );
+    let rows: list[RankRow] = try sqlite.query_as(ctx.db, st, [store.text_v(season)]);
+    let out = new map[int, map[int, int]];
+    for row in rows {
+        if not has(out, row.race_id) {
+            set out[row.race_id] = new map[int, int];
+        }
+        set out[row.race_id][row.entry_id] = rank_of(row.rank);
+    }
+    return ok(out);
+}
+
+fn find_bet[D: effects](
+    ctx: store.Ctx[uses D],
+    user_id: int,
+    race_id: int
+) -> result[option.Option[Picks]] uses D {
+    let st = sqlite.sql("select first, second, third from bets where user_id = ? and race_id = ?");
+    let found: list[Picks] = try sqlite.query_as(ctx.db, st, [
+        store.int_v(user_id),
+        store.int_v(race_id)
+    ]);
+    if len(found) == 0 {
+        return ok(option.Option.none);
+    }
+    return ok(option.Option.some(found[0]));
+}
+
+# The race as GET /api/races/{id} answers it for the user.
+export fn race_view[D: effects](
+    ctx: store.Ctx[uses D],
+    race: Race,
+    user_id: int
+) -> result[RaceView] uses clock, D {
+    let entries = try load_entries(ctx, race.id);
+    let wc = try standings.ranks_for(ctx, race.season, race.format);
+    let photo_st = sqlite.sql(
+        "select p.fis_code, p.updated_ms from photos p join entries e on e.fis_code = p.fis_code where e.race_id = ?"
+    );
+    let photo_rows: list[PhotoCode] = try sqlite.query_as(ctx.db, photo_st, [store.int_v(race.id)]);
+    let photos = new map[str, str];
+    for p in photo_rows {
+        set photos[p.fis_code] = "/api/skiers/" + http.percent_encode_path(p.fis_code) + "/photo?v=" + str(p.updated_ms);
+    }
+    let bet = try find_bet(ctx, user_id, race.id);
+    var results: option.Option[list[ResultOut]] = option.Option.none;
+    var ranks = new map[int, int];
+    if race.status == "finished" {
+        let placed = try load_results(ctx, race.id);
+        set results = option.Option.some(map(
+            placed,
+            fn(p) => new ResultOut { entry_id: p.entry_id, rank: rank_json(p.rank) }
+        ));
+        set ranks = ranks_map(placed);
+    }
+    return ok(new RaceView {
+        id: race.id,
+        season: race.season,
+        name: race.name,
+        venue: race.venue,
+        country: race.country,
+        zone: race.zone,
+        start_ms: race.start_ms,
+        gender: race.gender,
+        format: race.format,
+        technique: race.technique,
+        status: shown_status(race, store.now(ctx)),
+        entries: map(
+            entries,
+            fn(e) => new EntryView {
+                id: e.id,
+                name: e.name,
+                nation: e.nation,
+                bib: e.bib,
+                fis_code: e.fis_code,
+                wc_rank: standings.rank_of(wc, e.fis_code),
+                photo: photo_of(photos, e.fis_code)
+            }
+        ),
+        wc_as_of: wc.as_of,
+        course: try courses.load(ctx, race.id),
+        results: results,
+        my_bet: bet,
+        my_points: points_of(race, bet, ranks)
+    });
+}
+
+fn photo_of(photos: map[str, str], fis_code: option.Option[str]) -> option.Option[str] {
+    let code = option.or_else(fis_code, "");
+    if has(photos, code) {
+        return option.Option.some(photos[code]);
+    }
+    return option.Option.none;
+}
+
+fn race_item(
+    race: Race,
+    entries: int,
+    bet: option.Option[Picks],
+    ranks: map[int, int],
+    now: int
+) -> RaceItem {
+    return new RaceItem {
+        id: race.id,
+        name: race.name,
+        venue: race.venue,
+        country: race.country,
+        zone: race.zone,
+        start_ms: race.start_ms,
+        gender: race.gender,
+        format: race.format,
+        technique: race.technique,
+        status: shown_status(race, now),
+        entries: entries,
+        my_bet: bet,
+        my_points: points_of(race, bet, ranks)
+    };
+}
+
+fn items_of(
+    races: list[Race],
+    counts: list[EntryCount],
+    bets: list[BetRow],
+    ranks: map[int, map[int, int]],
+    now: int
+) -> list[RaceItem] {
+    let n = new map[int, int];
+    for c in counts {
+        set n[c.race_id] = c.n;
+    }
+    let mine = new map[int, Picks];
+    for b in bets {
+        set mine[b.race_id] = new Picks { first: b.first, second: b.second, third: b.third };
+    }
+    return map(
+        races,
+        fn(race) => race_item(
+            race,
+            get_or(n, race.id, 0),
+            maybe_bet(mine, race.id),
+            get_or(ranks, race.id, new map[int, int]),
+            now
+        )
+    );
+}
+
+fn maybe_bet(mine: map[int, Picks], race_id: int) -> option.Option[Picks] {
+    if has(mine, race_id) {
+        return option.Option.some(mine[race_id]);
+    }
+    return option.Option.none;
+}
+
+# GET /api/races?season=: the season's races in start order.
+export fn list_races[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.in_group(ctx, r);
+    let season = try calendar.season_of(ctx, r);
+    let races = try season_races(ctx, season);
+    let count_st = sqlite.sql(
+        "select e.race_id, count(*) as n from entries e join races r on r.id = e.race_id where r.season = ? group by e.race_id"
+    );
+    let counts: list[EntryCount] = try sqlite.query_as(ctx.db, count_st, [store.text_v(season)]);
+    let bet_st = sqlite.sql(
+        "select b.race_id, b.first, b.second, b.third from bets b join races r on r.id = b.race_id where b.user_id = ? and r.season = ?"
+    );
+    let bets: list[BetRow] = try sqlite.query_as(ctx.db, bet_st, [
+        store.int_v(me.id),
+        store.text_v(season)
+    ]);
+    let ranks = try season_ranks(ctx, season);
+    return ok(web.json_reply(200, items_of(races, counts, bets, ranks, store.now(ctx))));
+}
+
+# GET /api/races/{id}.
+export fn show_race[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.in_group(ctx, r);
+    let race = try load_race(ctx, try api.path_id(vars, "id"));
+    return ok(web.json_reply(200, try race_view(ctx, race, me.id)));
+}

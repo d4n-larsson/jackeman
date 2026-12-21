@@ -1,0 +1,64 @@
+# The user's bet on a race: placed, changed and withdrawn until the start, to the millisecond.
+import api;
+import races;
+import session;
+import std.http;
+import std.lists;
+import std.sqlite;
+import std.web;
+import store;
+
+# ok when the picks are three different entries of the race, else bad_request.
+export fn check_picks(p: races.Picks, entries: list[races.Entry]) -> result[void] {
+    let ids = map(entries, fn(e) => e.id);
+    if not all(races.picks_list(p), fn(x) => lists.has_item(ids, x)) {
+        return err("bad_request: every pick must be an entry of this race");
+    }
+    if p.first == p.second or p.second == p.third or p.first == p.third {
+        return err("bad_request: the three picks must be different entries");
+    }
+    return ok();
+}
+
+# PUT /api/races/{id}/bet: places or changes the user's bet while betting is open.
+export fn put_bet[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.in_group(ctx, r);
+    let race = try races.load_race(ctx, try api.path_id(vars, "id"));
+    let entries = try races.load_entries(ctx, race.id);
+    if not races.betting_open(race, len(entries), store.now(ctx)) {
+        return err("conflict: betting on this race is closed");
+    }
+    let picks: races.Picks = try api.parse_body(r.body);
+    try check_picks(picks, entries);
+    let st = sqlite.sql(
+        "insert into bets (user_id, race_id, first, second, third) values (?, ?, ?, ?, ?) on conflict (user_id, race_id) do update set first = excluded.first, second = excluded.second, third = excluded.third"
+    );
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.int_v(me.id),
+        store.int_v(race.id),
+        store.int_v(picks.first),
+        store.int_v(picks.second),
+        store.int_v(picks.third)
+    ]);
+    return ok(web.json_reply(200, try races.race_view(ctx, race, me.id)));
+}
+
+# DELETE /api/races/{id}/bet: withdraws the bet before the start.
+export fn delete_bet[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.in_group(ctx, r);
+    let race = try races.load_race(ctx, try api.path_id(vars, "id"));
+    if races.started(race, store.now(ctx)) {
+        return err("conflict: betting on this race is closed");
+    }
+    let st = sqlite.sql("delete from bets where user_id = ? and race_id = ?");
+    let _ = try sqlite.exec(ctx.db, st, [store.int_v(me.id), store.int_v(race.id)]);
+    return ok(web.no_content());
+}

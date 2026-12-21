@@ -1,0 +1,49 @@
+# Helpers every route shares: reading ids, query parameters and JSON bodies.
+import std.http;
+import std.json;
+import std.text;
+
+# The integer path variable name, or not_found: an id that is not a number exists nowhere.
+export fn path_id(vars: map[str, str], name: str) -> result[int] {
+    return map_err(parse_int(get_or(vars, name, "")), fn(e) => "not_found: no such " + name);
+}
+
+# The value of a query parameter, "" when it is not there.
+#     query_param("a=1&season=2026-27", "season") is "2026-27"
+#     query_param("", "season") is ""
+export fn query_param(query: str, name: str) -> str {
+    for part in split(query, "&") {
+        let i = find(part, "=");
+        if i > 0 and slice(part, 0, i) == name {
+            return value_or(
+                http.percent_decode(text.replace(slice(part, i + 1, len(part)), "+", " ")),
+                ""
+            );
+        }
+    }
+    return "";
+}
+
+# The body as the JSON a route expects, or bad_request.
+export fn parse_body[T: json](body: str) -> result[T] {
+    return map_err(decode(body), fn(e) => "bad_request: " + e);
+}
+
+fn decode[T: json](body: str) -> result[T] {
+    let j = try json.parse_json(body);
+    return json.from_json_lenient(j);
+}
+
+# The body as a JSON value, or bad_request.
+export fn body_json(body: str) -> result[json.Json] {
+    return map_err(json.parse_json(body), fn(e) => "bad_request: " + e);
+}
+
+# The first n characters of s (all of s when it is shorter).
+export fn first_chars(s: str, n: int) -> str {
+    let cs = chars(s);
+    if len(cs) <= n {
+        return s;
+    }
+    return join(slice(cs, 0, n), "");
+}

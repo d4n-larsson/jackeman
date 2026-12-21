@@ -1,0 +1,636 @@
+{
+ "name": "photos-2026-12-all",
+ "at_ms": 1797724800000,
+ "photos": [
+  {
+   "fis_code": "3025003",
+   "offset": 0,
+   "length": 48762,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93038.jpg"
+  },
+  {
+   "fis_code": "3055067",
+   "offset": 48762,
+   "length": 37832,
+   "credit": "Photo: Granada, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:20180128_FIS_NC_WC_Seefeld_Teresa_Stadlober_850_3370.jpg"
+  },
+  {
+   "fis_code": "3055160",
+   "offset": 86594,
+   "length": 36441,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Magdalena_Scherz_7387.jpg"
+  },
+  {
+   "fis_code": "3100406",
+   "offset": 123035,
+   "length": 43059,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-18_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_10_km_Interval_Start_Classic_by_Sandro_Halank%E2%80%93150.jpg"
+  },
+  {
+   "fis_code": "3105370",
+   "offset": 166094,
+   "length": 42029,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93050.jpg"
+  },
+  {
+   "fis_code": "3105479",
+   "offset": 208123,
+   "length": 47479,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93062.jpg"
+  },
+  {
+   "fis_code": "3150896",
+   "offset": 255602,
+   "length": 33120,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93137.jpg"
+  },
+  {
+   "fis_code": "3155324",
+   "offset": 288722,
+   "length": 33253,
+   "credit": "Photo: Granada, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:20190226_FIS_NWSC_Seefeld_Ladies_CC_10km_Katerina_Janatova_850_3894.jpg"
+  },
+  {
+   "fis_code": "3181407",
+   "offset": 321975,
+   "length": 44014,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93037.jpg"
+  },
+  {
+   "fis_code": "3181539",
+   "offset": 365989,
+   "length": 36423,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Niko_Anttola_8095.jpg"
+  },
+  {
+   "fis_code": "3185551",
+   "offset": 402412,
+   "length": 41800,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Jasmi_Joensuu_5047.jpg"
+  },
+  {
+   "fis_code": "3185579",
+   "offset": 444212,
+   "length": 29958,
+   "credit": "Photo: Granada, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:20190226_FIS_NWSC_Seefeld_Ladies_CC_10km_Johanna_Matintalo_850_4518.jpg"
+  },
+  {
+   "fis_code": "3185633",
+   "offset": 474170,
+   "length": 38679,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Vilma_Nissinen_4579.jpg"
+  },
+  {
+   "fis_code": "3185705",
+   "offset": 512849,
+   "length": 45859,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93073.jpg"
+  },
+  {
+   "fis_code": "3185828",
+   "offset": 558708,
+   "length": 47807,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93044.jpg"
+  },
+  {
+   "fis_code": "3185911",
+   "offset": 606515,
+   "length": 55430,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-18_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_10_km_Interval_Start_Classic_by_Sandro_Halank%E2%80%93009.jpg"
+  },
+  {
+   "fis_code": "3190323",
+   "offset": 661945,
+   "length": 31000,
+   "credit": "Photo: Steffen Prößdorf, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:FIS_Skilanglauf-Weltcup_in_Dresden_PR_CROSSCOUNTRY_StP_7235_LR10_by_Stepro.jpg"
+  },
+  {
+   "fis_code": "3190529",
+   "offset": 692945,
+   "length": 43370,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:50_Hugo_Lapalus_3472.jpg"
+  },
+  {
+   "fis_code": "3190548",
+   "offset": 736315,
+   "length": 40189,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Jules_Chappaz_7357.jpg"
+  },
+  {
+   "fis_code": "3190614",
+   "offset": 776504,
+   "length": 37871,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:31_Remi_Bourdin_3020.jpg"
+  },
+  {
+   "fis_code": "3190634",
+   "offset": 814375,
+   "length": 42811,
+   "credit": "Photo: Bearas, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:20260218_101845_Cross-country_skiing_at_the_2026_Winter_Olympics_(cropped).jpg"
+  },
+  {
+   "fis_code": "3200802",
+   "offset": 857186,
+   "length": 34197,
+   "credit": "Photo: Reyam282, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Friedrich_Moch.jpg"
+  },
+  {
+   "fis_code": "3200933",
+   "offset": 891383,
+   "length": 25355,
+   "credit": "Photo: Bearas, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:20260218_103506_0_Cross-country_skiing_at_the_2026_Winter_Olympics.jpg"
+  },
+  {
+   "fis_code": "3205305",
+   "offset": 916738,
+   "length": 35882,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93108.jpg"
+  },
+  {
+   "fis_code": "3205403",
+   "offset": 952620,
+   "length": 39005,
+   "credit": "Photo: Steffen Prößdorf, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2022-02-23_Wintersport,_Empfang_der_Th%C3%BCringer_Olympiateilnehmer_durch_den_Ministerpr%C3%A4sidenten_und_den_LSB_1DX_4369_by_Stepro_(cropped).jpg"
+  },
+  {
+   "fis_code": "3205407",
+   "offset": 991625,
+   "length": 47016,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Pia_Fink_7209.jpg"
+  },
+  {
+   "fis_code": "3205460",
+   "offset": 1038641,
+   "length": 29103,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2022-03-28_Empfang_des_S%C3%A4chsischen_Ministerpr%C3%A4sidenten_f%C3%BCr_die_Teilnehmenden_der_Olympischen_Winterspiele_2022_by_Sandro_Halank%E2%80%93067.jpg"
+  },
+  {
+   "fis_code": "3205570",
+   "offset": 1067744,
+   "length": 42367,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2020-12-19_Women%27s_Prolog_at_FIS_Cross-Country_World_Cup_2020-21_in_Dresden_by_Sandro_Halank%E2%80%93327.jpg"
+  },
+  {
+   "fis_code": "3205728",
+   "offset": 1110111,
+   "length": 44320,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-18_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_10_km_Interval_Start_Classic_by_Sandro_Halank%E2%80%93126.jpg"
+  },
+  {
+   "fis_code": "3220002",
+   "offset": 1154431,
+   "length": 36583,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:48_Andrew_Musgrave_3420.jpg"
+  },
+  {
+   "fis_code": "3290600",
+   "offset": 1191014,
+   "length": 40047,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-18_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_10_km_Interval_Start_Classic_by_Sandro_Halank%E2%80%93206.jpg"
+  },
+  {
+   "fis_code": "3290712",
+   "offset": 1231061,
+   "length": 28145,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93029.jpg"
+  },
+  {
+   "fis_code": "3290825",
+   "offset": 1259206,
+   "length": 43217,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-18_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_10_km_Interval_Start_Classic_by_Sandro_Halank%E2%80%93175.jpg"
+  },
+  {
+   "fis_code": "3290904",
+   "offset": 1302423,
+   "length": 62887,
+   "credit": "Photo: Luigi.tuby, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Martino_Carollo.jpg"
+  },
+  {
+   "fis_code": "3295241",
+   "offset": 1365310,
+   "length": 46954,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-18_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_10_km_Interval_Start_Classic_by_Sandro_Halank%E2%80%93112.jpg"
+  },
+  {
+   "fis_code": "3295408",
+   "offset": 1412264,
+   "length": 41307,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93029.jpg"
+  },
+  {
+   "fis_code": "3295410",
+   "offset": 1453571,
+   "length": 34753,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93024.jpg"
+  },
+  {
+   "fis_code": "3295511",
+   "offset": 1488324,
+   "length": 40699,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93053.jpg"
+  },
+  {
+   "fis_code": "3295512",
+   "offset": 1529023,
+   "length": 42897,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93107.jpg"
+  },
+  {
+   "fis_code": "3421154",
+   "offset": 1571920,
+   "length": 37486,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Martin_L%C3%B8wstr%C3%B8m_Nyenget_0560.jpg"
+  },
+  {
+   "fis_code": "3421320",
+   "offset": 1609406,
+   "length": 37166,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Emil_Iversen_0571.jpg"
+  },
+  {
+   "fis_code": "3422477",
+   "offset": 1646572,
+   "length": 38470,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93152.jpg"
+  },
+  {
+   "fis_code": "3422619",
+   "offset": 1685042,
+   "length": 43523,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2019-01-12_Press_Conference_at_the_at_FIS_Cross-Country_World_Cup_Dresden_by_Sandro_Halank%E2%80%93008.jpg"
+  },
+  {
+   "fis_code": "3422803",
+   "offset": 1728565,
+   "length": 40739,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Mattis_Stenshagen_8427.jpg"
+  },
+  {
+   "fis_code": "3422819",
+   "offset": 1769304,
+   "length": 46823,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Johannes_H%C3%B8sflot_Kl%C3%A6bo_0736.jpg"
+  },
+  {
+   "fis_code": "3423264",
+   "offset": 1816127,
+   "length": 31129,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Harald_%C3%98stberg_Amundsen_0581.jpg"
+  },
+  {
+   "fis_code": "3424067",
+   "offset": 1847256,
+   "length": 33951,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93066.jpg"
+  },
+  {
+   "fis_code": "3424373",
+   "offset": 1881207,
+   "length": 47301,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Andreas_Fjorden_Ree_0514.jpg"
+  },
+  {
+   "fis_code": "3424534",
+   "offset": 1928508,
+   "length": 42260,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Lars_Agnar_Hjelmeset_8570.jpg"
+  },
+  {
+   "fis_code": "3425499",
+   "offset": 1970768,
+   "length": 35728,
+   "credit": "Photo: Granada, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:20190228_FIS_NWSC_Seefeld_Medal_Ceremony_Team_Norway_850_5886_Heidi_Weng.jpg"
+  },
+  {
+   "fis_code": "3426200",
+   "offset": 2006496,
+   "length": 41923,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Lotta_Udnes_Weng_6462.jpg"
+  },
+  {
+   "fis_code": "3426201",
+   "offset": 2048419,
+   "length": 50213,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93056.jpg"
+  },
+  {
+   "fis_code": "3426456",
+   "offset": 2098632,
+   "length": 37399,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Hedda_%C3%98stberg_Amundsen_6703.jpg"
+  },
+  {
+   "fis_code": "3426626",
+   "offset": 2136031,
+   "length": 55267,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Kristine_Stav%C3%A5s_Skistad_0580.jpg"
+  },
+  {
+   "fis_code": "3426849",
+   "offset": 2191298,
+   "length": 49248,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Kristin_Austgulen_Fosn%C3%A6s_4998.jpg"
+  },
+  {
+   "fis_code": "3426902",
+   "offset": 2240546,
+   "length": 28233,
+   "credit": "Photo: Beribaar, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Nora_Sanness.jpg"
+  },
+  {
+   "fis_code": "3427029",
+   "offset": 2268779,
+   "length": 41776,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93079.jpg"
+  },
+  {
+   "fis_code": "3427812",
+   "offset": 2310555,
+   "length": 46881,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-18_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_10_km_Interval_Start_Classic_by_Sandro_Halank%E2%80%93073.jpg"
+  },
+  {
+   "fis_code": "3484079",
+   "offset": 2357436,
+   "length": 34874,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-18_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_10_km_Interval_Start_Classic_by_Sandro_Halank%E2%80%93159.jpg"
+  },
+  {
+   "fis_code": "3486010",
+   "offset": 2392310,
+   "length": 43055,
+   "credit": "Photo: Granada, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:20190228_FIS_NWSC_Seefeld_Medal_Ceremony_Team_Russia_850_5862_Natalya_Nepryayeva.jpg"
+  },
+  {
+   "fis_code": "3487048",
+   "offset": 2435365,
+   "length": 38635,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-18_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_10_km_Interval_Start_Classic_by_Sandro_Halank%E2%80%93103.jpg"
+  },
+  {
+   "fis_code": "3490315",
+   "offset": 2474000,
+   "length": 44176,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93058.jpg"
+  },
+  {
+   "fis_code": "3501587",
+   "offset": 2518176,
+   "length": 29796,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2019-01-12_Men%27s_Quarterfinals_(Heat_1)_at_the_at_FIS_Cross-Country_World_Cup_Dresden_by_Sandro_Halank%E2%80%93053.jpg"
+  },
+  {
+   "fis_code": "3501662",
+   "offset": 2547972,
+   "length": 40913,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-18_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_10_km_Interval_Start_Classic_by_Sandro_Halank%E2%80%93119.jpg"
+  },
+  {
+   "fis_code": "3501741",
+   "offset": 2588885,
+   "length": 38835,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:William_Poromaa_8329.jpg"
+  },
+  {
+   "fis_code": "3501842",
+   "offset": 2627720,
+   "length": 35720,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93045.jpg"
+  },
+  {
+   "fis_code": "3501871",
+   "offset": 2663440,
+   "length": 41591,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Emil_Danielsson_8023.jpg"
+  },
+  {
+   "fis_code": "3501955",
+   "offset": 2705031,
+   "length": 51041,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93089.jpg"
+  },
+  {
+   "fis_code": "3501976",
+   "offset": 2756072,
+   "length": 34950,
+   "credit": "Photo: Martin Rulsch, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2020-01-19_Cross-country_skiing_at_the_2020_Winter_Youth_Olympics_%E2%80%93_Men%27s_Cross-Country_Sprint_Free_%E2%80%93_Medal_Ceremony_(Martin_Rulsch)_31.jpg"
+  },
+  {
+   "fis_code": "3502108",
+   "offset": 2791022,
+   "length": 46887,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Anton_Grahn_3407.jpg"
+  },
+  {
+   "fis_code": "3505800",
+   "offset": 2837909,
+   "length": 37309,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Maja_Dahlqvist_in_2019_(cropped)01.JPG"
+  },
+  {
+   "fis_code": "3505809",
+   "offset": 2875218,
+   "length": 52477,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Jonna_Sundling_0600.jpg"
+  },
+  {
+   "fis_code": "3505990",
+   "offset": 2927695,
+   "length": 39608,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Ebba_Andersson_2413.jpg"
+  },
+  {
+   "fis_code": "3505998",
+   "offset": 2967303,
+   "length": 39261,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Women%27s_Sprint_Free_by_Sandro_Halank%E2%80%93106.jpg"
+  },
+  {
+   "fis_code": "3506105",
+   "offset": 3006564,
+   "length": 41025,
+   "credit": "Photo: Mollythephotographer, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Johanna_Hagstr%C3%B6m_Goms_2018.jpg"
+  },
+  {
+   "fis_code": "3506154",
+   "offset": 3047589,
+   "length": 36795,
+   "credit": "Photo: Granada, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:20190226_FIS_NWSC_Seefeld_Ladies_CC_10km_Frida_Karlsson_850_4814.jpg"
+  },
+  {
+   "fis_code": "3506166",
+   "offset": 3084384,
+   "length": 45704,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Linn_Svahn_6832.jpg"
+  },
+  {
+   "fis_code": "3506428",
+   "offset": 3130088,
+   "length": 37518,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Lisa_Eriksson_5127.jpg"
+  },
+  {
+   "fis_code": "3510588",
+   "offset": 3167606,
+   "length": 40403,
+   "credit": "Photo: Sandro Halank, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2020-12-19_Men%27s_Prolog_at_FIS_Cross-Country_World_Cup_2020-21_in_Dresden_by_Sandro_Halank%E2%80%93227.jpg"
+  },
+  {
+   "fis_code": "3510656",
+   "offset": 3208009,
+   "length": 43700,
+   "credit": "Photo: Sandro Halank, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2020-12-19_Men%27s_Prolog_at_FIS_Cross-Country_World_Cup_2020-21_in_Dresden_by_Sandro_Halank%E2%80%93089.jpg"
+  },
+  {
+   "fis_code": "3510731",
+   "offset": 3251709,
+   "length": 37380,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93030.jpg"
+  },
+  {
+   "fis_code": "3510779",
+   "offset": 3289089,
+   "length": 38020,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93019.jpg"
+  },
+  {
+   "fis_code": "3510784",
+   "offset": 3327109,
+   "length": 37984,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93068.jpg"
+  },
+  {
+   "fis_code": "3515319",
+   "offset": 3365093,
+   "length": 34402,
+   "credit": "Photo: Mauricio V. Genta, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Triathlon_Girls_YOG18_07-10-2018_(199).jpg"
+  },
+  {
+   "fis_code": "3530882",
+   "offset": 3399495,
+   "length": 42499,
+   "credit": "Photo: Sandro Halank, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Gus_Schumacher_(USA)_2020.jpg"
+  },
+  {
+   "fis_code": "3530910",
+   "offset": 3441994,
+   "length": 48109,
+   "credit": "Photo: Sandro Halank, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2020-12-19_Men%27s_Prolog_at_FIS_Cross-Country_World_Cup_2020-21_in_Dresden_by_Sandro_Halank%E2%80%93417.jpg"
+  },
+  {
+   "fis_code": "3535562",
+   "offset": 3490103,
+   "length": 36812,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2019-01-12_Women%27s_Quarterfinals_(Heat_1)_at_the_at_FIS_Cross-Country_World_Cup_Dresden_by_Sandro_Halank%E2%80%93053.jpg"
+  },
+  {
+   "fis_code": "8420636",
+   "offset": 3526915,
+   "length": 42876,
+   "credit": "Photo: Stein Langørgen, CC BY 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Oskar_Opstad_Vike_3397.jpg"
+  },
+  {
+   "fis_code": "8420837",
+   "offset": 3569791,
+   "length": 39268,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-17_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_Sprint_Free_by_Sandro_Halank%E2%80%93150.jpg"
+  },
+  {
+   "fis_code": "8420935",
+   "offset": 3609059,
+   "length": 43871,
+   "credit": "Photo: Sandro Halank, Wikimedia Commons, CC BY-SA 4.0, via Wikimedia Commons (cropped and resized)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2026-01-18_FIS_Cross-Country_World_Cup_Oberhof_2026_%E2%80%93_Men%27s_10_km_Interval_Start_Classic_by_Sandro_Halank%E2%80%93107.jpg"
+  }
+ ]
+}

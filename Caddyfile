@@ -1,0 +1,4 @@
+# SITE_ADDRESS ":80" serves plain HTTP; a domain name makes Caddy fetch a certificate and serve HTTPS.
+{$SITE_ADDRESS} {
+	reverse_proxy 127.0.0.1:18500
+}

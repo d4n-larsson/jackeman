@@ -1,0 +1,244 @@
+# vo effects record: update with `vo effects --update`
+admin.vo:admin_only uses clock, D
+admin.vo:bad pure
+admin.vo:cancel_race uses clock, D
+admin.vo:create_race uses clock, D
+admin.vo:delete_course uses clock, D
+admin.vo:import_season uses clock, D
+admin.vo:parse_results pure
+admin.vo:patch_race uses clock, D
+admin.vo:patched pure
+admin.vo:put_course uses clock, D
+admin.vo:put_entries uses clock, D
+admin.vo:put_results uses clock, D
+admin.vo:rank_text pure
+admin.vo:save_results uses D
+admin.vo:test "PATCH merges the given fields over the race, start_ms or start for the start time" pure
+admin.vo:view_of uses clock, D
+api.vo:body_json pure
+api.vo:decode pure
+api.vo:first_chars pure
+api.vo:parse_body pure
+api.vo:path_id pure
+api.vo:query_param pure
+app.vo:fake_exchange pure
+app.vo:header_of pure
+app.vo:health pure
+app.vo:own_group uses clock, serve, entropy
+app.vo:podium_app pure
+app.vo:same_origin_only uses F
+app.vo:season_body pure
+app.vo:send uses clock, serve, entropy
+app.vo:sign_up uses clock, entropy
+app.vo:test "a group is 404 for a user who is not a member, on every group route" uses clock, serve, entropy
+app.vo:test "a group's members show how many bets they placed, before any race is scored" uses clock, serve, entropy
+app.vo:test "a race's course: admins enter its figures and profile, the race page shows it" uses clock, serve, entropy
+app.vo:test "a removed member's socket stops getting the group's messages; joining again brings them back" uses clock, serve, entropy
+app.vo:test "a skier's card: facts from the import, picks only after the start, and a photo admins upload" uses clock, serve, entropy
+app.vo:test "a state-changing request from another origin is 403, before anything else" uses clock, serve, entropy
+app.vo:test "one group per user, and everything happens in a group: create or join first" uses clock, serve, entropy
+app.vo:test "reactions: one of eight emojis once per user, with the messages, live to the board, gone with the account" uses clock, serve, entropy
+app.vo:test "sign-in: the state must be the cookie's, the ID token is checked, then a session starts" uses clock, serve, entropy
+app.vo:test "the betting close: a bet one millisecond before the start is taken, at the start it is 409" uses clock, serve, entropy
+app.vo:test "the import's standings give a race's entries their World Cup rank, by FIS code" uses clock, serve, entropy
+app.vo:test "the rate limit counts messages across boards: the 11th within a minute is 429" uses clock, serve, entropy
+app.vo:upload uses clock, serve, entropy
+auth.vo:callback uses clock, entropy, D, X
+auth.vo:delete_me uses clock, D
+auth.vo:delete_user uses D
+auth.vo:find_or_create uses clock, D
+auth.vo:get_me uses clock, D
+auth.vo:nick_char pure
+auth.vo:nick_taken uses D
+auth.vo:nickname_base pure
+auth.vo:patch_me uses clock, D
+auth.vo:pending pure
+auth.vo:redirect pure
+auth.vo:sign_out uses D
+auth.vo:start_sign_in uses entropy
+auth.vo:valid_nickname pure
+bets.vo:check_picks pure
+bets.vo:delete_bet uses clock, D
+bets.vo:put_bet uses clock, D
+board.vo:board_of pure
+board.vo:leaderboard uses clock, D
+board.vo:season_totals uses D
+calendar.vo:current_season uses clock, D
+calendar.vo:season_of uses clock, D
+chat.vo:board_group pure
+chat.vo:delete_message uses clock, serve, D
+chat.vo:list_messages uses clock, D
+chat.vo:message_text pure
+chat.vo:on_message pure
+chat.vo:open_socket uses clock, serve, D
+chat.vo:out_of pure
+chat.vo:post_message uses clock, serve, D
+chat.vo:publish uses serve, D
+chat.vo:react uses clock, serve, D
+chat.vo:reaction_emojis pure
+chat.vo:reactions_of pure
+chat.vo:readable uses D
+chat.vo:user_topic pure
+config.vo:is_admin pure
+config.vo:is_origin pure
+config.vo:make_config pure
+config.vo:names pure
+config.vo:or_default pure
+config.vo:required pure
+config.vo:test "settings: required values, the origin rule and the defaults" pure
+config.vo:test_config pure
+config.vo:values_of pure
+config.vo:ws_origin pure
+courses.vo:check pure
+courses.vo:load uses D
+courses.vo:remove_course uses D
+courses.vo:save uses D
+groups.vo:add_member uses clock, D
+groups.vo:create_group uses clock, D
+groups.vo:delete_group uses clock, D
+groups.vo:delete_owned uses D
+groups.vo:group_board uses clock, D
+groups.vo:group_name pure
+groups.vo:group_of uses D
+groups.vo:groups_of_user uses D
+groups.vo:list_groups uses clock, D
+groups.vo:member_group uses D
+groups.vo:member_ids uses D
+groups.vo:member_totals pure
+groups.vo:members_of uses D
+groups.vo:name_taken uses D
+groups.vo:owner_of pure
+groups.vo:owner_only pure
+groups.vo:race_bets uses clock, D
+groups.vo:remove_group uses D
+groups.vo:rename_group uses clock, D
+groups.vo:role_of pure
+groups.vo:show_group uses clock, D
+groups.vo:view_of uses clock, D
+invites.vo:accept_invite uses clock, D
+invites.vo:create_invite uses clock, entropy, D
+invites.vo:list_invites uses clock, D
+invites.vo:out_of pure
+invites.vo:owned_group uses D
+invites.vo:remove_member uses clock, D
+invites.vo:revoke_invite uses clock, D
+invites.vo:show_invite uses clock, D
+invites.vo:team_of uses D
+invites.vo:valid_invite uses clock, D
+main.vo:main uses console, file.read("data/"), file.write("data/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+main.vo:read_settings uses env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL")
+main.vo:serve uses file.read("data/"), file.write("data/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+oidc.vo:audience_ok pure
+oidc.vo:check_claims pure
+oidc.vo:good_claims pure
+oidc.vo:google_exchange uses net
+oidc.vo:id_token_claims pure
+oidc.vo:pair pure
+oidc.vo:prop "an ID token with any one claim wrong is refused, and the correct one is accepted" pure
+oidc.vo:redirect_uri pure
+oidc.vo:sign_in_url pure
+oidc.vo:test "the sign-in URL and the token form carry what Google needs" pure
+oidc.vo:token_form pure
+oidc.vo:verified pure
+pages.vo:csp pure
+pages.vo:font pure
+pages.vo:index pure
+pages.vo:module_named pure
+pages.vo:script pure
+pages.vo:style pure
+races.vo:betting_open pure
+races.vo:find_bet uses D
+races.vo:find_by_key uses D
+races.vo:items_of pure
+races.vo:list_races uses clock, D
+races.vo:load_entries uses D
+races.vo:load_race uses D
+races.vo:load_results uses D
+races.vo:maybe_bet pure
+races.vo:photo_of pure
+races.vo:picks_list pure
+races.vo:points_of pure
+races.vo:race_item pure
+races.vo:race_view uses clock, D
+races.vo:rank_json pure
+races.vo:rank_of pure
+races.vo:ranks_map pure
+races.vo:season_races uses D
+races.vo:season_ranks uses D
+races.vo:show_race uses clock, D
+races.vo:shown_status pure
+races.vo:started pure
+scoring.vo:add_score pure
+scoring.vo:pick_points pure
+scoring.vo:prop "a bet scores 0 to 15, 15 exactly when all three picks are exact; a swap on the podium costs 3 each" pure
+scoring.vo:prop "ranking season totals: ranks start at 1, never fall, and are equal exactly for equal scores" pure
+scoring.vo:rank_rows pure
+scoring.vo:ranks_of pure
+scoring.vo:same_score pure
+scoring.vo:score_bet pure
+scoring.vo:test "scoring: a shared rank, dnf and a pick of 1st that finished 3rd" pure
+seasons.vo:bib_of pure
+seasons.vo:check_race pure
+seasons.vo:check_season pure
+seasons.vo:code_of pure
+seasons.vo:export_season uses D
+seasons.vo:import_season uses clock, D
+seasons.vo:parse_start pure
+seasons.vo:prop "a season imported, exported and imported again changes nothing" uses clock
+seasons.vo:race_in pure
+seasons.vo:save_all uses clock, D
+seasons.vo:save_course uses D
+seasons.vo:save_entries uses D
+seasons.vo:save_race uses clock, D
+seasons.vo:test "an import with an unknown zone, a key twice or a bad kind is refused with the first problem" pure
+seasons.vo:update_race uses D
+seed.vo:load_file uses file.read("data/"), file.write("data/")
+seed.vo:load_photos uses D
+seed.vo:photo_index pure
+seed.vo:save_photos uses D
+seed.vo:test "the photo bundle loads once, keeps an existing photo, and does not bring back a removed one" pure
+session.vo:end uses D
+session.vo:group_member pure
+session.vo:in_group uses clock, D
+session.vo:removal pure
+session.vo:require_admin pure
+session.vo:session_cookie pure
+session.vo:signed_in uses clock, D
+session.vo:signed_in_by uses clock, D
+session.vo:start uses clock, entropy, D
+skiers.vo:career_of pure
+skiers.vo:check pure
+skiers.vo:delete_photo uses clock, D
+skiers.vo:entry_of uses D
+skiers.vo:fit_photo pure
+skiers.vo:photo_of uses D
+skiers.vo:picks_of uses D
+skiers.vo:save uses D
+skiers.vo:show_photo uses clock, D
+skiers.vo:show_skier uses clock, D
+skiers.vo:upload_photo uses clock, D
+standings.vo:check pure
+standings.vo:discipline_of pure
+standings.vo:rank_of pure
+standings.vo:ranks_for uses D
+standings.vo:row pure
+standings.vo:rows_of pure
+standings.vo:save uses D
+standings.vo:save_list uses D
+standings.vo:test "standings: checked, saved per list, and looked up by the race's kind" pure
+startlist.vo:check_entries pure
+startlist.vo:match_entries pure
+startlist.vo:replace_entries uses D
+startlist.vo:same_entry pure
+startlist.vo:test "replacing entries keeps the ids of those still there: the same FIS code, or name and nation" pure
+store.vo:count uses D
+store.vo:int_v pure
+store.vo:memory pure
+store.vo:now uses clock
+store.vo:open_ctx uses file.read("data/"), file.write("data/")
+store.vo:opt_int_v pure
+store.vo:opt_text_v pure
+store.vo:prepare uses D
+store.vo:prepare_file uses file.read("data/"), file.write("data/")
+store.vo:test "the race data seeds Falun 2027 once, and leaves a race that has entries as it is" pure
+store.vo:text_v pure

@@ -1,0 +1,150 @@
+# The database: its tables, the context every request works in, and small helpers for parameters.
+import config;
+import std.migrations;
+import std.option;
+import std.sqlite;
+
+export effects Storage = file.read("data/"), file.write("data/");
+
+export const db_path = "data/podium.db";
+
+# What a request works with: the database, the settings, and a clock tests may fix (0: the real one).
+export record Ctx[D: effects] {
+    db: sqlite.Database[uses D];
+    cfg: config.Config;
+    fixed_now: int;
+}
+
+# The time now in UTC milliseconds: the server's clock, or the fixed one of a test.
+export fn now[D: effects](ctx: Ctx[uses D]) -> int uses clock {
+    if ctx.fixed_now > 0 {
+        return ctx.fixed_now;
+    }
+    return now_ms();
+}
+
+# A worker's context: the database file, which main has prepared.
+export fn open_ctx(cfg: config.Config) -> result[Ctx[uses file.read, file.write]] uses Storage {
+    let db = try sqlite.open(db_path);
+    return ok(new Ctx { db: db, cfg: cfg, fixed_now: 0 });
+}
+
+# Creates the database file when it is missing and migrates it: the tables (migrations/podium/), then the
+# race data (migrations/data/), which tests leave out. Workers then only open it.
+export fn prepare_file() -> result[void] uses Storage {
+    let db = try sqlite.open(db_path);
+    let _ = try sqlite.query(db, sqlite.sql("pragma journal_mode = wal"), []);
+    try prepare(db);
+    let _ = try sqlite.migrate(db, migrations.named("data"));
+    sqlite.close(db);
+    return ok();
+}
+
+# A context on a new database in memory, for tests.
+export fn memory(cfg: config.Config) -> Ctx {
+    let db = sqlite.open_memory();
+    match prepare(db) {
+        case ok() {
+        }
+        case err(_) {
+        }
+    }
+    return new Ctx { db: db, cfg: cfg, fixed_now: 1000000 };
+}
+
+# Brings the database's tables up to date: the files of migrations/podium/ it lacks, each once, in order.
+export fn prepare[D: effects](db: sqlite.Database[uses D]) -> result[void] uses D {
+    let _ = try sqlite.migrate(db, migrations.named("podium"));
+    return ok();
+}
+
+export fn int_v(i: int) -> sqlite.Value {
+    return sqlite.Value.integer(i);
+}
+
+export fn text_v(s: str) -> sqlite.Value {
+    return sqlite.Value.text(s);
+}
+
+export fn opt_int_v(o: option.Option[int]) -> sqlite.Value {
+    match o {
+        case some(i) {
+            return sqlite.Value.integer(i);
+        }
+        case none {
+            return sqlite.Value.null;
+        }
+    }
+}
+
+export fn opt_text_v(o: option.Option[str]) -> sqlite.Value {
+    match o {
+        case some(s) {
+            return sqlite.Value.text(s);
+        }
+        case none {
+            return sqlite.Value.null;
+        }
+    }
+}
+
+record Count {
+    n: int;
+}
+
+# The number a `select count(*) as n ...` statement gives.
+export fn count[D: effects](
+    db: sqlite.Database[uses D],
+    st: sqlite.Statement,
+    params: list[sqlite.Value]
+) -> result[int] uses D {
+    let rows: list[Count] = try sqlite.query_as(db, st, params);
+    if len(rows) == 0 {
+        return ok(0);
+    }
+    return ok(rows[0].n);
+}
+
+test "the race data seeds Falun 2027 once, and leaves a race that has entries as it is" {
+    let ctx = memory(config.test_config());
+    let skier = sqlite.sql(
+        "insert into races (season, key, name, venue, country, zone, start_ms, gender, format, technique, status) values ('2026-27', 'falun27-relay-m', 'Mine', 'Falun', 'SWE', 'Europe/Stockholm', 1, 'men', 'relay', 'both', 'scheduled')"
+    );
+    expect_eq(sqlite.exec(ctx.db, skier, []), ok(new sqlite.Changes { changed: 1, last_id: 1 }));
+    let mine = sqlite.sql(
+        "insert into entries (race_id, name, nation, bib, fis_code) values (1, 'Norway', 'NOR', null, null)"
+    );
+    expect_eq(sqlite.exec(ctx.db, mine, []), ok(new sqlite.Changes { changed: 1, last_id: 1 }));
+    expect_eq(sqlite.migrate(ctx.db, migrations.named("data")), ok([
+        "0001_falun_2027.sql",
+        "0002_skiers.sql",
+        "0003_courses.sql",
+        "0004_course_segments.sql"
+    ]));
+    let all_races = sqlite.sql("select count(*) as n from races");
+    expect_eq(count(ctx.db, all_races, []), ok(12));
+    expect_eq(count(ctx.db, sqlite.sql("select count(*) as n from entries"), []), ok(271));
+    expect_eq(
+        count(ctx.db, sqlite.sql("select count(*) as n from entries where race_id = 1"), []),
+        ok(1)
+    );
+    expect_eq(
+        count(ctx.db, sqlite.sql("select count(*) as n from races where name = 'Mine'"), []),
+        ok(1)
+    );
+    expect_eq(count(ctx.db, sqlite.sql("select count(*) as n from standings"), []), ok(120));
+    expect_eq(count(ctx.db, sqlite.sql("select count(*) as n from courses"), []), ok(12));
+    let black = sqlite.sql(
+        "select count(*) as n from courses c join races r on r.id = c.race_id where r.key = 'falun27-10c-w' and c.name = 'Black loop' and c.lap_m = 5000 and c.laps = 2 and length(c.points) > 1000"
+    );
+    expect_eq(count(ctx.db, black, []), ok(1));
+    let skiathlon = sqlite.sql(
+        "select count(*) as n from course_segments s join races r on r.id = s.race_id where r.key = 'falun27-skiathlon-w' and s.segments like '%\"loop\":\"red\",\"km\":3.3,\"laps\":3%'"
+    );
+    expect_eq(count(ctx.db, skiathlon, []), ok(1));
+    let first = sqlite.sql(
+        "select count(*) as n from entries e join races r on r.id = e.race_id where r.key = 'falun27-sprint-m' and e.id = (select min(id) from entries x where x.race_id = r.id) and e.fis_code = '8420837'"
+    );
+    expect_eq(count(ctx.db, first, []), ok(1));
+    expect_eq(sqlite.migrate(ctx.db, migrations.named("data")), ok(new list[str]));
+}

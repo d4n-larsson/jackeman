@@ -1,0 +1,73 @@
+# Leaderboards: each user's season totals from their scored bets, ranked.
+import calendar;
+import races;
+import scoring;
+import session;
+import std.http;
+import std.option;
+import std.sqlite;
+import std.web;
+import store;
+
+record ScoredBet {
+    user_id: int;
+    nickname: str;
+    race_id: int;
+    first: int;
+    second: int;
+    third: int;
+}
+
+# A leaderboard as the API gives it: the first 100 rows and the viewer's own row.
+export record Board {
+    rows: list[scoring.Row];
+    me: option.Option[scoring.Row];
+}
+
+# Every user's totals in a season, from their bets on its finished races.
+export fn season_totals[D: effects](
+    ctx: store.Ctx[uses D],
+    season: str
+) -> result[list[scoring.Totals]] uses D {
+    let st = sqlite.sql(
+        "select b.user_id, u.nickname, b.race_id, b.first, b.second, b.third from bets b join races r on r.id = b.race_id join users u on u.id = b.user_id where r.season = ? and r.status = 'finished'"
+    );
+    let bets: list[ScoredBet] = try sqlite.query_as(ctx.db, st, [store.text_v(season)]);
+    let ranks = try races.season_ranks(ctx, season);
+    let totals = new map[int, scoring.Totals];
+    for b in bets {
+        let s = scoring.score_bet([b.first, b.second, b.third], get_or(
+            ranks,
+            b.race_id,
+            new map[int, int]
+        ));
+        scoring.add_score(totals, b.user_id, b.nickname, s);
+    }
+    return ok(map(keys(totals), fn(k) => totals[k]));
+}
+
+# The ranked board as the viewer sees it.
+export fn board_of(totals: list[scoring.Totals], viewer: int) -> Board {
+    let rows = scoring.rank_rows(totals);
+    var me: option.Option[scoring.Row] = option.Option.none;
+    for row in rows {
+        if row.user_id == viewer {
+            set me = option.Option.some(row);
+        }
+    }
+    if len(rows) > 100 {
+        return new Board { rows: slice(rows, 0, 100), me: me };
+    }
+    return new Board { rows: rows, me: me };
+}
+
+# GET /api/leaderboard?season=: the global leaderboard.
+export fn leaderboard[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.in_group(ctx, r);
+    let season = try calendar.season_of(ctx, r);
+    return ok(web.json_reply(200, board_of(try season_totals(ctx, season), me.id)));
+}

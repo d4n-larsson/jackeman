@@ -1,0 +1,488 @@
+# Seasons in and out: the import format, its checks, and saving races with their entries.
+import config;
+import courses;
+import races;
+import skiers;
+import standings;
+import startlist;
+import std.lists;
+import std.option;
+import std.sqlite;
+import std.time;
+import store;
+
+# A race as the import gives it; start is ISO 8601, with an offset or in the race's zone.
+export record RaceIn {
+    @default("")
+    key: str;
+    name: str;
+    venue: str;
+    country: str;
+    zone: str;
+    start: str;
+    gender: str;
+    format: str;
+    technique: str;
+    entries: option.Option[list[startlist.EntryIn]];
+    course: option.Option[courses.CourseIn];
+}
+
+# The import format: a season and its races.
+export record SeasonIn {
+    season: str;
+    races: list[RaceIn];
+    standings: option.Option[standings.StandingsIn];
+    skiers: option.Option[skiers.SkiersIn];
+}
+
+# A race whose fields have been checked.
+export record RaceData {
+    key: str;
+    name: str;
+    venue: str;
+    country: str;
+    zone: str;
+    start_ms: int;
+    gender: str;
+    format: str;
+    technique: str;
+    entries: option.Option[list[startlist.EntryIn]];
+    course: option.Option[courses.CourseIn];
+}
+
+# What an import did.
+export record Counts {
+    created: int;
+    updated: int;
+}
+
+# The race a save wrote, and whether it was new.
+export record Saved {
+    id: int;
+    created: bool;
+}
+
+# The race's fields checked: names, the three kinds, a zone std.time knows, the start and the entries.
+export fn check_race(r: RaceIn) -> result[RaceData] {
+    if trim(r.name) == "" or trim(r.venue) == "" or trim(r.country) == "" {
+        return err("a race needs a name, a venue and a country");
+    }
+    if not lists.has_item(["men", "women"], r.gender) {
+        return err("gender: men or women");
+    }
+    let formats = [
+        "sprint",
+        "distance",
+        "mass_start",
+        "pursuit",
+        "skiathlon",
+        "relay",
+        "team_sprint"
+    ];
+    if not lists.has_item(formats, r.format) {
+        return err("format: one of " + join(formats, ", "));
+    }
+    if not lists.has_item(["classic", "free", "both"], r.technique) {
+        return err("technique: classic, free or both");
+    }
+    let zone = try map_err(time.load_zone(r.zone), fn(e) => "zone: " + e);
+    let start = try parse_start(r.start, zone);
+    match r.entries {
+        case some(es) {
+            try startlist.check_entries(es);
+        }
+        case none {
+        }
+    }
+    match r.course {
+        case some(c) {
+            try courses.check(c);
+        }
+        case none {
+        }
+    }
+    return ok(new RaceData {
+        key: r.key,
+        name: trim(r.name),
+        venue: trim(r.venue),
+        country: trim(r.country),
+        zone: r.zone,
+        start_ms: start,
+        gender: r.gender,
+        format: r.format,
+        technique: r.technique,
+        entries: r.entries,
+        course: r.course
+    });
+}
+
+# The start time: ISO 8601 with Z or an offset, or a local time in the race's zone.
+#     parse_start("2026-11-28T11:15:00+02:00", time.offset_zone(0)) is ok(1795857300000)
+fn parse_start(s: str, zone: time.Zone) -> result[int] {
+    match time.parse_time(s) {
+        case ok(ms) {
+            return ok(ms);
+        }
+        case err(_) {
+            let utc = try map_err(time.parse_time(s + "Z"), fn(e) => "start: not an ISO 8601 time");
+            match time.from_local(zone, time.from_ms(utc)) {
+                case ok(ms) {
+                    return ok(ms);
+                }
+                case err(e) {
+                    return err("start: " + time.local_error_text(e));
+                }
+            }
+        }
+    }
+}
+
+# The season's races checked: a season name, keys present and each once, every race right.
+export fn check_season(s: SeasonIn) -> result[list[RaceData]] {
+    if trim(s.season) == "" {
+        return err("season: required");
+    }
+    match s.standings {
+        case some(st) {
+            try standings.check(st);
+        }
+        case none {
+        }
+    }
+    match s.skiers {
+        case some(f) {
+            try skiers.check(f);
+        }
+        case none {
+        }
+    }
+    let seen = new map[str, bool];
+    let out = new list[RaceData];
+    for i, r in s.races {
+        let at = "races[" + str(i) + "]";
+        if r.key == "" {
+            return err(at + ": key: required");
+        }
+        if has(seen, r.key) {
+            return err(at + ": the key " + r.key + " is there twice");
+        }
+        set seen[r.key] = true;
+        push(out, try map_err(check_race(r), fn(e) => at + " (" + r.key + "): " + e));
+    }
+    return ok(out);
+}
+
+# Creates or updates the season's races by key, all or nothing.
+export fn import_season[D: effects](
+    ctx: store.Ctx[uses D],
+    season: str,
+    data: list[RaceData],
+    ranks: option.Option[standings.StandingsIn],
+    facts: option.Option[skiers.SkiersIn]
+) -> result[Counts] uses clock, D {
+    return sqlite.transaction(ctx.db, fn() => save_all(ctx, season, data, ranks, facts));
+}
+
+fn save_all[D: effects](
+    ctx: store.Ctx[uses D],
+    season: str,
+    data: list[RaceData],
+    ranks: option.Option[standings.StandingsIn],
+    facts: option.Option[skiers.SkiersIn]
+) -> result[Counts] uses clock, D {
+    match ranks {
+        case some(s) {
+            try standings.save(ctx, season, s);
+        }
+        case none {
+        }
+    }
+    match facts {
+        case some(f) {
+            try skiers.save(ctx, f);
+        }
+        case none {
+        }
+    }
+    var created = 0;
+    var updated = 0;
+    for d in data {
+        let saved = try save_race(ctx, season, d);
+        if saved.created {
+            set created = created + 1;
+        } else {
+            set updated = updated + 1;
+        }
+    }
+    return ok(new Counts { created: created, updated: updated });
+}
+
+# Saves one race: a new one, or the season's race with its key. A race whose betting has closed keeps
+# its entries and its start time.
+export fn save_race[D: effects](ctx: store.Ctx[uses D], season: str, d: RaceData) -> result[Saved]
+    uses clock, D {
+    match try races.find_by_key(ctx, season, d.key) {
+        case some(race) {
+            try update_race(ctx, race, d);
+            try save_course(ctx, race.id, d.course);
+            if not races.started(race, store.now(ctx)) {
+                try save_entries(ctx, race.id, d.entries);
+            }
+            return ok(new Saved { id: race.id, created: false });
+        }
+        case none {
+            let st = sqlite.sql(
+                "insert into races (season, key, name, venue, country, zone, start_ms, gender, format, technique, status) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'scheduled')"
+            );
+            var key: option.Option[str] = option.Option.none;
+            if d.key != "" {
+                set key = option.Option.some(d.key);
+            }
+            let ch = try sqlite.exec(ctx.db, st, [
+                store.text_v(season),
+                store.opt_text_v(key),
+                store.text_v(d.name),
+                store.text_v(d.venue),
+                store.text_v(d.country),
+                store.text_v(d.zone),
+                store.int_v(d.start_ms),
+                store.text_v(d.gender),
+                store.text_v(d.format),
+                store.text_v(d.technique)
+            ]);
+            try save_entries(ctx, ch.last_id, d.entries);
+            try save_course(ctx, ch.last_id, d.course);
+            return ok(new Saved { id: ch.last_id, created: true });
+        }
+    }
+}
+
+fn save_course[D: effects](
+    ctx: store.Ctx[uses D],
+    race_id: int,
+    course: option.Option[courses.CourseIn]
+) -> result[void] uses D {
+    match course {
+        case some(c) {
+            return courses.save(ctx, race_id, c);
+        }
+        case none {
+            return ok();
+        }
+    }
+}
+
+fn save_entries[D: effects](
+    ctx: store.Ctx[uses D],
+    race_id: int,
+    entries: option.Option[list[startlist.EntryIn]]
+) -> result[void] uses D {
+    match entries {
+        case some(es) {
+            return startlist.replace_entries(ctx, race_id, es);
+        }
+        case none {
+            return ok();
+        }
+    }
+}
+
+# Changes a race's fields; the start time only while it is scheduled.
+export fn update_race[D: effects](
+    ctx: store.Ctx[uses D],
+    race: races.Race,
+    d: RaceData
+) -> result[void] uses D {
+    var start = d.start_ms;
+    if race.status != "scheduled" {
+        set start = race.start_ms;
+    }
+    let st = sqlite.sql(
+        "update races set name = ?, venue = ?, country = ?, zone = ?, start_ms = ?, gender = ?, format = ?, technique = ? where id = ?"
+    );
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.text_v(d.name),
+        store.text_v(d.venue),
+        store.text_v(d.country),
+        store.text_v(d.zone),
+        store.int_v(start),
+        store.text_v(d.gender),
+        store.text_v(d.format),
+        store.text_v(d.technique),
+        store.int_v(race.id)
+    ]);
+    return ok();
+}
+
+# The race in the import format, with its entries.
+export fn race_in(race: races.Race, entries: list[races.Entry]) -> RaceIn {
+    var start = time.format_time(race.start_ms);
+    match time.load_zone(race.zone) {
+        case ok(z) {
+            set start = time.format_in(z, race.start_ms);
+        }
+        case err(_) {
+        }
+    }
+    return new RaceIn {
+        key: option.or_else(race.key, ""),
+        name: race.name,
+        venue: race.venue,
+        country: race.country,
+        zone: race.zone,
+        start: start,
+        gender: race.gender,
+        format: race.format,
+        technique: race.technique,
+        entries: option.Option.some(map(
+            entries,
+            fn(e) => new startlist.EntryIn {
+                name: e.name,
+                nation: e.nation,
+                bib: e.bib,
+                fis_code: e.fis_code
+            }
+        )),
+        course: option.Option.none
+    };
+}
+
+# The season in the import format.
+export fn export_season[D: effects](ctx: store.Ctx[uses D], season: str) -> result[SeasonIn]
+    uses D {
+    let out = new list[RaceIn];
+    for race in try races.season_races(ctx, season) {
+        push(out, race_in(race, try races.load_entries(ctx, race.id)));
+    }
+    return ok(new SeasonIn {
+        season: season,
+        races: out,
+        standings: option.Option.none,
+        skiers: option.Option.none
+    });
+}
+
+fn bib_of(j: int, o: int) -> option.Option[int] {
+    if (j + o % 6) % 3 == 0 {
+        return option.Option.none;
+    }
+    return option.Option.some(j % 4);
+}
+
+fn code_of(j: int, o: int) -> option.Option[str] {
+    if (j + o % 6) % 2 == 0 {
+        return option.Option.none;
+    }
+    return option.Option.some("F" + str(j));
+}
+
+prop "a season imported, exported and imported again changes nothing" (
+    offsets: list[int],
+    names: list[str]
+) uses clock {
+    let ctx = store.memory(config.test_config());
+    let zones = ["Europe/Oslo", "Europe/Zurich", "UTC", "America/Anchorage"];
+    let given = new list[RaceIn];
+    for i, o in slice(offsets, 0, min(len(offsets), 5)) {
+        let zone = zones[abs(o % 4)];
+        let z = value_or(time.load_zone(zone), time.offset_zone(0));
+        let entries = new list[startlist.EntryIn];
+        for j, n in names {
+            push(entries, new startlist.EntryIn {
+                name: "S" + trim(n),
+                nation: "NOR",
+                bib: bib_of(j, o),
+                fis_code: code_of(j, o)
+            });
+        }
+        push(given, new RaceIn {
+            key: "k" + str(i),
+            name: "Race " + str(i),
+            venue: "Ruka",
+            country: "FIN",
+            zone: zone,
+            start: time.format_in(z, 1000000 + o % 1000 * 3600000),
+            gender: "women",
+            format: "sprint",
+            technique: "free",
+            entries: option.Option.some(entries),
+            course: option.Option.none
+        });
+    }
+    let s = new SeasonIn {
+        season: "2026-27",
+        races: given,
+        standings: option.Option.none,
+        skiers: option.Option.none
+    };
+    let first = import_season(
+        ctx,
+        s.season,
+        value_or(check_season(s), []),
+        option.Option.none,
+        option.Option.none
+    );
+    expect_eq(first, ok(new Counts { created: len(given), updated: 0 }));
+    let exported = export_season(ctx, s.season);
+    let entries = sqlite.sql("select id, name, nation, bib, fis_code from entries order by id");
+    let before: result[list[races.Entry]] = sqlite.query_as(ctx.db, entries, []);
+    let again = import_season(
+        ctx,
+        s.season,
+        value_or(check_season(value_or(exported, s)), []),
+        option.Option.none,
+        option.Option.none
+    );
+    expect_eq(again, ok(new Counts { created: 0, updated: len(given) }));
+    expect_eq(export_season(ctx, s.season), exported);
+    let after: result[list[races.Entry]] = sqlite.query_as(ctx.db, entries, []);
+    expect_eq(after, before);
+}
+
+test "an import with an unknown zone, a key twice or a bad kind is refused with the first problem" {
+    let r = new RaceIn {
+        key: "a",
+        name: "Davos, 10 km Free",
+        venue: "Davos",
+        country: "SUI",
+        zone: "Europe/Zurich",
+        start: "2026-12-13T11:15:00",
+        gender: "men",
+        format: "distance",
+        technique: "free",
+        entries: option.Option.none,
+        course: option.Option.none
+    };
+    match check_race(r) {
+        case ok(d) {
+            expect_eq(d.start_ms, 1797156900000);
+        }
+        case err(e) {
+            expect_eq(e, "");
+        }
+    }
+    let bad_zone = clone(r);
+    set bad_zone.zone = "Mars/Olympus";
+    set bad_zone.key = "b";
+    expect_eq(
+        check_season(new SeasonIn {
+            season: "2026-27",
+            races: [r, bad_zone],
+            standings: option.Option.none,
+            skiers: option.Option.none
+        }),
+        err("races[1] (b): zone: unknown time zone: Mars/Olympus")
+    );
+    expect_eq(
+        check_season(new SeasonIn {
+            season: "2026-27",
+            races: [r, r],
+            standings: option.Option.none,
+            skiers: option.Option.none
+        }),
+        err("races[1]: the key a is there twice")
+    );
+    let bad_kind = clone(r);
+    set bad_kind.technique = "skate";
+    expect_eq(check_race(bad_kind), err("technique: classic, free or both"));
+}

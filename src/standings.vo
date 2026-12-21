@@ -1,0 +1,202 @@
+# World Cup standings: each skier's rank in the sprint and the distance standings, by FIS code, as the
+# season import gives them. A race shows its entries' rank in the standings of its kind, so an official
+# start list that replaces a preliminary one keeps the ranks through the FIS codes.
+import config;
+import std.option;
+import std.sqlite;
+import store;
+
+# One skier's place in a standings list.
+export record StandingIn {
+    fis_code: str;
+    rank: int;
+    @default(0)
+    points: int;
+}
+
+# The standings part of the import: the sprint and distance lists, and the day they are as of.
+export record StandingsIn {
+    @default("")
+    as_of: str;
+    sprint: option.Option[list[StandingIn]];
+    distance: option.Option[list[StandingIn]];
+}
+
+# The ranks a race's entries are shown with, by FIS code, and the day of the standings ("" for none).
+export record Ranks {
+    as_of: str;
+    ranks: map[str, int];
+}
+
+record RankRow {
+    fis_code: str;
+    rank: int;
+    as_of: str;
+}
+
+# The standings a race's entries are ranked by: sprint for sprints, distance for the other individual
+# races, none for relays and team sprints.
+#     discipline_of("sprint") is "sprint"
+#     discipline_of("mass_start") is "distance"
+#     discipline_of("relay") is ""
+export fn discipline_of(race_format: str) -> str {
+    match race_format {
+        case "sprint" {
+            return "sprint";
+        }
+        case "relay", "team_sprint" {
+            return "";
+        }
+        else {
+            return "distance";
+        }
+    }
+}
+
+fn rows_of(rows: option.Option[list[StandingIn]]) -> list[StandingIn] {
+    return option.or_else(rows, new list[StandingIn]);
+}
+
+# ok when every row has a FIS code, a rank from 1, and each FIS code is in a list once.
+export fn check(s: StandingsIn) -> result[void] {
+    for rows in [rows_of(s.sprint), rows_of(s.distance)] {
+        let seen = new map[str, bool];
+        for x in rows {
+            if trim(x.fis_code) == "" or x.rank < 1 {
+                return err("standings: every row needs a fis_code and a rank from 1");
+            }
+            if has(seen, x.fis_code) {
+                return err("standings: the FIS code " + x.fis_code + " is in a list twice");
+            }
+            set seen[x.fis_code] = true;
+        }
+    }
+    return ok();
+}
+
+# Replaces the season's sprint and distance standings that s gives; a list it leaves out stays.
+export fn save[D: effects](ctx: store.Ctx[uses D], season: str, s: StandingsIn) -> result[void]
+    uses D {
+    try save_list(ctx, season, "sprint", s.as_of, s.sprint);
+    try save_list(ctx, season, "distance", s.as_of, s.distance);
+    return ok();
+}
+
+fn save_list[D: effects](
+    ctx: store.Ctx[uses D],
+    season: str,
+    discipline: str,
+    as_of: str,
+    rows: option.Option[list[StandingIn]]
+) -> result[void] uses D {
+    match rows {
+        case none {
+            return ok();
+        }
+        case some(xs) {
+            let clear = sqlite.sql("delete from standings where season = ? and discipline = ?");
+            let _ = try sqlite.exec(ctx.db, clear, [
+                store.text_v(season),
+                store.text_v(discipline)
+            ]);
+            let st = sqlite.sql(
+                "insert into standings (season, discipline, fis_code, rank, points, as_of) values (?, ?, ?, ?, ?, ?)"
+            );
+            for x in xs {
+                let _ = try sqlite.exec(ctx.db, st, [
+                    store.text_v(season),
+                    store.text_v(discipline),
+                    store.text_v(trim(x.fis_code)),
+                    store.int_v(x.rank),
+                    store.int_v(x.points),
+                    store.text_v(as_of)
+                ]);
+            }
+            return ok();
+        }
+    }
+}
+
+# The ranks for a race of this season and format.
+export fn ranks_for[D: effects](
+    ctx: store.Ctx[uses D],
+    season: str,
+    race_format: str
+) -> result[Ranks] uses D {
+    let out = new Ranks { as_of: "", ranks: new map[str, int] };
+    let discipline = discipline_of(race_format);
+    if discipline == "" {
+        return ok(out);
+    }
+    let st = sqlite.sql(
+        "select fis_code, rank, as_of from standings where season = ? and discipline = ?"
+    );
+    let rows: list[RankRow] = try sqlite.query_as(ctx.db, st, [
+        store.text_v(season),
+        store.text_v(discipline)
+    ]);
+    for found in rows {
+        set out.ranks[found.fis_code] = found.rank;
+        set out.as_of = found.as_of;
+    }
+    return ok(out);
+}
+
+# The rank of an entry with this FIS code, none without a code or a rank.
+export fn rank_of(r: Ranks, fis_code: option.Option[str]) -> option.Option[int] {
+    match fis_code {
+        case some(code) {
+            if has(r.ranks, code) {
+                return option.Option.some(r.ranks[code]);
+            }
+            return option.Option.none;
+        }
+        case none {
+            return option.Option.none;
+        }
+    }
+}
+
+fn row(code: str, rank: int) -> StandingIn {
+    return new StandingIn { fis_code: code, rank: rank, points: 100 - rank };
+}
+
+test "standings: checked, saved per list, and looked up by the race's kind" {
+    let ctx = store.memory(config.test_config());
+    let none_rows: option.Option[list[StandingIn]] = option.Option.none;
+    let sprint = new StandingsIn {
+        as_of: "2026-12-13",
+        sprint: option.Option.some([row("1", 1), row("2", 2)]),
+        distance: none_rows
+    };
+    expect_eq(check(sprint), ok());
+    expect_eq(save(ctx, "2026-27", sprint), ok());
+    let distance = new StandingsIn {
+        as_of: "2026-12-14",
+        sprint: none_rows,
+        distance: option.Option.some([row("2", 1)])
+    };
+    expect_eq(save(ctx, "2026-27", distance), ok());
+    let r = value_or(ranks_for(ctx, "2026-27", "sprint"), new Ranks {
+        as_of: "",
+        ranks: new map[str, int]
+    });
+    expect_eq(r.as_of, "2026-12-13");
+    expect_eq(rank_of(r, option.Option.some("2")), option.Option.some(2));
+    expect_eq(rank_of(r, option.Option.some("9")), option.Option.none);
+    let d = value_or(ranks_for(ctx, "2026-27", "skiathlon"), r);
+    expect_eq(rank_of(d, option.Option.some("2")), option.Option.some(1));
+    expect_eq(len(value_or(ranks_for(ctx, "2026-27", "relay"), r).ranks), 0);
+    let twice = new StandingsIn {
+        as_of: "",
+        sprint: option.Option.some([row("1", 1), row("1", 2)]),
+        distance: none_rows
+    };
+    expect_eq(check(twice), err("standings: the FIS code 1 is in a list twice"));
+    let zero = new StandingsIn {
+        as_of: "",
+        sprint: none_rows,
+        distance: option.Option.some([row("1", 0)])
+    };
+    expect_eq(check(zero), err("standings: every row needs a fis_code and a rank from 1"));
+}

@@ -1,0 +1,46 @@
+# podium behind Caddy. podium serves only on 127.0.0.1:18500 inside its container (its grant allows
+# nothing else), so Caddy shares podium's network namespace and is the only thing that listens outside.
+#
+#   cp .env.example .env    # then fill in the Google client id and secret
+#   docker compose up -d --build
+#
+# Locally the site is http://localhost:8080. For production set SITE_ADDRESS to the domain,
+# PODIUM_BASE_URL to https://that-domain and HTTP_PORT/HTTPS_PORT to 80/443: Caddy gets the certificate.
+services:
+  podium:
+    build:
+      context: .
+      additional_contexts:
+        vo: ${VO_DIR:?set VO_DIR in .env to the directory that holds the vo binary itself (not a symlink)}
+    image: podium
+    init: true
+    restart: unless-stopped
+    environment:
+      PODIUM_BASE_URL: ${PODIUM_BASE_URL:-http://localhost:8080}
+      PODIUM_GOOGLE_CLIENT_ID: ${PODIUM_GOOGLE_CLIENT_ID}
+      PODIUM_GOOGLE_CLIENT_SECRET: ${PODIUM_GOOGLE_CLIENT_SECRET}
+      PODIUM_ADMIN_EMAILS: ${PODIUM_ADMIN_EMAILS:-}
+    volumes:
+      - podium-data:/app/data
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+
+  proxy:
+    image: caddy:2
+    network_mode: service:podium
+    restart: unless-stopped
+    # restart: sharing podium's network, the proxy must be recreated whenever podium is.
+    depends_on:
+      podium:
+        condition: service_started
+        restart: true
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+volumes:
+  podium-data:
+  caddy-data:

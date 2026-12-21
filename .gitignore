@@ -1,0 +1,16 @@
+# Secrets: the Google client id and secret (copy .env.example to .env)
+.env
+
+# The database and anything else the server writes at run time
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Editors and tools
+.idea/
+.vscode/
+.taste-skill/
+__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,292 @@
+# The admin routes: races, their entries and results, cancelling, and the season import.
+import api;
+import courses;
+import races;
+import seasons;
+import session;
+import startlist;
+import std.http;
+import std.json;
+import std.lists;
+import std.option;
+import std.sqlite;
+import std.time;
+import std.web;
+import store;
+
+fn admin_only[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[session.Me]
+    uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    try session.require_admin(me);
+    return ok(me);
+}
+
+fn bad(e: str) -> str {
+    return "bad_request: " + e;
+}
+
+fn view_of[D: effects](ctx: store.Ctx[uses D], id: int, me: session.Me) -> result[http.Response]
+    uses clock, D {
+    let race = try races.load_race(ctx, id);
+    return ok(web.json_reply(200, try races.race_view(ctx, race, me.id)));
+}
+
+# POST /api/admin/races: a race as in the import, with its season.
+export fn create_race[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try admin_only(ctx, r);
+    let body = try api.body_json(r.body);
+    let season = trim(value_or(json.text_field(body, "season"), ""));
+    if season == "" {
+        return err("bad_request: season: required");
+    }
+    let input: seasons.RaceIn = try map_err(json.from_json_lenient(body), bad);
+    let data = try map_err(seasons.check_race(input), bad);
+    let saved = try seasons.save_race(ctx, season, data);
+    let race = try races.load_race(ctx, saved.id);
+    return ok(web.created("/api/races/" + str(race.id), try races.race_view(ctx, race, me.id)));
+}
+
+# The race's fields with those of a PATCH body over them (start_ms or start for the start time).
+export fn patched(current: seasons.RaceIn, body: json.Json) -> result[seasons.RaceIn] {
+    let changes = try map_err(json.as_object(body), fn(e) => "a JSON object is expected");
+    let merged = try json.as_object(json.to_json(current));
+    let names = ["name", "venue", "country", "zone", "start", "gender", "format", "technique"];
+    for k, v in changes {
+        if lists.has_item(names, k) {
+            set merged[k] = v;
+        }
+    }
+    if has(changes, "start_ms") {
+        let ms = try map_err(
+            json.as_int(changes["start_ms"]),
+            fn(e) => "start_ms: an integer is expected"
+        );
+        set merged["start"] = json.Json.text(time.format_time(ms));
+    }
+    return json.from_json_lenient(json.Json.object(merged));
+}
+
+# PATCH /api/admin/races/{id}: changes its fields; the start time only while it is scheduled.
+export fn patch_race[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try admin_only(ctx, r);
+    let race = try races.load_race(ctx, try api.path_id(vars, "id"));
+    let body = try api.body_json(r.body);
+    let input = try map_err(patched(seasons.race_in(race, []), body), bad);
+    let data = try map_err(seasons.check_race(input), bad);
+    if data.start_ms != race.start_ms and race.status != "scheduled" {
+        return err("conflict: the start time changes only while the race is scheduled");
+    }
+    try seasons.update_race(ctx, race, data);
+    return view_of(ctx, race.id, me);
+}
+
+# PUT /api/admin/races/{id}/entries: replaces the entries before the start.
+export fn put_entries[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try admin_only(ctx, r);
+    let race = try races.load_race(ctx, try api.path_id(vars, "id"));
+    if races.started(race, store.now(ctx)) {
+        return err("conflict: the entries change only before the start");
+    }
+    let es: list[startlist.EntryIn] = try api.parse_body(r.body);
+    try map_err(startlist.check_entries(es), bad);
+    try sqlite.atomically(ctx.db, fn() => startlist.replace_entries(ctx, race.id, es));
+    return view_of(ctx, race.id, me);
+}
+
+# A result's rank as stored: an integer from 1, or dnf, dns, dsq.
+fn rank_text(j: json.Json) -> result[str] {
+    match j {
+        case integer(n) {
+            if n >= 1 {
+                return ok(str(n));
+            }
+        }
+        case text(s) {
+            if lists.has_item(["dnf", "dns", "dsq"], s) {
+                return ok(s);
+            }
+        }
+        case null, boolean(_), number(_), array(_), object(_) {
+        }
+    }
+    return err("a rank is an integer from 1, or dnf, dns or dsq");
+}
+
+# The results of a PUT body: every entry of the race exactly once, each with a rank.
+export fn parse_results(body: json.Json, entries: list[races.Entry]) -> result[list[races.Placed]] {
+    let items = try map_err(json.as_array(body), fn(e) => "a list of {entry_id, rank} is expected");
+    let ids = map(entries, fn(e) => e.id);
+    let out = new list[races.Placed];
+    for item in items {
+        let id = try json.int_field(item, "entry_id");
+        if not lists.has_item(ids, id) {
+            return err("entry " + str(id) + " is not in this race");
+        }
+        if any(out, fn(p) => p.entry_id == id) {
+            return err("entry " + str(id) + " is there twice");
+        }
+        push(out, new races.Placed {
+            entry_id: id,
+            rank: try rank_text(try json.member(item, "rank"))
+        });
+    }
+    if len(out) != len(ids) {
+        return err("every entry of the race needs a result");
+    }
+    return ok(out);
+}
+
+fn save_results[D: effects](
+    ctx: store.Ctx[uses D],
+    race_id: int,
+    placed: list[races.Placed]
+) -> result[void] uses D {
+    let _ = try sqlite.exec(ctx.db, sqlite.sql("delete from results where race_id = ?"), [
+        store.int_v(race_id)
+    ]);
+    for p in placed {
+        let st = sqlite.sql("insert into results (race_id, entry_id, rank) values (?, ?, ?)");
+        let _ = try sqlite.exec(ctx.db, st, [
+            store.int_v(race_id),
+            store.int_v(p.entry_id),
+            store.text_v(p.rank)
+        ]);
+    }
+    let fin = sqlite.sql("update races set status = 'finished' where id = ?");
+    let _ = try sqlite.exec(ctx.db, fin, [store.int_v(race_id)]);
+    return ok();
+}
+
+# PUT /api/admin/races/{id}/results: after the start; marks the race finished. Bets are scored from
+# the results whenever they are read, so a correction scores every bet again.
+export fn put_results[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try admin_only(ctx, r);
+    let race = try races.load_race(ctx, try api.path_id(vars, "id"));
+    if race.status == "cancelled" or store.now(ctx) < race.start_ms {
+        return err("conflict: results are entered after the start");
+    }
+    let body = try api.body_json(r.body);
+    let placed = try map_err(parse_results(body, try races.load_entries(ctx, race.id)), bad);
+    try sqlite.atomically(ctx.db, fn() => save_results(ctx, race.id, placed));
+    return view_of(ctx, race.id, me);
+}
+
+# PUT /api/admin/races/{id}/course: the race's course, from the official documents.
+export fn put_course[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try admin_only(ctx, r);
+    let race = try races.load_race(ctx, try api.path_id(vars, "id"));
+    let c: courses.CourseIn = try api.parse_body(r.body);
+    try map_err(courses.check(c), bad);
+    try courses.save(ctx, race.id, c);
+    return view_of(ctx, race.id, me);
+}
+
+# DELETE /api/admin/races/{id}/course.
+export fn delete_course[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let _ = try admin_only(ctx, r);
+    let race = try races.load_race(ctx, try api.path_id(vars, "id"));
+    try courses.remove_course(ctx, race.id);
+    return ok(web.no_content());
+}
+
+# POST /api/admin/races/{id}/cancel.
+export fn cancel_race[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let _ = try admin_only(ctx, r);
+    let race = try races.load_race(ctx, try api.path_id(vars, "id"));
+    let st = sqlite.sql("update races set status = 'cancelled' where id = ?");
+    let _ = try sqlite.exec(ctx.db, st, [store.int_v(race.id)]);
+    return ok(web.no_content());
+}
+
+# POST /api/admin/import: a season, all or nothing.
+export fn import_season[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let _ = try admin_only(ctx, r);
+    let input: seasons.SeasonIn = try api.parse_body(r.body);
+    let data = try map_err(seasons.check_season(input), bad);
+    let counts = try seasons.import_season(
+        ctx,
+        trim(input.season),
+        data,
+        input.standings,
+        input.skiers
+    );
+    return ok(web.json_reply(200, counts));
+}
+
+test "PATCH merges the given fields over the race, start_ms or start for the start time" {
+    let current = new seasons.RaceIn {
+        key: "k",
+        name: "Ruka, 10 km Classic",
+        venue: "Ruka",
+        country: "FIN",
+        zone: "Europe/Helsinki",
+        start: "2026-11-28T11:15:00+02:00",
+        gender: "men",
+        format: "distance",
+        technique: "classic",
+        entries: option.Option.none,
+        course: option.Option.none
+    };
+    let body = value_or(
+        json.parse_json(
+            `{"name": "Ruka, 20 km Classic", "start_ms": 1795857300000, "key": "other"}`
+        ),
+        json.Json.null
+    );
+    match patched(current, body) {
+        case ok(p) {
+            expect_eq(p.name, "Ruka, 20 km Classic");
+            expect_eq(p.start, "2026-11-28T09:15:00Z");
+            expect_eq(p.key, "k");
+            expect_eq(p.venue, "Ruka");
+        }
+        case err(e) {
+            expect_eq(e, "");
+        }
+    }
+    expect_eq(patched(current, json.Json.text("x")), err("a JSON object is expected"));
+    let results = value_or(
+        json.parse_json(`[{"entry_id": 1, "rank": 1}, {"entry_id": 2, "rank": "dsq"}]`),
+        json.Json.null
+    );
+    let none_int: option.Option[int] = option.Option.none;
+    let none_str: option.Option[str] = option.Option.none;
+    let two = [
+        new races.Entry { id: 1, name: "A", nation: "NOR", bib: none_int, fis_code: none_str },
+        new races.Entry { id: 2, name: "B", nation: "SWE", bib: none_int, fis_code: none_str }
+    ];
+    expect_eq(len(value_or(parse_results(results, two), [])), 2);
+    expect_eq(parse_results(results, [two[0]]), err("entry 2 is not in this race"));
+}

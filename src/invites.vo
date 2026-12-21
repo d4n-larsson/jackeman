@@ -1,0 +1,217 @@
+# Invite links and membership: codes valid 7 days for any number of people, joining, leaving, removal.
+import api;
+import groups;
+import session;
+import std.crypto;
+import std.http;
+import std.sqlite;
+import std.time;
+import std.web;
+import store;
+
+record InviteRow {
+    code: str;
+    group_id: int;
+    expires_ms: int;
+}
+
+record InviteOut {
+    code: str;
+    url: str;
+    expires_ms: int;
+}
+
+record GroupRef {
+    id: int;
+    name: str;
+    owner: groups.Owner;
+}
+
+record InviteView {
+    group: GroupRef;
+    expires_ms: int;
+}
+
+record TeamRow {
+    id: int;
+    name: str;
+    owner_id: int;
+    owner_nickname: str;
+    members: int;
+}
+
+const max_members = 100;
+
+fn out_of[D: effects](ctx: store.Ctx[uses D], i: InviteRow) -> InviteOut {
+    return new InviteOut {
+        code: i.code,
+        url: ctx.cfg.base + "/invite/" + i.code,
+        expires_ms: i.expires_ms
+    };
+}
+
+fn owned_group[D: effects](
+    ctx: store.Ctx[uses D],
+    group_id: int,
+    me: session.Me
+) -> result[groups.Team] uses D {
+    let t = try groups.member_group(ctx, group_id, me.id);
+    if t.owner_id != me.id {
+        return err("forbidden: only the group's owner may do that");
+    }
+    return ok(t);
+}
+
+# The invite with this code while it is valid, else not_found.
+fn valid_invite[D: effects](ctx: store.Ctx[uses D], code: str) -> result[InviteRow] uses clock, D {
+    let st = sqlite.sql(
+        "select i.code, i.group_id, i.expires_ms from invites i join teams t on t.id = i.group_id where i.code = ? and i.expires_ms > ?"
+    );
+    let found: list[InviteRow] = try sqlite.query_as(ctx.db, st, [
+        store.text_v(code),
+        store.int_v(store.now(ctx))
+    ]);
+    if len(found) == 0 {
+        return err("not_found: no such invite");
+    }
+    return ok(found[0]);
+}
+
+fn team_of[D: effects](ctx: store.Ctx[uses D], group_id: int) -> result[TeamRow] uses D {
+    let st = sqlite.sql(
+        "select t.id, t.name, t.owner_id, u.nickname as owner_nickname, (select count(*) from members x where x.group_id = t.id) as members from teams t join users u on u.id = t.owner_id where t.id = ?"
+    );
+    let found: list[TeamRow] = try sqlite.query_as(ctx.db, st, [store.int_v(group_id)]);
+    if len(found) == 0 {
+        return err("not_found: no such group");
+    }
+    return ok(found[0]);
+}
+
+# POST /api/groups/{id}/invites: the owner makes a code valid for 7 days.
+export fn create_invite[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, entropy, D {
+    let me = try session.signed_in(ctx, r);
+    let t = try owned_group(ctx, try api.path_id(vars, "id"), me);
+    let row = new InviteRow {
+        code: crypto.random_token(24),
+        group_id: t.id,
+        expires_ms: store.now(ctx) + time.days(7)
+    };
+    let st = sqlite.sql("insert into invites (code, group_id, expires_ms) values (?, ?, ?)");
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.text_v(row.code),
+        store.int_v(row.group_id),
+        store.int_v(row.expires_ms)
+    ]);
+    return ok(web.created("/api/invites/" + row.code, out_of(ctx, row)));
+}
+
+# GET /api/groups/{id}/invites: the owner's invites that are still valid.
+export fn list_invites[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let t = try owned_group(ctx, try api.path_id(vars, "id"), me);
+    let st = sqlite.sql(
+        "select code, group_id, expires_ms from invites where group_id = ? and expires_ms > ? order by expires_ms"
+    );
+    let rows: list[InviteRow] = try sqlite.query_as(ctx.db, st, [
+        store.int_v(t.id),
+        store.int_v(store.now(ctx))
+    ]);
+    return ok(web.json_reply(200, map(rows, fn(i) => out_of(ctx, i))));
+}
+
+# DELETE /api/invites/{code}: the owner revokes it.
+export fn revoke_invite[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let inv = try valid_invite(ctx, get_or(vars, "code", ""));
+    let _ = try owned_group(ctx, inv.group_id, me);
+    let _ = try sqlite.exec(ctx.db, sqlite.sql("delete from invites where code = ?"), [
+        store.text_v(inv.code)
+    ]);
+    return ok(web.no_content());
+}
+
+# GET /api/invites/{code}: the group and its owner, for anyone signed in.
+export fn show_invite[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let _ = try session.signed_in(ctx, r);
+    let inv = try valid_invite(ctx, get_or(vars, "code", ""));
+    let t = try team_of(ctx, inv.group_id);
+    let owner = new groups.Owner { user_id: t.owner_id, nickname: t.owner_nickname };
+    return ok(web.json_reply(200, new InviteView {
+        group: new GroupRef { id: t.id, name: t.name, owner: owner },
+        expires_ms: inv.expires_ms
+    }));
+}
+
+# POST /api/invites/{code}/accept: joins, unless already in a group (one at a time) or the group is full.
+export fn accept_invite[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let inv = try valid_invite(ctx, get_or(vars, "code", ""));
+    let t = try team_of(ctx, inv.group_id);
+    let mine = sqlite.sql("select count(*) as n from members where user_id = ?");
+    let already = sqlite.sql(
+        "select count(*) as n from members where user_id = ? and group_id = ?"
+    );
+    if try store.count(ctx.db, already, [store.int_v(me.id), store.int_v(t.id)]) > 0 {
+        return err("conflict: you are a member already");
+    }
+    if try store.count(ctx.db, mine, [store.int_v(me.id)]) > 0 {
+        return err("conflict: you are in a group already: leave it first");
+    }
+    if t.members >= max_members {
+        return err("conflict: the group has 100 members");
+    }
+    let st = sqlite.sql("insert into members (group_id, user_id, joined_ms) values (?, ?, ?)");
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.int_v(t.id),
+        store.int_v(me.id),
+        store.int_v(store.now(ctx))
+    ]);
+    return ok(web.json_reply(200, new GroupRef {
+        id: t.id,
+        name: t.name,
+        owner: new groups.Owner { user_id: t.owner_id, nickname: t.owner_nickname }
+    }));
+}
+
+# DELETE /api/groups/{id}/members/{user_id}: the owner removes a member, or a member leaves. An owner
+# who wants to leave deletes the group instead.
+export fn remove_member[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let t = try groups.member_group(ctx, try api.path_id(vars, "id"), me.id);
+    let target = try api.path_id(vars, "user_id");
+    if target == me.id and t.owner_id == me.id {
+        return err("conflict: the owner deletes the group instead of leaving it");
+    }
+    if target != me.id {
+        let _ = try owned_group(ctx, t.id, me);
+        let _ = try groups.member_group(ctx, t.id, target);
+    }
+    let st = sqlite.sql("delete from members where group_id = ? and user_id = ?");
+    let _ = try sqlite.exec(ctx.db, st, [store.int_v(t.id), store.int_v(target)]);
+    return ok(web.no_content());
+}

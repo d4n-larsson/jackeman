@@ -1,0 +1,140 @@
+# Start lists: an entry as admins give it, and replacing a race's entries so that the bets on those still
+# there stand.
+import races;
+import std.lists;
+import std.option;
+import std.sqlite;
+import store;
+
+# An entry as the import and PUT .../entries give it.
+export record EntryIn {
+    name: str;
+    nation: str;
+    bib: option.Option[int];
+    fis_code: option.Option[str];
+}
+
+# ok when every entry has a name and a nation.
+export fn check_entries(es: list[EntryIn]) -> result[void] {
+    for e in es {
+        if trim(e.name) == "" or trim(e.nation) == "" {
+            return err("every entry needs a name and a nation");
+        }
+    }
+    return ok();
+}
+
+# Replaces a race's entries. One still there keeps its id, so bets on it stand: the same FIS code, or
+# without one on either side, the same name and nation.
+export fn replace_entries[D: effects](
+    ctx: store.Ctx[uses D],
+    race_id: int,
+    es: list[EntryIn]
+) -> result[void] uses D {
+    let old = try races.load_entries(ctx, race_id);
+    let ids = match_entries(old, es);
+    for o in old {
+        if not lists.has_item(ids, o.id) {
+            let _ = try sqlite.exec(ctx.db, sqlite.sql("delete from entries where id = ?"), [
+                store.int_v(o.id)
+            ]);
+        }
+    }
+    for i, e in es {
+        let values = [
+            store.text_v(trim(e.name)),
+            store.text_v(trim(e.nation)),
+            store.opt_int_v(e.bib),
+            store.opt_text_v(e.fis_code)
+        ];
+        if ids[i] != 0 {
+            push(values, store.int_v(ids[i]));
+            let st = sqlite.sql(
+                "update entries set name = ?, nation = ?, bib = ?, fis_code = ? where id = ?"
+            );
+            let _ = try sqlite.exec(ctx.db, st, values);
+        } else {
+            push(values, store.int_v(race_id));
+            let st = sqlite.sql(
+                "insert into entries (name, nation, bib, fis_code, race_id) values (?, ?, ?, ?, ?)"
+            );
+            let _ = try sqlite.exec(ctx.db, st, values);
+        }
+    }
+    return ok();
+}
+
+# For each new entry, the id of the old one it continues, or 0.
+export fn match_entries(old: list[races.Entry], es: list[EntryIn]) -> list[int] {
+    let used = new map[int, bool];
+    let out = new list[int];
+    for e in es {
+        var found = 0;
+        for o in old {
+            if found == 0 and not has(used, o.id) and same_entry(o, e) {
+                set found = o.id;
+            }
+        }
+        if found != 0 {
+            set used[found] = true;
+        }
+        push(out, found);
+    }
+    return out;
+}
+
+fn same_entry(o: races.Entry, e: EntryIn) -> bool {
+    match o.fis_code {
+        case some(a) {
+            return e.fis_code == option.Option.some(a);
+        }
+        case none {
+            return e.fis_code == option.Option.none and o.name == trim(e.name) and o.nation == trim(e.nation);
+        }
+    }
+}
+
+test "replacing entries keeps the ids of those still there: the same FIS code, or name and nation" {
+    let none_int: option.Option[int] = option.Option.none;
+    let none_str: option.Option[str] = option.Option.none;
+    let old = [
+        new races.Entry {
+            id: 1,
+            name: "A",
+            nation: "NOR",
+            bib: none_int,
+            fis_code: option.Option.some("1")
+        },
+        new races.Entry {
+            id: 2,
+            name: "Norway I",
+            nation: "NOR",
+            bib: none_int,
+            fis_code: none_str
+        },
+        new races.Entry {
+            id: 3,
+            name: "B",
+            nation: "SWE",
+            bib: none_int,
+            fis_code: option.Option.some("3")
+        }
+    ];
+    let given = [
+        new EntryIn {
+            name: "Norway I",
+            nation: "NOR",
+            bib: option.Option.some(1),
+            fis_code: none_str
+        },
+        new EntryIn {
+            name: "A renamed",
+            nation: "NOR",
+            bib: none_int,
+            fis_code: option.Option.some("1")
+        },
+        new EntryIn { name: "B", nation: "SWE", bib: none_int, fis_code: none_str },
+        new EntryIn { name: "Norway I", nation: "NOR", bib: none_int, fis_code: none_str }
+    ];
+    expect_eq(match_entries(old, given), [2, 1, 0, 0]);
+}

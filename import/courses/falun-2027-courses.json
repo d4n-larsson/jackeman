@@ -1,0 +1,133 @@
+{
+ "about": "The Falun 2027 cross-country courses as the organisers published them: press release 'Här är VM-banorna i Falun', 7 October 2026 (https://www.mynewsdesk.com/se/skid-vm-i-falun/pressreleases/haer-aer-vm-banorna-i-falun-3471238). The black loop's profile is digitised from the official course map attached to it (https://www.mynewsdesk.com/se/skid-vm-i-falun/images/cc-svart-10-punkt-jpg-3553614), one point every 25 m. Height difference, max climb and total climb are not published yet. Segments: the loops of each race as the press release lists them; laps only where it states them (sprint 1 lap, skiathlon 3 + 2, 10 km 2).",
+ "courses": [
+  {
+   "keys": [
+    "falun27-sprint-w",
+    "falun27-sprint-m"
+   ],
+   "name": "Green loop (sprint course)",
+   "lap_m": 1300,
+   "laps": null,
+   "source": "Falun 2027 press release, 7 Oct 2026",
+   "segments": [
+    {
+     "loop": "green",
+     "km": 1.3,
+     "laps": 1,
+     "technique": "free"
+    }
+   ]
+  },
+  {
+   "keys": [
+    "falun27-teamsprint-m",
+    "falun27-teamsprint-w"
+   ],
+   "name": "Green loop (sprint course)",
+   "lap_m": 1300,
+   "laps": null,
+   "source": "Falun 2027 press release, 7 Oct 2026",
+   "segments": [
+    {
+     "loop": "green",
+     "km": 1.3,
+     "laps": 1,
+     "technique": "free"
+    }
+   ]
+  },
+  {
+   "keys": [
+    "falun27-skiathlon-m",
+    "falun27-skiathlon-w"
+   ],
+   "name": "3 × 3.3 km red (classic) + 2 × 5 km blue (free)",
+   "lap_m": null,
+   "laps": null,
+   "source": "Falun 2027 press release, 7 Oct 2026",
+   "segments": [
+    {
+     "loop": "red",
+     "km": 3.3,
+     "laps": 3,
+     "technique": "classic"
+    },
+    {
+     "loop": "blue",
+     "km": 5,
+     "laps": 2,
+     "technique": "free"
+    }
+   ]
+  },
+  {
+   "keys": [
+    "falun27-10c-m",
+    "falun27-10c-w"
+   ],
+   "name": "Black loop",
+   "lap_m": 5000,
+   "laps": 2,
+   "points_file": "black-loop-profile.json",
+   "source": "Falun 2027 press release, 7 Oct 2026; profile digitised from the official course map",
+   "segments": [
+    {
+     "loop": "black",
+     "km": 5,
+     "laps": 2,
+     "technique": "classic"
+    }
+   ]
+  },
+  {
+   "keys": [
+    "falun27-relay-m",
+    "falun27-relay-w"
+   ],
+   "name": "Red loop 3.75 km (classic) and blue loop 3.75 km (free)",
+   "lap_m": 7500,
+   "laps": 4,
+   "source": "Falun 2027 press release, 7 Oct 2026",
+   "name_before": "Each leg: 3.75 km red (classic) + 3.75 km blue (free)",
+   "segments": [
+    {
+     "loop": "red",
+     "km": 3.75,
+     "laps": null,
+     "technique": "classic"
+    },
+    {
+     "loop": "blue",
+     "km": 3.75,
+     "laps": null,
+     "technique": "free"
+    }
+   ]
+  },
+  {
+   "keys": [
+    "falun27-50f-m",
+    "falun27-50f-w"
+   ],
+   "name": "Red loop (3.3 km) and blue loop (5 km), finishing on the blue loop",
+   "lap_m": null,
+   "laps": null,
+   "source": "Falun 2027 press release, 7 Oct 2026",
+   "segments": [
+    {
+     "loop": "red",
+     "km": 3.3,
+     "laps": null,
+     "technique": "free"
+    },
+    {
+     "loop": "blue",
+     "km": 5,
+     "laps": null,
+     "technique": "free"
+    }
+   ]
+  }
+ ]
+}

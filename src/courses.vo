@@ -1,0 +1,156 @@
+# Courses: the loop a race is skied on, with its homologation figures and its height profile, as admins
+# enter them from the official documents. A race without one shows none.
+import std.json;
+import std.option;
+import std.sqlite;
+import store;
+
+# A point of the height profile: the distance from the start in km and the height in m.
+export record Point {
+    km: float;
+    m: float;
+}
+
+# A part of the race on one loop: its colour or name, its length in km, how many laps (none when not
+# published) and its technique ("classic", "free" or "").
+export record Segment {
+    loop: str;
+    km: float;
+    laps: option.Option[int];
+    @default("")
+    technique: str;
+}
+
+# A course as admins enter it (PUT /api/admin/races/{id}/course, or a race's "course" in the import).
+export record CourseIn {
+    @default("")
+    name: str;
+    lap_m: option.Option[int];
+    laps: option.Option[int];
+    height_difference_m: option.Option[int];
+    max_climb_m: option.Option[int];
+    total_climb_m: option.Option[int];
+    @default([])
+    points: list[Point];
+    @default([])
+    segments: list[Segment];
+    @default("")
+    source: str;
+}
+
+record CourseRow {
+    name: str;
+    lap_m: option.Option[int];
+    laps: option.Option[int];
+    height_difference_m: option.Option[int];
+    max_climb_m: option.Option[int];
+    total_climb_m: option.Option[int];
+    points: str;
+    segments: str;
+    source: str;
+}
+
+const max_points = 5000;
+
+# ok when the figures are possible and the profile runs forward: at least 2 points (or none), distances
+# from 0 that never go back, heights on Earth; else the first problem.
+export fn check(c: CourseIn) -> result[void] {
+    let figures = [c.lap_m, c.laps, c.height_difference_m, c.max_climb_m, c.total_climb_m];
+    if any(figures, fn(x) => option.or_else(x, 0) < 0) {
+        return err("course: lengths, laps and climbs are 0 or more");
+    }
+    if len(c.points) == 1 or len(c.points) > max_points {
+        return err("course: a profile has 2 to 5000 points");
+    }
+    var last = 0.0;
+    for p in c.points {
+        if p.km < last {
+            return err("course: the profile's distances must not go back");
+        }
+        if p.m < -500.0 or p.m > 9000.0 {
+            return err("course: heights are in metres above sea level");
+        }
+        set last = p.km;
+    }
+    if len(c.segments) > 20 {
+        return err("course: at most 20 segments");
+    }
+    for g in c.segments {
+        if trim(g.loop) == "" or len(g.loop) > 40 or g.km <= 0.0 or g.km > 100.0 or option.or_else(g.laps, 1) < 1 {
+            return err("course: a segment has a loop, a length above 0 km and laps from 1");
+        }
+        if g.technique != "" and g.technique != "classic" and g.technique != "free" {
+            return err("course: a segment's technique is classic or free");
+        }
+    }
+    if trim(c.name) == "" and len(c.points) == 0 and len(c.segments) == 0 and figures == [option.Option.none, option.Option.none, option.Option.none, option.Option.none, option.Option.none] {
+        return err("course: give at least a name, a figure or a profile");
+    }
+    return ok();
+}
+
+# Saves the race's course in place of the one it had.
+export fn save[D: effects](ctx: store.Ctx[uses D], race_id: int, c: CourseIn) -> result[void]
+    uses D {
+    let st = sqlite.sql(
+        "insert into courses (race_id, name, lap_m, laps, height_difference_m, max_climb_m, total_climb_m, points, source) values (?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (race_id) do update set name = excluded.name, lap_m = excluded.lap_m, laps = excluded.laps, height_difference_m = excluded.height_difference_m, max_climb_m = excluded.max_climb_m, total_climb_m = excluded.total_climb_m, points = excluded.points, source = excluded.source"
+    );
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.int_v(race_id),
+        store.text_v(trim(c.name)),
+        store.opt_int_v(c.lap_m),
+        store.opt_int_v(c.laps),
+        store.opt_int_v(c.height_difference_m),
+        store.opt_int_v(c.max_climb_m),
+        store.opt_int_v(c.total_climb_m),
+        store.text_v(json.encode(c.points)),
+        store.text_v(trim(c.source))
+    ]);
+    let segments = sqlite.sql(
+        "insert into course_segments (race_id, segments) values (?, ?) on conflict (race_id) do update set segments = excluded.segments"
+    );
+    let _ = try sqlite.exec(ctx.db, segments, [
+        store.int_v(race_id),
+        store.text_v(json.encode(c.segments))
+    ]);
+    return ok();
+}
+
+# Removes the race's course.
+export fn remove_course[D: effects](ctx: store.Ctx[uses D], race_id: int) -> result[void] uses D {
+    let _ = try sqlite.exec(ctx.db, sqlite.sql("delete from courses where race_id = ?"), [
+        store.int_v(race_id)
+    ]);
+    let _ = try sqlite.exec(ctx.db, sqlite.sql("delete from course_segments where race_id = ?"), [
+        store.int_v(race_id)
+    ]);
+    return ok();
+}
+
+# The race's course, none when it has none.
+export fn load[D: effects](ctx: store.Ctx[uses D], race_id: int) -> result[option.Option[CourseIn]]
+    uses D {
+    let st = sqlite.sql(
+        "select c.name, c.lap_m, c.laps, c.height_difference_m, c.max_climb_m, c.total_climb_m, c.points, coalesce(s.segments, '[]') as segments, c.source from courses c left join course_segments s on s.race_id = c.race_id where c.race_id = ?"
+    );
+    let rows: list[CourseRow] = try sqlite.query_as(ctx.db, st, [store.int_v(race_id)]);
+    if len(rows) == 0 {
+        return ok(option.Option.none);
+    }
+    let r = rows[0];
+    let points: list[Point] = try json.from_json(try json.parse_json(r.points));
+    let segments: list[Segment] = try json.from_json(try json.parse_json(r.segments));
+    return ok(
+        option.Option.some(new CourseIn {
+            name: r.name,
+            lap_m: r.lap_m,
+            laps: r.laps,
+            height_difference_m: r.height_difference_m,
+            max_climb_m: r.max_climb_m,
+            total_climb_m: r.total_climb_m,
+            points: points,
+            segments: segments,
+            source: r.source
+        })
+    );
+}

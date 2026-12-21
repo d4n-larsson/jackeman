@@ -1,0 +1,959 @@
+/* podium's one theme, "Vinterljus": snow white and frost grey with slate ink and one glacier teal by day,
+   polar night with ice blue in dark mode. Calm by design: one typeface, hairlines and soft shadows instead
+   of heavy borders, generous margins, colour only where it means something (your row, a bet, a medal). */
+
+@font-face {
+  font-family: "Familjen Grotesk";
+  src: url("/static/fonts/familjen-grotesk.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg: #f3f6f8;
+  --bg-top: #e2ebf0;
+  --card: #ffffff;
+  --surface: #eef3f6;
+  --text: #1f3038;
+  --muted: #5b6a72;
+  --line: #e0e7ec;
+  --line-strong: #c8d3da;
+  --accent: #0d6f7a;
+  --accent-hover: #0a5c65;
+  --accent-text: #ffffff;
+  --good: #2b7a4c;
+  --warn: #965a12;
+  --bad: #b03a2e;
+  --mine: #e3f0f1;
+  --shadow: 0 1px 2px rgba(31, 48, 56, 0.04), 0 6px 20px rgba(31, 48, 56, 0.05);
+  --shadow-lift: 0 2px 4px rgba(31, 48, 56, 0.05), 0 12px 28px rgba(31, 48, 56, 0.09);
+  --radius: 14px;
+  --radius-s: 10px;
+  --page: 760px;
+  --gutter: 24px;
+  --top: 64px;
+  --font: "Familjen Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --flake: rgba(110, 155, 185, 0.3);
+  --bokeh: rgba(140, 180, 205, 0.16);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1118;
+    --bg-top: #112230;
+    --card: #121b25;
+    --surface: #18232f;
+    --text: #e6edf2;
+    --muted: #95a3b0;
+    --line: #213040;
+    --line-strong: #2f4255;
+    --accent: #80c9d5;
+    --accent-hover: #a2dae3;
+    --accent-text: #0b1118;
+    --good: #6cc895;
+    --warn: #e3a857;
+    --bad: #f08a80;
+    --mine: #15313b;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.3), 0 12px 28px rgba(0, 0, 0, 0.35);
+    --flake: rgba(235, 244, 250, 0.42);
+    --bokeh: rgba(225, 238, 248, 0.11);
+  }
+}
+
+* { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+/* Winter light: the page is a shade of morning sky at the top that settles into snow. */
+body {
+  margin: 0;
+  font: 16px/1.55 var(--font);
+  background: var(--bg) linear-gradient(180deg, var(--bg-top) 0, var(--bg) 480px) no-repeat;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Snowfall: three fixed layers behind the page. Far away small sharp flakes, then fewer larger ones, and
+   nearest a few big out-of-focus flakes that fall fastest. Each layer is a tile of flakes that moves down
+   exactly one tile height and starts over, so the loop has no seam. Where the browser can tie an animation
+   to scrolling, the layers also drift up as the page scrolls, the nearer the faster: a small parallax. The
+   cards are opaque: the snow shows only in the margins. Each layer reaches past the screen at the top for
+   the fall and at the bottom for the parallax. The fall is not a straight line: each layer also sways, a
+   slight swing round a point far above the screen (so flakes lower down drift further), each layer with its
+   own period and the nearest the other way, so the drift never repeats in step. The layers reach past both
+   sides so the swing never shows an edge. */
+body::before, body::after, html::after {
+  content: "";
+  position: fixed;
+  left: -80px;
+  right: -80px;
+  transform-origin: 50% -600px;
+  top: -700px;
+  bottom: -680px;
+  z-index: -1;
+  pointer-events: none;
+  will-change: transform;
+}
+body::before {
+  background-image:
+    radial-gradient(circle at 165px 77px, var(--flake) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 24px 37px, var(--flake) 0 1.5px, transparent 2.1px),
+    radial-gradient(circle at 48px 187px, var(--flake) 0 1.3px, transparent 1.9px),
+    radial-gradient(circle at 259px 109px, var(--flake) 0 0.9px, transparent 1.5px),
+    radial-gradient(circle at 222px 214px, var(--flake) 0 0.9px, transparent 1.5px),
+    radial-gradient(circle at 46px 282px, var(--flake) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 289px 63px, var(--flake) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 322px 298px, var(--flake) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 295px 299px, var(--flake) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 113px 23px, var(--flake) 0 1.3px, transparent 1.9px),
+    radial-gradient(circle at 68px 148px, var(--flake) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 276px 60px, var(--flake) 0 1.3px, transparent 1.9px),
+    radial-gradient(circle at 286px 92px, var(--flake) 0 1.0px, transparent 1.6px);
+  background-size: 337px 311px;
+  animation: snow-small 12s linear infinite, sway 7s ease-in-out -2s infinite alternate;
+}
+body::after {
+  background-image:
+    radial-gradient(circle at 584px 192px, var(--flake) 0 2.1px, transparent 3.4px),
+    radial-gradient(circle at 560px 64px, var(--flake) 0 2.3px, transparent 3.6px),
+    radial-gradient(circle at 210px 508px, var(--flake) 0 2.4px, transparent 3.7px),
+    radial-gradient(circle at 437px 321px, var(--flake) 0 2.2px, transparent 3.5px),
+    radial-gradient(circle at 464px 370px, var(--flake) 0 2.0px, transparent 3.3px),
+    radial-gradient(circle at 184px 249px, var(--flake) 0 1.8px, transparent 3.1px),
+    radial-gradient(circle at 307px 537px, var(--flake) 0 2.2px, transparent 3.5px);
+  background-size: 593px 547px;
+  opacity: 0.8;
+  animation: snow-large 16s linear infinite, sway 11s ease-in-out -5s infinite alternate;
+}
+html::after {
+  background-image:
+    radial-gradient(circle at 110px 90px, var(--bokeh) 0 5.2px, transparent 15px),
+    radial-gradient(circle at 420px 250px, var(--bokeh) 0 3.8px, transparent 11px),
+    radial-gradient(circle at 680px 140px, var(--bokeh) 0 4.5px, transparent 13px),
+    radial-gradient(circle at 250px 470px, var(--bokeh) 0 4.9px, transparent 14px),
+    radial-gradient(circle at 560px 560px, var(--bokeh) 0 3.5px, transparent 10px),
+    radial-gradient(circle at 40px 610px, var(--bokeh) 0 4.2px, transparent 12px);
+  background-size: 761px 683px;
+  animation: snow-near 10s linear infinite, sway 9s ease-in-out infinite alternate-reverse;
+}
+/* Turned off on the profile: no snow at all. */
+html[data-no-snow]::after, html[data-no-snow] body::before, html[data-no-snow] body::after { display: none; }
+
+@keyframes snow-small { to { transform: translate3d(0, 311px, 0); } }
+@keyframes snow-large { to { transform: translate3d(0, 547px, 0); } }
+@keyframes snow-near { to { transform: translate3d(0, 683px, 0); } }
+@keyframes sway { from { rotate: -0.8deg; } to { rotate: 0.8deg; } }
+
+/* The parallax: over the first 3000px of scrolling the layers rise by 4%, 10% and 22% of the distance. The
+   fall uses transform, the sway rotate and the parallax translate, so all three add up. */
+@supports (animation-timeline: scroll()) {
+  body::before {
+    animation: snow-small 12s linear infinite, sway 7s ease-in-out -2s infinite alternate, rise-far linear both;
+    animation-timeline: auto, auto, scroll(root);
+    animation-range: normal, normal, 0 3000px;
+  }
+  body::after {
+    animation: snow-large 16s linear infinite, sway 11s ease-in-out -5s infinite alternate, rise-mid linear both;
+    animation-timeline: auto, auto, scroll(root);
+    animation-range: normal, normal, 0 3000px;
+  }
+  html::after {
+    animation: snow-near 10s linear infinite, sway 9s ease-in-out infinite alternate-reverse, rise-near linear both;
+    animation-timeline: auto, auto, scroll(root);
+    animation-range: normal, normal, 0 3000px;
+  }
+}
+@keyframes rise-far { to { translate: 0 -120px; } }
+@keyframes rise-mid { to { translate: 0 -300px; } }
+@keyframes rise-near { to { translate: 0 -660px; } }
+
+a { color: var(--accent); text-underline-offset: 3px; }
+a:hover { color: var(--accent-hover); }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- header and tabs */
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--top);
+  padding: 0 28px;
+  background: color-mix(in srgb, var(--bg-top) 80%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.3rem;
+  letter-spacing: -0.035em;
+  color: var(--text);
+  text-decoration: none;
+}
+.brand::after { content: "."; color: var(--accent); }
+.brand:hover { color: var(--text); }
+
+/* The tabs are their own top-level layer (not inside the sticky header), so nothing on the page can paint
+over them: centred in the header row on wide screens, at the bottom on phones. */
+#nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--top);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+#nav a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  font-weight: 500;
+  pointer-events: auto;
+  transition: color 0.15s, background-color 0.15s;
+}
+#nav a:hover { color: var(--text); background: color-mix(in srgb, var(--card) 60%, transparent); }
+#nav a.on { color: var(--text); background: var(--card); box-shadow: var(--shadow); font-weight: 600; }
+#nav a .icon { width: 18px; height: 18px; }
+#nav a.on .icon { color: var(--accent); }
+#nav a.dot::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bad);
+}
+
+/* The header's account links: admin and the user's nickname, to the profile. */
+.account { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.account a {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 999px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.95rem;
+  font-weight: 500;
+  max-width: 12em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background-color 0.15s;
+}
+.account a:hover { background: color-mix(in srgb, var(--card) 60%, transparent); color: var(--text); }
+.account a.on { background: var(--card); box-shadow: var(--shadow); }
+.account a .icon { margin-right: 6px; color: var(--muted); }
+/* Between phone and wide screen the centred tabs need the room: the account links keep their icons. */
+@media (max-width: 1180px) {
+  .account .account-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .account a .icon { margin: 0; }
+}
+
+/* Phones and tablets: the tabs at the bottom, where the thumb is. */
+@media (max-width: 960px) {
+  :root { --gutter: 20px; }
+  .top { padding: 0 var(--gutter); }
+  #nav {
+    top: auto;
+    bottom: 0;
+    height: auto;
+    justify-content: space-around;
+    gap: 0;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line);
+    pointer-events: auto;
+  }
+  #nav a { flex: 1; flex-direction: column; gap: 3px; padding: 7px 2px 5px; font-size: 0.75rem; border-radius: 12px; }
+  #nav a .icon { width: 22px; height: 22px; }
+  #nav a.on { background: var(--mine); box-shadow: none; }
+  #nav a:hover { background: transparent; }
+  #nav a.on:hover { background: var(--mine); }
+  #nav a.dot::after { top: 5px; right: auto; left: calc(50% + 8px); }
+  main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+  .chat form { scroll-margin-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .chat form button .button-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .chat form button .icon { margin: 0; }
+}
+
+/* ---------------------------------------------------------------- page and type */
+
+main {
+  max-width: calc(var(--page) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 44px var(--gutter) 96px;
+}
+@media (max-width: 960px) { main { padding-top: 28px; } }
+
+h1 {
+  font-size: clamp(1.85rem, 1.4rem + 1.6vw, 2.35rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  margin: 0 0 18px;
+}
+h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 48px 0 14px;
+}
+h3 { font-size: 1rem; font-weight: 600; margin: 20px 0 8px; }
+h2 .icon { color: var(--accent); margin-right: 2px; }
+
+p { margin: 10px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------------------------------------------------------------- cards and layout helpers */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px 22px;
+  margin: 12px 0;
+}
+a.card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+/* Hover shows in the shadow and border only: a card that moved would shift its text and slip out from
+   under a pointer near its edge. */
+a.card:hover, a.card:focus-visible { box-shadow: var(--shadow-lift); border-color: var(--line-strong); color: inherit; }
+a.card strong { font-weight: 600; }
+a.card > * + * { margin-top: 4px; }
+
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.spread { justify-content: space-between; }
+.stack > * + * { margin-top: 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 560px) { .grid2 { grid-template-columns: 1fr 1fr; } }
+.scroll { overflow-x: auto; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  background: var(--surface);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.badge .icon { width: 0.95em; height: 0.95em; margin-right: 5px; }
+.badge.good { color: var(--good); background: color-mix(in srgb, var(--good) 12%, var(--card)); }
+.badge.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--card)); }
+.badge.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--card)); }
+td .badge, li .badge { margin-left: 6px; }
+
+.notice {
+  padding: 12px 16px;
+  border-radius: var(--radius-s);
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+  background: color-mix(in srgb, var(--warn) 7%, var(--card));
+  color: var(--warn);
+  margin: 12px 0;
+}
+.notice.error, .error { border-color: color-mix(in srgb, var(--bad) 35%, transparent); background: color-mix(in srgb, var(--bad) 7%, var(--card)); color: var(--bad); }
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-radius: var(--radius-s);
+  background: var(--mine);
+  margin: 16px 0;
+}
+.banner .icon { color: var(--accent); }
+
+/* ---------------------------------------------------------------- buttons and fields */
+
+button, .button {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+}
+button:hover, .button:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-text); }
+button:active, .button:active { transform: translateY(1px); }
+button .icon, .button .icon { margin-right: 6px; }
+button.quiet { background: transparent; color: var(--accent); border-color: var(--line-strong); }
+button.quiet:hover { background: var(--surface); color: var(--accent-hover); border-color: var(--line-strong); }
+button.danger { background: transparent; color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+button.danger:hover { background: color-mix(in srgb, var(--bad) 8%, transparent); color: var(--bad); border-color: var(--bad); }
+button.link { background: none; border: none; padding: 2px 6px; color: var(--muted); font-size: 0.875rem; font-weight: 500; }
+button.link:hover { color: var(--text); background: none; }
+button.link .icon:only-child { margin: 0; }
+button:disabled { opacity: 0.45; pointer-events: none; }
+
+input, select, textarea {
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--text);
+  max-width: 100%;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.8; }
+textarea { width: 100%; min-height: 9em; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.875rem; }
+label { display: block; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
+label > input, label > select { display: block; width: 100%; margin-top: 6px; color: var(--text); font-weight: 400; }
+/* A checkbox with its text beside it. */
+label.check { display: flex; align-items: center; gap: 10px; font-size: 1rem; font-weight: 400; color: var(--text); cursor: pointer; }
+label.check > input { display: inline-block; width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
+
+/* Segmented choices (view, filters, boards, standings): one quiet track, the chosen one lifted on it. */
+.chips {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  margin: 4px 0 8px;
+  max-width: 100%;
+  border-radius: 999px;
+  background: var(--surface);
+  vertical-align: middle;
+}
+.chips.scroll { overflow-x: auto; scrollbar-width: none; }
+.chips button, a.chip {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.chips button:hover, a.chip:hover { background: transparent; color: var(--text); }
+.chips button.on, a.chip.on { background: var(--card); color: var(--text); box-shadow: var(--shadow); font-weight: 600; }
+.chips button .icon { margin-right: 6px; }
+
+/* ---------------------------------------------------------------- tables */
+
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: none; }
+th { font-size: 0.8125rem; color: var(--muted); font-weight: 500; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.mine td { background: var(--mine); font-weight: 600; }
+tr.mine td:first-child { border-radius: 8px 0 0 8px; }
+tr.mine td:last-child { border-radius: 0 8px 8px 0; }
+
+details { margin: 28px 0; }
+summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+
+/* ---------------------------------------------------------------- home and standings */
+
+.hero { padding: 12vh 0 32px; }
+.hero h1 { font-size: clamp(2.3rem, 1.6rem + 3vw, 3.4rem); line-height: 1.05; letter-spacing: -0.04em; max-width: 14em; margin-bottom: 20px; }
+.hero p { font-size: 1.15rem; line-height: 1.6; color: var(--muted); max-width: 32em; }
+.google { margin-top: 18px; padding: 13px 24px; font-size: 1.05rem; }
+
+.group-line { margin: -10px 0 12px; }
+.group-line a { font-weight: 600; text-decoration: none; }
+.group-line a .icon { margin-right: 2px; }
+
+h2 .count {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--mine);
+  color: var(--accent);
+  font-size: 0.8rem;
+  vertical-align: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.howto ol { margin: 10px 0; padding-left: 1.3em; }
+.howto li { margin: 6px 0; }
+.card.done { border-color: color-mix(in srgb, var(--good) 40%, var(--line)); }
+.card.done strong { color: var(--good); }
+
+.stats { display: flex; gap: 36px; flex-wrap: wrap; }
+.stats b { display: block; font-size: 2rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
+a.standing p { margin: 12px 0 0; }
+
+.countdown { font-variant-numeric: tabular-nums; font-weight: 600; }
+.score { color: var(--good); }
+.score .icon { vertical-align: -0.15em; }
+
+.picks { display: grid; gap: 10px; }
+.plain { list-style: none; padding: 0; margin: 8px 0 0; }
+.plain li { padding: 3px 0; }
+.place { font-weight: 700; margin-right: 6px; }
+
+/* ---------------------------------------------------------------- chat */
+
+.chat { display: flex; flex-direction: column; gap: 10px; }
+.chat > button.quiet { align-self: center; }
+.chat-list { max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+.msg { align-self: flex-start; max-width: 88%; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px 10px; }
+.msg.mine { align-self: flex-end; background: var(--mine); border-color: transparent; }
+.msg .row { gap: 12px; }
+.msg .who { font-weight: 600; font-size: 0.875rem; }
+.msg .text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat form { display: flex; gap: 8px; }
+
+/* Reactions sit on a message's lower edge, half over its border, at the corner the message is aligned to;
+   a message with reactions keeps room below it for them. The picker opens inside the message, under the text. */
+.msg { position: relative; }
+.msg:has(> .reactions:not(:empty)) { margin-bottom: 14px; padding-bottom: 14px; }
+.reactions { position: absolute; left: 10px; bottom: 0; transform: translateY(55%); display: flex; gap: 3px; white-space: nowrap; }
+.msg.mine .reactions { left: auto; right: 10px; }
+.reactions:empty { display: none; }
+button.reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5;
+  box-shadow: var(--shadow);
+}
+button.reaction .n { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+button.reaction:hover { background: var(--surface); border-color: var(--line-strong); color: var(--text); }
+button.reaction.on { background: var(--mine); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+button.reaction.on .n { color: var(--accent); font-weight: 600; }
+.msg button.link[aria-expanded="true"] { color: var(--accent); }
+/* A message's actions: a small toolbar on its upper edge, at the right. With a mouse it shows on hover, in
+   keyboard focus, while the reaction picker is open, or once the message is clicked; on a touch screen once
+   the message is tapped, and until then it cannot be tapped by mistake. The list keeps room at its top so
+   the first message's toolbar is not cut off. */
+.chat-list { padding-top: 16px; }
+.msg-actions {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 2px;
+  padding: 1px 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  transition: opacity 0.15s, visibility 0.15s;
+}
+.msg-actions button.link { padding: 3px 6px; border-radius: 999px; }
+.msg-actions button.link:hover { background: var(--surface); }
+.msg-actions .icon { width: 16px; height: 16px; vertical-align: -0.2em; }
+@media (hover: hover) {
+  .msg-actions { opacity: 0; }
+  .msg:hover .msg-actions, .msg:focus-within .msg-actions, .msg.active .msg-actions,
+  .msg:has(.react-open[aria-expanded="true"]) .msg-actions { opacity: 1; }
+}
+@media (hover: none) {
+  .msg-actions { opacity: 0; visibility: hidden; }
+  .msg.active .msg-actions, .msg:has(.react-open[aria-expanded="true"]) .msg-actions { opacity: 1; visibility: visible; }
+}
+.reaction-pick { margin-top: 8px; display: grid; grid-template-columns: repeat(8, 1fr); flex-basis: 100%; max-width: 340px; gap: 1px; padding: 4px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.reaction-pick button { padding: 5px 0; border: none; border-radius: 999px; background: none; font-size: 1.15rem; line-height: 1; }
+.reaction-pick button:hover { background: var(--surface); }
+.reaction-pick button[aria-pressed="true"] { background: var(--mine); }
+.emoji-toggle { flex: none; padding: 8px 12px; font-size: 1.2rem; line-height: 1; }
+.emoji-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+  gap: 2px;
+  padding: 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.emoji-panel button { padding: 7px 0; border: none; border-radius: 8px; background: none; font-size: 1.35rem; line-height: 1; }
+.emoji-panel button:hover, .emoji-panel button:focus-visible { background: var(--surface); }
+.chat form input { flex: 1; }
+
+/* ---------------------------------------------------------------- a bet as a podium: 2nd, 1st, 3rd */
+
+.podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 8px; margin-top: 14px; }
+.step {
+  hyphens: manual;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 3px;
+  text-align: center;
+  padding: 12px 6px 0;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 40%, var(--card)));
+  overflow-wrap: break-word;
+}
+.step .who { font-weight: 600; font-size: 0.925rem; line-height: 1.25; }
+.step .badge { align-self: center; }
+.step .pl { font-size: 1.75rem; font-weight: 700; color: var(--accent); padding-bottom: 4px; }
+.step.p1 { min-height: 200px; }
+.step.p2 { min-height: 170px; }
+.step.p3 { min-height: 150px; }
+
+/* The picker: podium places and start-list rows are buttons, styled as the podium and a list. */
+.picker .podium { margin: 16px 0; border-bottom: 2px solid var(--line-strong); }
+button.slot {
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+  border: 1.5px dashed var(--line-strong);
+  border-bottom: none;
+  background: transparent;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+button.slot:hover { background: var(--surface); color: var(--text); border-color: var(--accent); }
+button.slot.filled { border-style: solid; border-color: transparent; background: linear-gradient(180deg, var(--mine), color-mix(in srgb, var(--mine) 40%, var(--card))); }
+button.slot.next { border-color: var(--accent); }
+button.slot.active { border-color: var(--accent); border-style: solid; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+button.slot .who { min-height: 2.4em; display: flex; align-items: flex-end; justify-content: center; }
+button.slot:not(.filled) .who { color: var(--muted); font-weight: 400; font-size: 0.875rem; }
+
+.picker input[type=search] { width: 100%; margin-top: 4px; }
+.picker .chips { margin-top: 12px; }
+.pick-list { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+button.pick {
+  display: grid;
+  grid-template-columns: 2.2em 1fr auto auto 3.2em;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.pick-list.no-bib button.pick { grid-template-columns: 1fr auto auto 3.2em; }
+button.pick:hover { background: var(--surface); border-color: var(--line-strong); color: var(--text); }
+button.pick.picked, button.pick.picked:hover { background: var(--mine); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+button.pick .bib { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; font-weight: 500; }
+button.pick .name { display: flex; align-items: center; min-width: 0; font-weight: 600; line-height: 1.25; overflow-wrap: break-word; }
+button.pick .nation { color: var(--muted); font-size: 0.875rem; font-weight: 500; }
+button.pick .add { justify-self: end; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-strong); display: grid; place-items: center; color: var(--accent); }
+.place-badge { justify-self: end; padding: 3px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; background: var(--accent); color: var(--accent-text); }
+.pick-row { display: flex; gap: 6px; align-items: stretch; }
+.pick-row button.pick { flex: 1; min-width: 0; }
+button.info {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+button.info:hover { background: var(--surface); color: var(--accent-hover); border-color: var(--line-strong); }
+button.info .icon { width: 20px; height: 20px; margin: 0; }
+
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -22px -20px;
+  padding: 14px 22px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.save-bar .hint { flex: 1; font-size: 0.925rem; color: var(--muted); }
+@media (max-width: 960px) {
+  .save-bar { bottom: calc(68px + env(safe-area-inset-bottom)); }
+}
+
+/* Narrow phones: tighter cards, and the picker's rows keep the flag and leave the nation code out. */
+@media (max-width: 480px) {
+  .card { padding: 16px; }
+  .save-bar { margin: 0 -16px -16px; padding: 12px 16px; }
+  button.pick .nation .nation-code { display: none; }
+  button.pick { gap: 6px; padding: 8px; grid-template-columns: 1.8em 1fr auto auto 2.6em; }
+  .pick-list.no-bib button.pick { grid-template-columns: 1fr auto auto 2.6em; }
+  button.pick .avatar.small { width: 28px; height: 28px; margin-right: 8px; }
+  button.info { width: 40px; }
+}
+
+/* ---------------------------------------------------------------- flags, skiers, World Cup ranks */
+
+/* Flags: inline SVGs on a 3:2 box, outlined so white flags show on white. */
+.flag {
+  display: inline-block;
+  width: 1.35em;
+  height: 0.9em;
+  vertical-align: -0.1em;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+  flex: none;
+}
+.flag.none { background: repeating-linear-gradient(45deg, var(--line-strong) 0 2px, transparent 2px 4px); }
+.nation-tag { white-space: nowrap; }
+button.pick .nation .flag { width: 1.6em; height: 1.07em; }
+.step .nation-tag .flag { width: 1.5em; height: 1em; }
+
+.wc {
+  justify-self: end;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wc.wc-best { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--card)); font-weight: 700; }
+.wc.none { background: none; padding: 0; }
+
+.skier { white-space: nowrap; }
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  background: var(--surface);
+  vertical-align: middle;
+}
+.avatar.small { width: 32px; height: 32px; margin-right: 10px; font-size: 0.72rem; }
+.avatar.medium { width: 44px; height: 44px; font-size: 0.9rem; }
+.avatar.large { width: 120px; height: 120px; font-size: 2rem; }
+.avatar.initials { color: #fff; font-weight: 600; background: hsl(var(--hue, 200) 32% 46%); }
+/* On the podium the photos are the point: large, first place largest, with a ring in its medal colour. */
+.step .avatar { align-self: center; margin-bottom: 8px; box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--ring, var(--line-strong)); }
+.step .avatar.medium { width: min(76px, 88%); height: auto; aspect-ratio: 1; font-size: 1.4rem; }
+.step.p1 .avatar.medium { width: min(96px, 92%); --ring: #d4af37; }
+.step.p2 .avatar.medium { --ring: #a8a9ad; }
+.step.p3 .avatar.medium { --ring: #b0703c; }
+
+button.skier-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: inherit;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+}
+button.skier-link:hover { color: var(--accent); background: none; }
+
+dialog.skier-card {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(11, 17, 24, 0.25);
+}
+dialog.skier-card::backdrop { background: rgba(11, 17, 24, 0.45); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.card-head { display: flex; gap: 18px; align-items: flex-start; }
+.card-head h2 { margin: 2px 0 6px; font-size: 1.35rem; letter-spacing: -0.02em; }
+.card-photo { margin: 0; flex: none; width: 120px; }
+.card-photo img { width: 120px; height: 150px; object-fit: cover; object-position: 50% 20%; border-radius: 12px; display: block; }
+.card-photo figcaption { margin-top: 6px; font-size: 0.75rem; line-height: 1.3; overflow-wrap: anywhere; }
+.card-photo figcaption a { color: var(--muted); }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin: 16px 0; }
+.fact { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--radius-s); background: var(--surface); }
+.fact strong { font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.medals { display: flex; gap: 8px; font-weight: 600; }
+.medal::before { content: ""; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 4px; border-radius: 50%; vertical-align: -0.05em; }
+.medal.gold::before { background: #d4af37; }
+.medal.silver::before { background: #a8a9ad; }
+.medal.bronze::before { background: #b0703c; }
+.picks-bar { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; margin: 16px 0; border-radius: var(--radius-s); background: var(--mine); }
+.card-actions { margin-top: 18px; justify-content: flex-end; }
+.photo-row { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--line); }
+.photo-row input[type=file] { border: none; padding: 0; }
+
+/* Icons: line drawings that take the text's colour and size. */
+.icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }
+
+/* ---------------------------------------------------------------- the races calendar */
+
+.calendar { margin-top: 12px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 12px; }
+.cal-head strong { font-size: 1.15rem; font-weight: 600; text-transform: capitalize; }
+.cal-nav { font-size: 1.3rem; line-height: 1; padding: 6px 16px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cal-weekday { text-align: center; font-size: 0.8125rem; color: var(--muted); padding-bottom: 4px; text-transform: capitalize; }
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: 60px;
+  padding: 6px;
+  border-radius: var(--radius-s);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+}
+.cal-day.empty { visibility: hidden; }
+.cal-day.has { background: var(--card); border-color: var(--line); color: var(--text); cursor: pointer; box-shadow: var(--shadow); }
+.cal-day.has:hover { background: var(--card); color: var(--text); border-color: var(--line-strong); box-shadow: var(--shadow-lift); }
+.cal-day.on, .cal-day.on:hover { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.cal-day.today .cal-num { background: var(--accent); color: var(--accent-text); border-radius: 999px; padding: 0 7px; }
+.cal-num { align-self: flex-start; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-marks { display: flex; flex-wrap: wrap; gap: 3px; }
+.cal-race {
+  position: relative;
+  display: inline-block;
+  min-width: 1.9em;
+  padding: 0 4px;
+  border-radius: 5px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  color: #fff;
+  background: #33689f;
+}
+.cal-race.women { background: #a64a72; }
+.cal-race.cancelled { opacity: 0.45; text-decoration: line-through; }
+.cal-race.placed::after, .cal-race.open::after, .cal-race.scored::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--card);
+}
+.cal-race.placed::after, .cal-race.scored::after { background: var(--good); }
+.cal-race.open::after { background: var(--warn); }
+.cal-more { font-size: 0.7rem; color: var(--muted); }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 6px; align-items: center; }
+.cal-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.cal-dot.placed { background: var(--good); }
+.cal-dot.open { background: var(--warn); }
+@media (min-width: 640px) { .cal-day { min-height: 78px; } .cal-race { font-size: 0.72rem; } }
+
+/* ---------------------------------------------------------------- a course: profile and loops */
+
+/* A course's height profile: the chart, its scale, and the marker that follows the finger or mouse. */
+.profile { position: relative; margin: 18px 0 6px; padding-left: 46px; touch-action: pan-y; user-select: none; }
+.profile-plot { position: relative; padding-bottom: 22px; }
+.profile-svg { display: block; width: 100%; height: 160px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.profile-area { fill: color-mix(in srgb, var(--accent) 16%, transparent); }
+.profile-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.profile-max, .profile-min { position: absolute; left: 0; width: 42px; text-align: right; line-height: 1; white-space: nowrap; font-size: 0.75rem; }
+.profile-max { top: 0; }
+.profile-min { top: 152px; }
+.profile-ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; }
+.profile-tick { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.profile-tick.first { transform: none; }
+.profile-tick.last { transform: translateX(-100%); }
+.profile-marker { position: absolute; top: 0; height: 160px; width: 0; border-left: 1.5px dashed var(--text); opacity: 0.5; pointer-events: none; }
+.profile-readout {
+  position: absolute;
+  top: -28px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.profile-readout.flip { transform: translateX(-100%); }
+
+/* A course diagram: the race's laps as blocks, coloured by loop; hatched where the laps are not published. */
+.course-diagram { margin: 16px 0 8px; }
+.course-ends { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.course-bar { display: block; width: 100%; height: 40px; }
+.seg { stroke: var(--card); stroke-width: 1; }
+.loop-red { fill: #c8453c; background: #c8453c; }
+.loop-blue { fill: #33689f; background: #33689f; }
+.loop-green { fill: #2f8a55; background: #2f8a55; }
+.loop-black { fill: #26292d; background: #26292d; }
+.loop-other { fill: #8a939c; background: #8a939c; }
+/* Black stays black in dark mode, outlined so it shows on the dark card. */
+@media (prefers-color-scheme: dark) {
+  .seg.loop-black { stroke: #e6ebf0; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .seg-swatch.loop-black { box-shadow: inset 0 0 0 1px #e6ebf0; }
+}
+.seg.unknown { opacity: 0.75; }
+.hatch-line { fill: rgba(255, 255, 255, 0.35); }
+.seg-labels { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; }
+.seg-label { display: inline-flex; align-items: center; gap: 7px; }
+.seg-swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+
+/* ---------------------------------------------------------------- motion */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  button:active { transform: none; }
+}

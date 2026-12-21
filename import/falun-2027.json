@@ -1,0 +1,2448 @@
+{
+  "season": "2026-27",
+  "standings": {
+    "as_of": "2026-12-13",
+    "sprint": [
+      {
+        "fis_code": "8420837",
+        "rank": 1,
+        "points": 306
+      },
+      {
+        "fis_code": "3422819",
+        "rank": 2,
+        "points": 301
+      },
+      {
+        "fis_code": "3510656",
+        "rank": 3,
+        "points": 223
+      },
+      {
+        "fis_code": "3190323",
+        "rank": 4,
+        "points": 204
+      },
+      {
+        "fis_code": "3423264",
+        "rank": 5,
+        "points": 196
+      },
+      {
+        "fis_code": "8420636",
+        "rank": 6,
+        "points": 195
+      },
+      {
+        "fis_code": "3290616",
+        "rank": 7,
+        "points": 187
+      },
+      {
+        "fis_code": "3190548",
+        "rank": 8,
+        "points": 179
+      },
+      {
+        "fis_code": "3290712",
+        "rank": 9,
+        "points": 177
+      },
+      {
+        "fis_code": "3510779",
+        "rank": 10,
+        "points": 168
+      },
+      {
+        "fis_code": "3490315",
+        "rank": 11,
+        "points": 160
+      },
+      {
+        "fis_code": "3510588",
+        "rank": 12,
+        "points": 153
+      },
+      {
+        "fis_code": "3530882",
+        "rank": 13,
+        "points": 147
+      },
+      {
+        "fis_code": "3501842",
+        "rank": 14,
+        "points": 147
+      },
+      {
+        "fis_code": "3200933",
+        "rank": 15,
+        "points": 144
+      },
+      {
+        "fis_code": "8420935",
+        "rank": 16,
+        "points": 141
+      },
+      {
+        "fis_code": "3501871",
+        "rank": 17,
+        "points": 140
+      },
+      {
+        "fis_code": "3502108",
+        "rank": 18,
+        "points": 138
+      },
+      {
+        "fis_code": "3181407",
+        "rank": 19,
+        "points": 126
+      },
+      {
+        "fis_code": "3150896",
+        "rank": 20,
+        "points": 122
+      },
+      {
+        "fis_code": "3290904",
+        "rank": 21,
+        "points": 116
+      },
+      {
+        "fis_code": "3422619",
+        "rank": 22,
+        "points": 97
+      },
+      {
+        "fis_code": "3510731",
+        "rank": 23,
+        "points": 93
+      },
+      {
+        "fis_code": "3501976",
+        "rank": 24,
+        "points": 85
+      },
+      {
+        "fis_code": "3530910",
+        "rank": 25,
+        "points": 83
+      },
+      {
+        "fis_code": "3422477",
+        "rank": 26,
+        "points": 81
+      },
+      {
+        "fis_code": "3181408",
+        "rank": 27,
+        "points": 75
+      },
+      {
+        "fis_code": "3510784",
+        "rank": 28,
+        "points": 70
+      },
+      {
+        "fis_code": "3424067",
+        "rank": 29,
+        "points": 67
+      },
+      {
+        "fis_code": "3501955",
+        "rank": 30,
+        "points": 66
+      },
+      {
+        "fis_code": "3506166",
+        "rank": 1,
+        "points": 340
+      },
+      {
+        "fis_code": "3025003",
+        "rank": 2,
+        "points": 276
+      },
+      {
+        "fis_code": "3505800",
+        "rank": 3,
+        "points": 265
+      },
+      {
+        "fis_code": "3506105",
+        "rank": 4,
+        "points": 234
+      },
+      {
+        "fis_code": "3427704",
+        "rank": 5,
+        "points": 215
+      },
+      {
+        "fis_code": "3295512",
+        "rank": 6,
+        "points": 197
+      },
+      {
+        "fis_code": "3426626",
+        "rank": 7,
+        "points": 182
+      },
+      {
+        "fis_code": "3185551",
+        "rank": 8,
+        "points": 167
+      },
+      {
+        "fis_code": "3105370",
+        "rank": 9,
+        "points": 147
+      },
+      {
+        "fis_code": "3505998",
+        "rank": 10,
+        "points": 132
+      },
+      {
+        "fis_code": "3205305",
+        "rank": 11,
+        "points": 130
+      },
+      {
+        "fis_code": "3205570",
+        "rank": 12,
+        "points": 130
+      },
+      {
+        "fis_code": "3515319",
+        "rank": 13,
+        "points": 127
+      },
+      {
+        "fis_code": "3055160",
+        "rank": 14,
+        "points": 126
+      },
+      {
+        "fis_code": "3295408",
+        "rank": 15,
+        "points": 124
+      },
+      {
+        "fis_code": "3427376",
+        "rank": 16,
+        "points": 120
+      },
+      {
+        "fis_code": "3426201",
+        "rank": 17,
+        "points": 118
+      },
+      {
+        "fis_code": "3205403",
+        "rank": 18,
+        "points": 118
+      },
+      {
+        "fis_code": "3185828",
+        "rank": 19,
+        "points": 117
+      },
+      {
+        "fis_code": "3105327",
+        "rank": 20,
+        "points": 113
+      },
+      {
+        "fis_code": "3185911",
+        "rank": 21,
+        "points": 111
+      },
+      {
+        "fis_code": "3295410",
+        "rank": 22,
+        "points": 111
+      },
+      {
+        "fis_code": "3185705",
+        "rank": 23,
+        "points": 110
+      },
+      {
+        "fis_code": "3426456",
+        "rank": 24,
+        "points": 110
+      },
+      {
+        "fis_code": "3427344",
+        "rank": 25,
+        "points": 104
+      },
+      {
+        "fis_code": "3295241",
+        "rank": 26,
+        "points": 98
+      },
+      {
+        "fis_code": "3506154",
+        "rank": 27,
+        "points": 96
+      },
+      {
+        "fis_code": "3505809",
+        "rank": 28,
+        "points": 95
+      },
+      {
+        "fis_code": "3535562",
+        "rank": 29,
+        "points": 91
+      },
+      {
+        "fis_code": "3295511",
+        "rank": 30,
+        "points": 89
+      }
+    ],
+    "distance": [
+      {
+        "fis_code": "3422819",
+        "rank": 1,
+        "points": 478
+      },
+      {
+        "fis_code": "3421154",
+        "rank": 2,
+        "points": 410
+      },
+      {
+        "fis_code": "3424373",
+        "rank": 3,
+        "points": 400
+      },
+      {
+        "fis_code": "3421320",
+        "rank": 4,
+        "points": 355
+      },
+      {
+        "fis_code": "3290712",
+        "rank": 5,
+        "points": 309
+      },
+      {
+        "fis_code": "8420837",
+        "rank": 6,
+        "points": 300
+      },
+      {
+        "fis_code": "3530882",
+        "rank": 7,
+        "points": 293
+      },
+      {
+        "fis_code": "3422803",
+        "rank": 8,
+        "points": 283
+      },
+      {
+        "fis_code": "3100406",
+        "rank": 9,
+        "points": 262
+      },
+      {
+        "fis_code": "3190528",
+        "rank": 10,
+        "points": 249
+      },
+      {
+        "fis_code": "3501662",
+        "rank": 11,
+        "points": 233
+      },
+      {
+        "fis_code": "3290904",
+        "rank": 12,
+        "points": 216
+      },
+      {
+        "fis_code": "3190634",
+        "rank": 13,
+        "points": 215
+      },
+      {
+        "fis_code": "3423264",
+        "rank": 14,
+        "points": 213
+      },
+      {
+        "fis_code": "3200802",
+        "rank": 15,
+        "points": 201
+      },
+      {
+        "fis_code": "3290825",
+        "rank": 16,
+        "points": 197
+      },
+      {
+        "fis_code": "3100438",
+        "rank": 17,
+        "points": 192
+      },
+      {
+        "fis_code": "3484079",
+        "rank": 18,
+        "points": 190
+      },
+      {
+        "fis_code": "3220002",
+        "rank": 19,
+        "points": 171
+      },
+      {
+        "fis_code": "3190529",
+        "rank": 20,
+        "points": 169
+      },
+      {
+        "fis_code": "3181539",
+        "rank": 21,
+        "points": 164
+      },
+      {
+        "fis_code": "3424534",
+        "rank": 22,
+        "points": 152
+      },
+      {
+        "fis_code": "3501587",
+        "rank": 23,
+        "points": 149
+      },
+      {
+        "fis_code": "3501741",
+        "rank": 24,
+        "points": 143
+      },
+      {
+        "fis_code": "3424067",
+        "rank": 25,
+        "points": 139
+      },
+      {
+        "fis_code": "3150896",
+        "rank": 26,
+        "points": 136
+      },
+      {
+        "fis_code": "3501819",
+        "rank": 27,
+        "points": 122
+      },
+      {
+        "fis_code": "3190614",
+        "rank": 28,
+        "points": 120
+      },
+      {
+        "fis_code": "3181340",
+        "rank": 29,
+        "points": 119
+      },
+      {
+        "fis_code": "3290600",
+        "rank": 30,
+        "points": 118
+      },
+      {
+        "fis_code": "3506166",
+        "rank": 1,
+        "points": 499
+      },
+      {
+        "fis_code": "3506154",
+        "rank": 2,
+        "points": 408
+      },
+      {
+        "fis_code": "3426849",
+        "rank": 3,
+        "points": 401
+      },
+      {
+        "fis_code": "3505990",
+        "rank": 4,
+        "points": 384
+      },
+      {
+        "fis_code": "3505998",
+        "rank": 5,
+        "points": 383
+      },
+      {
+        "fis_code": "3425499",
+        "rank": 6,
+        "points": 319
+      },
+      {
+        "fis_code": "3205403",
+        "rank": 7,
+        "points": 267
+      },
+      {
+        "fis_code": "3205728",
+        "rank": 8,
+        "points": 262
+      },
+      {
+        "fis_code": "3205407",
+        "rank": 9,
+        "points": 257
+      },
+      {
+        "fis_code": "3427812",
+        "rank": 10,
+        "points": 253
+      },
+      {
+        "fis_code": "3295241",
+        "rank": 11,
+        "points": 251
+      },
+      {
+        "fis_code": "3515319",
+        "rank": 12,
+        "points": 238
+      },
+      {
+        "fis_code": "3506428",
+        "rank": 13,
+        "points": 234
+      },
+      {
+        "fis_code": "3427029",
+        "rank": 14,
+        "points": 226
+      },
+      {
+        "fis_code": "3426201",
+        "rank": 15,
+        "points": 224
+      },
+      {
+        "fis_code": "3055067",
+        "rank": 16,
+        "points": 222
+      },
+      {
+        "fis_code": "3486010",
+        "rank": 17,
+        "points": 196
+      },
+      {
+        "fis_code": "3426200",
+        "rank": 18,
+        "points": 196
+      },
+      {
+        "fis_code": "3025003",
+        "rank": 19,
+        "points": 170
+      },
+      {
+        "fis_code": "3535562",
+        "rank": 20,
+        "points": 163
+      },
+      {
+        "fis_code": "3155324",
+        "rank": 21,
+        "points": 152
+      },
+      {
+        "fis_code": "3185579",
+        "rank": 22,
+        "points": 147
+      },
+      {
+        "fis_code": "3426902",
+        "rank": 23,
+        "points": 147
+      },
+      {
+        "fis_code": "3487048",
+        "rank": 24,
+        "points": 145
+      },
+      {
+        "fis_code": "3105479",
+        "rank": 25,
+        "points": 137
+      },
+      {
+        "fis_code": "3295512",
+        "rank": 26,
+        "points": 136
+      },
+      {
+        "fis_code": "3205460",
+        "rank": 27,
+        "points": 134
+      },
+      {
+        "fis_code": "3185633",
+        "rank": 28,
+        "points": 128
+      },
+      {
+        "fis_code": "3105370",
+        "rank": 29,
+        "points": 127
+      },
+      {
+        "fis_code": "3185551",
+        "rank": 30,
+        "points": 126
+      }
+    ]
+  },
+  "races": [
+    {
+      "key": "falun27-sprint-w",
+      "name": "Falun, Women's Sprint Free",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-02-25T14:15:00",
+      "gender": "women",
+      "format": "sprint",
+      "technique": "free",
+      "entries": [
+        {
+          "name": "Linn Svahn",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506166"
+        },
+        {
+          "name": "Gina Del Rio",
+          "nation": "AND",
+          "bib": null,
+          "fis_code": "3025003"
+        },
+        {
+          "name": "Maja Dahlqvist",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3505800"
+        },
+        {
+          "name": "Johanna Hagstroem",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506105"
+        },
+        {
+          "name": "Helene Ekrheim Haugen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3427704"
+        },
+        {
+          "name": "Iris De Martin Pinter",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3295512"
+        },
+        {
+          "name": "Kristine Stavaas Skistad",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426626"
+        },
+        {
+          "name": "Jasmi Joensuu",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185551"
+        },
+        {
+          "name": "Sonjaa Schmidt",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": "3105370"
+        },
+        {
+          "name": "Moa Ilar",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3505998"
+        },
+        {
+          "name": "Laura Gimmler",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205305"
+        },
+        {
+          "name": "Coletta Rydzek",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205570"
+        },
+        {
+          "name": "Anja Weber",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": "3515319"
+        },
+        {
+          "name": "Magdalena Scherz",
+          "nation": "AUT",
+          "bib": null,
+          "fis_code": "3055160"
+        },
+        {
+          "name": "Federica Cassol",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3295408"
+        },
+        {
+          "name": "Ingrid Bergene Aabrekk",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3427376"
+        },
+        {
+          "name": "Tiril Udnes Weng",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426201"
+        },
+        {
+          "name": "Victoria Carl",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205403"
+        },
+        {
+          "name": "Jasmin Kahara",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185828"
+        },
+        {
+          "name": "Liliane Gagnon",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": "3105327"
+        },
+        {
+          "name": "Hilla Niemela",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185911"
+        },
+        {
+          "name": "Nicole Monsorno",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3295410"
+        },
+        {
+          "name": "Tiia Olkkonen",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185705"
+        },
+        {
+          "name": "Hedda Oestberg Amundsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426456"
+        },
+        {
+          "name": "Theresa Fuerstenberg",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3427344"
+        },
+        {
+          "name": "Caterina Ganz",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3295241"
+        },
+        {
+          "name": "Frida Karlsson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506154"
+        },
+        {
+          "name": "Jonna Sundling",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3505809"
+        },
+        {
+          "name": "Julia Kern",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": "3535562"
+        },
+        {
+          "name": "Nadine Laurent",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3295511"
+        }
+      ]
+    },
+    {
+      "key": "falun27-sprint-m",
+      "name": "Falun, Men's Sprint Free",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-02-25T14:15:00",
+      "gender": "men",
+      "format": "sprint",
+      "technique": "free",
+      "entries": [
+        {
+          "name": "Lars Heggen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "8420837"
+        },
+        {
+          "name": "Johannes Hoesflot Klaebo",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3422819"
+        },
+        {
+          "name": "Valerio Grond",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": "3510656"
+        },
+        {
+          "name": "Lucas Chanavat",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190323"
+        },
+        {
+          "name": "Harald Oestberg Amundsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3423264"
+        },
+        {
+          "name": "Oskar Opstad Vike",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "8420636"
+        },
+        {
+          "name": "Simone Mocellini",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290616"
+        },
+        {
+          "name": "Jules Chappaz",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190548"
+        },
+        {
+          "name": "Davide Graz",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290712"
+        },
+        {
+          "name": "Roman Alder",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": "3510779"
+        },
+        {
+          "name": "Jaume Pueyo",
+          "nation": "ESP",
+          "bib": null,
+          "fis_code": "3490315"
+        },
+        {
+          "name": "Janik Riebli",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": "3510588"
+        },
+        {
+          "name": "Gus Schumacher",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": "3530882"
+        },
+        {
+          "name": "George Ersson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501842"
+        },
+        {
+          "name": "Jan Stoelben",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3200933"
+        },
+        {
+          "name": "Filip Skari",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "8420935"
+        },
+        {
+          "name": "Emil Danielsson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501871"
+        },
+        {
+          "name": "Anton Grahn",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3502108"
+        },
+        {
+          "name": "Emil Liekari",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3181407"
+        },
+        {
+          "name": "Jiri Tuz",
+          "nation": "CZE",
+          "bib": null,
+          "fis_code": "3150896"
+        },
+        {
+          "name": "Martino Carollo",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290904"
+        },
+        {
+          "name": "Erik Valnes",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3422619"
+        },
+        {
+          "name": "Noe Naeff",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": "3510731"
+        },
+        {
+          "name": "Edvin Anger",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501976"
+        },
+        {
+          "name": "JC Schoonmaker",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": "3530910"
+        },
+        {
+          "name": "Even Northug",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3422477"
+        },
+        {
+          "name": "Niilo Moilanen",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3181408"
+        },
+        {
+          "name": "Isai Naeff",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": "3510784"
+        },
+        {
+          "name": "Even Solem Michelsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3424067"
+        },
+        {
+          "name": "Oskar Algotsson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501955"
+        }
+      ]
+    },
+    {
+      "key": "falun27-skiathlon-m",
+      "name": "Falun, Men's Skiathlon 10 km C + 10 km F",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-02-27T14:00:00",
+      "gender": "men",
+      "format": "skiathlon",
+      "technique": "both",
+      "entries": [
+        {
+          "name": "Johannes Hoesflot Klaebo",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3422819"
+        },
+        {
+          "name": "Martin Loewstroem Nyenget",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3421154"
+        },
+        {
+          "name": "Andreas Fjorden Ree",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3424373"
+        },
+        {
+          "name": "Emil Iversen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3421320"
+        },
+        {
+          "name": "Davide Graz",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290712"
+        },
+        {
+          "name": "Lars Heggen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "8420837"
+        },
+        {
+          "name": "Gus Schumacher",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": "3530882"
+        },
+        {
+          "name": "Mattis Stenshagen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3422803"
+        },
+        {
+          "name": "Antoine Cyr",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": "3100406"
+        },
+        {
+          "name": "Theo Schely",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190528"
+        },
+        {
+          "name": "Leo Johansson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501662"
+        },
+        {
+          "name": "Martino Carollo",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290904"
+        },
+        {
+          "name": "Mathis Desloges",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190634"
+        },
+        {
+          "name": "Harald Oestberg Amundsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3423264"
+        },
+        {
+          "name": "Friedrich Moch",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3200802"
+        },
+        {
+          "name": "Elia Barp",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290825"
+        },
+        {
+          "name": "Joe Davies",
+          "nation": "GBR",
+          "bib": null,
+          "fis_code": "3100438"
+        },
+        {
+          "name": "Savelii Korostelev",
+          "nation": "AIN",
+          "bib": null,
+          "fis_code": "3484079"
+        },
+        {
+          "name": "Andrew Musgrave",
+          "nation": "GBR",
+          "bib": null,
+          "fis_code": "3220002"
+        },
+        {
+          "name": "Hugo Lapalus",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190529"
+        },
+        {
+          "name": "Niko Anttola",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3181539"
+        },
+        {
+          "name": "Lars Agnar Hjelmeset",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3424534"
+        },
+        {
+          "name": "Gustaf Berglund",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501587"
+        },
+        {
+          "name": "William Poromaa",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501741"
+        },
+        {
+          "name": "Even Solem Michelsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3424067"
+        },
+        {
+          "name": "Jiri Tuz",
+          "nation": "CZE",
+          "bib": null,
+          "fis_code": "3150896"
+        },
+        {
+          "name": "Truls Gisselman",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501819"
+        },
+        {
+          "name": "Remi Bourdin",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190614"
+        },
+        {
+          "name": "Petteri Koivisto",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3181340"
+        },
+        {
+          "name": "Simone Dapra",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290600"
+        }
+      ]
+    },
+    {
+      "key": "falun27-skiathlon-w",
+      "name": "Falun, Women's Skiathlon 10 km C + 10 km F",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-02-28T14:00:00",
+      "gender": "women",
+      "format": "skiathlon",
+      "technique": "both",
+      "entries": [
+        {
+          "name": "Linn Svahn",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506166"
+        },
+        {
+          "name": "Frida Karlsson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506154"
+        },
+        {
+          "name": "Kristin Austgulen Fosnaes",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426849"
+        },
+        {
+          "name": "Ebba Andersson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3505990"
+        },
+        {
+          "name": "Moa Ilar",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3505998"
+        },
+        {
+          "name": "Heidi Weng",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3425499"
+        },
+        {
+          "name": "Victoria Carl",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205403"
+        },
+        {
+          "name": "Helen Hoffmann",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205728"
+        },
+        {
+          "name": "Pia Fink",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205407"
+        },
+        {
+          "name": "Eva Ingebrigtsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3427812"
+        },
+        {
+          "name": "Caterina Ganz",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3295241"
+        },
+        {
+          "name": "Anja Weber",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": "3515319"
+        },
+        {
+          "name": "Lisa Eriksson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506428"
+        },
+        {
+          "name": "Karoline Groetting",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3427029"
+        },
+        {
+          "name": "Tiril Udnes Weng",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426201"
+        },
+        {
+          "name": "Teresa Stadlober",
+          "nation": "AUT",
+          "bib": null,
+          "fis_code": "3055067"
+        },
+        {
+          "name": "Natalia Terenteva",
+          "nation": "AIN",
+          "bib": null,
+          "fis_code": "3486010"
+        },
+        {
+          "name": "Lotta Udnes Weng",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426200"
+        },
+        {
+          "name": "Gina Del Rio",
+          "nation": "AND",
+          "bib": null,
+          "fis_code": "3025003"
+        },
+        {
+          "name": "Julia Kern",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": "3535562"
+        },
+        {
+          "name": "Katerina Janatova",
+          "nation": "CZE",
+          "bib": null,
+          "fis_code": "3155324"
+        },
+        {
+          "name": "Johanna Matintalo",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185579"
+        },
+        {
+          "name": "Nora Sanness",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426902"
+        },
+        {
+          "name": "Dariya Nepryaeva",
+          "nation": "AIN",
+          "bib": null,
+          "fis_code": "3487048"
+        },
+        {
+          "name": "Alison Mackie",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": "3105479"
+        },
+        {
+          "name": "Iris De Martin Pinter",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3295512"
+        },
+        {
+          "name": "Katharina Hennig Dotzler",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205460"
+        },
+        {
+          "name": "Vilma Nissinen",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185633"
+        },
+        {
+          "name": "Sonjaa Schmidt",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": "3105370"
+        },
+        {
+          "name": "Jasmi Joensuu",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185551"
+        }
+      ]
+    },
+    {
+      "key": "falun27-10c-m",
+      "name": "Falun, Men's 10 km Classic, Interval Start",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-03-02T13:15:00",
+      "gender": "men",
+      "format": "distance",
+      "technique": "classic",
+      "entries": [
+        {
+          "name": "Johannes Hoesflot Klaebo",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3422819"
+        },
+        {
+          "name": "Martin Loewstroem Nyenget",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3421154"
+        },
+        {
+          "name": "Andreas Fjorden Ree",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3424373"
+        },
+        {
+          "name": "Emil Iversen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3421320"
+        },
+        {
+          "name": "Davide Graz",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290712"
+        },
+        {
+          "name": "Lars Heggen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "8420837"
+        },
+        {
+          "name": "Gus Schumacher",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": "3530882"
+        },
+        {
+          "name": "Mattis Stenshagen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3422803"
+        },
+        {
+          "name": "Antoine Cyr",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": "3100406"
+        },
+        {
+          "name": "Theo Schely",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190528"
+        },
+        {
+          "name": "Leo Johansson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501662"
+        },
+        {
+          "name": "Martino Carollo",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290904"
+        },
+        {
+          "name": "Mathis Desloges",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190634"
+        },
+        {
+          "name": "Harald Oestberg Amundsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3423264"
+        },
+        {
+          "name": "Friedrich Moch",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3200802"
+        },
+        {
+          "name": "Elia Barp",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290825"
+        },
+        {
+          "name": "Joe Davies",
+          "nation": "GBR",
+          "bib": null,
+          "fis_code": "3100438"
+        },
+        {
+          "name": "Savelii Korostelev",
+          "nation": "AIN",
+          "bib": null,
+          "fis_code": "3484079"
+        },
+        {
+          "name": "Andrew Musgrave",
+          "nation": "GBR",
+          "bib": null,
+          "fis_code": "3220002"
+        },
+        {
+          "name": "Hugo Lapalus",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190529"
+        },
+        {
+          "name": "Niko Anttola",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3181539"
+        },
+        {
+          "name": "Lars Agnar Hjelmeset",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3424534"
+        },
+        {
+          "name": "Gustaf Berglund",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501587"
+        },
+        {
+          "name": "William Poromaa",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501741"
+        },
+        {
+          "name": "Even Solem Michelsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3424067"
+        },
+        {
+          "name": "Jiri Tuz",
+          "nation": "CZE",
+          "bib": null,
+          "fis_code": "3150896"
+        },
+        {
+          "name": "Truls Gisselman",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501819"
+        },
+        {
+          "name": "Remi Bourdin",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190614"
+        },
+        {
+          "name": "Petteri Koivisto",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3181340"
+        },
+        {
+          "name": "Simone Dapra",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290600"
+        }
+      ]
+    },
+    {
+      "key": "falun27-10c-w",
+      "name": "Falun, Women's 10 km Classic, Interval Start",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-03-02T15:45:00",
+      "gender": "women",
+      "format": "distance",
+      "technique": "classic",
+      "entries": [
+        {
+          "name": "Linn Svahn",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506166"
+        },
+        {
+          "name": "Frida Karlsson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506154"
+        },
+        {
+          "name": "Kristin Austgulen Fosnaes",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426849"
+        },
+        {
+          "name": "Ebba Andersson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3505990"
+        },
+        {
+          "name": "Moa Ilar",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3505998"
+        },
+        {
+          "name": "Heidi Weng",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3425499"
+        },
+        {
+          "name": "Victoria Carl",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205403"
+        },
+        {
+          "name": "Helen Hoffmann",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205728"
+        },
+        {
+          "name": "Pia Fink",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205407"
+        },
+        {
+          "name": "Eva Ingebrigtsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3427812"
+        },
+        {
+          "name": "Caterina Ganz",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3295241"
+        },
+        {
+          "name": "Anja Weber",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": "3515319"
+        },
+        {
+          "name": "Lisa Eriksson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506428"
+        },
+        {
+          "name": "Karoline Groetting",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3427029"
+        },
+        {
+          "name": "Tiril Udnes Weng",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426201"
+        },
+        {
+          "name": "Teresa Stadlober",
+          "nation": "AUT",
+          "bib": null,
+          "fis_code": "3055067"
+        },
+        {
+          "name": "Natalia Terenteva",
+          "nation": "AIN",
+          "bib": null,
+          "fis_code": "3486010"
+        },
+        {
+          "name": "Lotta Udnes Weng",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426200"
+        },
+        {
+          "name": "Gina Del Rio",
+          "nation": "AND",
+          "bib": null,
+          "fis_code": "3025003"
+        },
+        {
+          "name": "Julia Kern",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": "3535562"
+        },
+        {
+          "name": "Katerina Janatova",
+          "nation": "CZE",
+          "bib": null,
+          "fis_code": "3155324"
+        },
+        {
+          "name": "Johanna Matintalo",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185579"
+        },
+        {
+          "name": "Nora Sanness",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426902"
+        },
+        {
+          "name": "Dariya Nepryaeva",
+          "nation": "AIN",
+          "bib": null,
+          "fis_code": "3487048"
+        },
+        {
+          "name": "Alison Mackie",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": "3105479"
+        },
+        {
+          "name": "Iris De Martin Pinter",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3295512"
+        },
+        {
+          "name": "Katharina Hennig Dotzler",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205460"
+        },
+        {
+          "name": "Vilma Nissinen",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185633"
+        },
+        {
+          "name": "Sonjaa Schmidt",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": "3105370"
+        },
+        {
+          "name": "Jasmi Joensuu",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185551"
+        }
+      ]
+    },
+    {
+      "key": "falun27-teamsprint-m",
+      "name": "Falun, Men's Team Sprint Classic",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-03-03T14:15:00",
+      "gender": "men",
+      "format": "team_sprint",
+      "technique": "classic",
+      "entries": [
+        {
+          "name": "Norway",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Sweden",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Italy",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Germany",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Finland",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "France",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Switzerland",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "United States",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Canada",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Czechia",
+          "nation": "CZE",
+          "bib": null,
+          "fis_code": null
+        }
+      ]
+    },
+    {
+      "key": "falun27-teamsprint-w",
+      "name": "Falun, Women's Team Sprint Classic",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-03-03T14:15:00",
+      "gender": "women",
+      "format": "team_sprint",
+      "technique": "classic",
+      "entries": [
+        {
+          "name": "Norway",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Sweden",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Italy",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Germany",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Finland",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "France",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Switzerland",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "United States",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Canada",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Czechia",
+          "nation": "CZE",
+          "bib": null,
+          "fis_code": null
+        }
+      ]
+    },
+    {
+      "key": "falun27-relay-m",
+      "name": "Falun, Men's Relay 4 × 7.5 km",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-03-04T13:15:00",
+      "gender": "men",
+      "format": "relay",
+      "technique": "both",
+      "entries": [
+        {
+          "name": "Norway",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Sweden",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Italy",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Germany",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Finland",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "France",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Switzerland",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "United States",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Canada",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Czechia",
+          "nation": "CZE",
+          "bib": null,
+          "fis_code": null
+        }
+      ]
+    },
+    {
+      "key": "falun27-relay-w",
+      "name": "Falun, Women's Relay 4 × 7.5 km",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-03-05T15:30:00",
+      "gender": "women",
+      "format": "relay",
+      "technique": "both",
+      "entries": [
+        {
+          "name": "Norway",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Sweden",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Italy",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Germany",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Finland",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "France",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Switzerland",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "United States",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Canada",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": null
+        },
+        {
+          "name": "Czechia",
+          "nation": "CZE",
+          "bib": null,
+          "fis_code": null
+        }
+      ]
+    },
+    {
+      "key": "falun27-50f-m",
+      "name": "Falun, Men's Mass Start 50 km Free",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-03-06T11:30:00",
+      "gender": "men",
+      "format": "mass_start",
+      "technique": "free",
+      "entries": [
+        {
+          "name": "Johannes Hoesflot Klaebo",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3422819"
+        },
+        {
+          "name": "Martin Loewstroem Nyenget",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3421154"
+        },
+        {
+          "name": "Andreas Fjorden Ree",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3424373"
+        },
+        {
+          "name": "Emil Iversen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3421320"
+        },
+        {
+          "name": "Davide Graz",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290712"
+        },
+        {
+          "name": "Lars Heggen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "8420837"
+        },
+        {
+          "name": "Gus Schumacher",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": "3530882"
+        },
+        {
+          "name": "Mattis Stenshagen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3422803"
+        },
+        {
+          "name": "Antoine Cyr",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": "3100406"
+        },
+        {
+          "name": "Theo Schely",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190528"
+        },
+        {
+          "name": "Leo Johansson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501662"
+        },
+        {
+          "name": "Martino Carollo",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290904"
+        },
+        {
+          "name": "Mathis Desloges",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190634"
+        },
+        {
+          "name": "Harald Oestberg Amundsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3423264"
+        },
+        {
+          "name": "Friedrich Moch",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3200802"
+        },
+        {
+          "name": "Elia Barp",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290825"
+        },
+        {
+          "name": "Joe Davies",
+          "nation": "GBR",
+          "bib": null,
+          "fis_code": "3100438"
+        },
+        {
+          "name": "Savelii Korostelev",
+          "nation": "AIN",
+          "bib": null,
+          "fis_code": "3484079"
+        },
+        {
+          "name": "Andrew Musgrave",
+          "nation": "GBR",
+          "bib": null,
+          "fis_code": "3220002"
+        },
+        {
+          "name": "Hugo Lapalus",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190529"
+        },
+        {
+          "name": "Niko Anttola",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3181539"
+        },
+        {
+          "name": "Lars Agnar Hjelmeset",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3424534"
+        },
+        {
+          "name": "Gustaf Berglund",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501587"
+        },
+        {
+          "name": "William Poromaa",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501741"
+        },
+        {
+          "name": "Even Solem Michelsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3424067"
+        },
+        {
+          "name": "Jiri Tuz",
+          "nation": "CZE",
+          "bib": null,
+          "fis_code": "3150896"
+        },
+        {
+          "name": "Truls Gisselman",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3501819"
+        },
+        {
+          "name": "Remi Bourdin",
+          "nation": "FRA",
+          "bib": null,
+          "fis_code": "3190614"
+        },
+        {
+          "name": "Petteri Koivisto",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3181340"
+        },
+        {
+          "name": "Simone Dapra",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3290600"
+        }
+      ]
+    },
+    {
+      "key": "falun27-50f-w",
+      "name": "Falun, Women's Mass Start 50 km Free",
+      "venue": "Falun",
+      "country": "SWE",
+      "zone": "Europe/Stockholm",
+      "start": "2027-03-07T13:00:00",
+      "gender": "women",
+      "format": "mass_start",
+      "technique": "free",
+      "entries": [
+        {
+          "name": "Linn Svahn",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506166"
+        },
+        {
+          "name": "Frida Karlsson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506154"
+        },
+        {
+          "name": "Kristin Austgulen Fosnaes",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426849"
+        },
+        {
+          "name": "Ebba Andersson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3505990"
+        },
+        {
+          "name": "Moa Ilar",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3505998"
+        },
+        {
+          "name": "Heidi Weng",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3425499"
+        },
+        {
+          "name": "Victoria Carl",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205403"
+        },
+        {
+          "name": "Helen Hoffmann",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205728"
+        },
+        {
+          "name": "Pia Fink",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205407"
+        },
+        {
+          "name": "Eva Ingebrigtsen",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3427812"
+        },
+        {
+          "name": "Caterina Ganz",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3295241"
+        },
+        {
+          "name": "Anja Weber",
+          "nation": "SUI",
+          "bib": null,
+          "fis_code": "3515319"
+        },
+        {
+          "name": "Lisa Eriksson",
+          "nation": "SWE",
+          "bib": null,
+          "fis_code": "3506428"
+        },
+        {
+          "name": "Karoline Groetting",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3427029"
+        },
+        {
+          "name": "Tiril Udnes Weng",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426201"
+        },
+        {
+          "name": "Teresa Stadlober",
+          "nation": "AUT",
+          "bib": null,
+          "fis_code": "3055067"
+        },
+        {
+          "name": "Natalia Terenteva",
+          "nation": "AIN",
+          "bib": null,
+          "fis_code": "3486010"
+        },
+        {
+          "name": "Lotta Udnes Weng",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426200"
+        },
+        {
+          "name": "Gina Del Rio",
+          "nation": "AND",
+          "bib": null,
+          "fis_code": "3025003"
+        },
+        {
+          "name": "Julia Kern",
+          "nation": "USA",
+          "bib": null,
+          "fis_code": "3535562"
+        },
+        {
+          "name": "Katerina Janatova",
+          "nation": "CZE",
+          "bib": null,
+          "fis_code": "3155324"
+        },
+        {
+          "name": "Johanna Matintalo",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185579"
+        },
+        {
+          "name": "Nora Sanness",
+          "nation": "NOR",
+          "bib": null,
+          "fis_code": "3426902"
+        },
+        {
+          "name": "Dariya Nepryaeva",
+          "nation": "AIN",
+          "bib": null,
+          "fis_code": "3487048"
+        },
+        {
+          "name": "Alison Mackie",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": "3105479"
+        },
+        {
+          "name": "Iris De Martin Pinter",
+          "nation": "ITA",
+          "bib": null,
+          "fis_code": "3295512"
+        },
+        {
+          "name": "Katharina Hennig Dotzler",
+          "nation": "GER",
+          "bib": null,
+          "fis_code": "3205460"
+        },
+        {
+          "name": "Vilma Nissinen",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185633"
+        },
+        {
+          "name": "Sonjaa Schmidt",
+          "nation": "CAN",
+          "bib": null,
+          "fis_code": "3105370"
+        },
+        {
+          "name": "Jasmi Joensuu",
+          "nation": "FIN",
+          "bib": null,
+          "fis_code": "3185551"
+        }
+      ]
+    }
+  ]
+}

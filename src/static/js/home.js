@@ -1,0 +1,73 @@
+// Home: what to do next. Bets to place before they close come first, then the bets that can still change,
+// races waiting for results, the latest points, and where the user stands.
+import { api, closesIn, every, h, isOpen, raceName, rerender, session, show, t } from "./ui.js";
+import { raceCard } from "./races.js";
+import { icon } from "./icons.js";
+
+function section(title, name, races, empty, hint) {
+  if (!races.length && !empty) return null;
+  return [
+    h("h2", {}, icon(name), " ", t(title), races.length ? h("span", { class: "count" }, races.length) : null),
+    hint && races.length ? h("p", { class: "muted small" }, t(hint)) : null,
+    races.length ? races.map((r) => raceCard(r)) : (empty ? h("p", { class: "muted" }, empty) : null),
+  ];
+}
+
+function howItWorks(races) {
+  if (localStorage.getItem("podium-howto") || races.some((r) => r.my_bet)) return null;
+  const card = h("div", { class: "card howto" },
+    h("strong", {}, t("How it works")),
+    h("ol", {},
+      h("li", {}, t("Pick first, second and third for a race. You can change your picks until the start.")),
+      h("li", {}, t("Exact place: 5 points. On the podium, other place: 2 points. Up to 15 a race.")),
+      h("li", {}, t("Climb your group's standings. After a race's start you see each other's picks."))));
+  card.append(h("button", { type: "button", class: "quiet", onclick: () => {
+    localStorage.setItem("podium-howto", "1");
+    card.remove();
+  } }, t("Got it")));
+  return card;
+}
+
+function standing(group, groupBoard, board) {
+  const mine = groupBoard.me && groupBoard.me.bets ? groupBoard.me : null;
+  return h("a", { class: "card standing", href: "/#/standings" },
+    mine ? h("div", { class: "stats" },
+      h("div", {}, h("b", {}, `#${mine.rank}`), h("span", { class: "muted small" }, t("in {group}", { group: group.name }))),
+      h("div", {}, h("b", {}, mine.points), h("span", { class: "muted small" }, t("points"))),
+      h("div", {}, h("b", {}, mine.exact), h("span", { class: "muted small" }, t("exact picks"))))
+      : h("p", {}, t("Your first scored bet puts you in the standings.")),
+    board.me ? h("p", { class: "muted small" }, t("Number {rank} of everyone.", { rank: board.me.rank })) : null);
+}
+
+export async function viewHome() {
+  const [races, board, groups] = await Promise.all([
+    api("GET", "/api/races"), api("GET", "/api/leaderboard"), api("GET", "/api/groups"),
+  ]);
+  const group = groups[0];
+  const groupBoard = await api("GET", `/api/groups/${group.id}/leaderboard`);
+  const now = Date.now();
+  const open = races.filter(isOpen);
+  const toBet = open.filter((r) => !r.my_bet);
+  const placed = open.filter((r) => r.my_bet);
+  const running = races.filter((r) => r.status === "running");
+  const latest = races.filter((r) => r.status === "finished").slice(-3).reverse();
+  const nextList = races.find((r) => r.status === "scheduled" && r.start_ms > now && r.entries < 3);
+  const nothingOpen = nextList ? t("No race is open yet. The next start list comes for {race}.", { race: raceName(nextList) })
+    : t("No race is open for betting right now.");
+  show(
+    h("h1", {}, t("Hi {name}", { name: session.me.nickname })),
+    h("p", { class: "group-line" }, h("a", { href: "/#/friends" }, icon("groups"), ` ${group.name}`),
+      h("span", { class: "muted" }, " · " + t(group.members === 1 ? "{n} member" : "{n} members", { n: group.members }))),
+    howItWorks(races),
+    section("Bet now", "clock", toBet, placed.length ? t("You have bet on every open race.") : nothingOpen),
+    section("Your bets", "check", placed, null, "You can change them until the start."),
+    section("Waiting for results", "races", running, null),
+    section("Latest results", "trophy", latest, null),
+    h("h2", {}, icon("standings"), " ", t("Your standing")), standing(group, groupBoard, board),
+    h("p", {}, h("a", { href: "/#/races" }, t("The season's calendar →"))),
+  );
+  every(30000, () => {
+    if (open.some((r) => r.start_ms <= Date.now())) rerender();
+    else document.querySelectorAll("[data-closes]").forEach((el) => { el.textContent = t("closes in {time}", { time: closesIn(+el.dataset.closes) }); });
+  });
+}

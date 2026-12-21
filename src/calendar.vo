@@ -1,0 +1,38 @@
+# The season a request is about: the one it names, or the current one.
+import api;
+import std.http;
+import std.sqlite;
+import store;
+
+record SeasonRow {
+    season: str;
+}
+
+# The current season: the one of the next upcoming race, or of the latest race when none is upcoming.
+export fn current_season[D: effects](ctx: store.Ctx[uses D]) -> result[str] uses clock, D {
+    let next = sqlite.sql(
+        "select season from races where status = 'scheduled' and start_ms > ? order by start_ms limit 1"
+    );
+    let upcoming: list[SeasonRow] = try sqlite.query_as(ctx.db, next, [
+        store.int_v(store.now(ctx))
+    ]);
+    if len(upcoming) > 0 {
+        return ok(upcoming[0].season);
+    }
+    let last = sqlite.sql("select season from races order by start_ms desc limit 1");
+    let latest: list[SeasonRow] = try sqlite.query_as(ctx.db, last, []);
+    if len(latest) > 0 {
+        return ok(latest[0].season);
+    }
+    return ok("");
+}
+
+# The season a request names with ?season=, else the current one.
+export fn season_of[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[str]
+    uses clock, D {
+    let s = api.query_param(r.query, "season");
+    if s != "" {
+        return ok(s);
+    }
+    return current_season(ctx);
+}

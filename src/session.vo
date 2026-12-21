@@ -1,0 +1,128 @@
+# Sessions: a random token in the __Host-podium cookie, kept only as its hash, valid 30 days.
+import config;
+import std.crypto;
+import std.http;
+import std.option;
+import std.sqlite;
+import std.time;
+import std.web;
+import store;
+
+export const cookie_name = "__Host-podium";
+
+# The signed-in user, as GET /api/me gives it.
+export record Me {
+    id: int;
+    nickname: str;
+    email: str;
+    admin: bool;
+    group_id: option.Option[int];
+}
+
+record SessionUser {
+    id: int;
+    nickname: str;
+    email: str;
+    group_id: option.Option[int];
+}
+
+# The user of the request's session cookie, or unauthorized.
+export fn signed_in[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[Me]
+    uses clock, D {
+    return signed_in_by(ctx, r.headers);
+}
+
+# The user of the session cookie in these request headers (an upload's, too), or unauthorized.
+export fn signed_in_by[D: effects](ctx: store.Ctx[uses D], headers: list[http.Header]) -> result[Me]
+    uses clock, D {
+    let cookies = option.or_else(http.header_in(headers, "Cookie"), "");
+    match web.read_cookie(cookies, cookie_name) {
+        case none {
+            return err("unauthorized: sign in first");
+        }
+        case some(token) {
+            let st = sqlite.sql(
+                "select u.id, u.nickname, u.email, (select m.group_id from members m where m.user_id = u.id limit 1) as group_id from sessions s join users u on u.id = s.user_id where s.token_hash = ? and s.expires_ms > ?"
+            );
+            let found: list[SessionUser] = try sqlite.query_as(ctx.db, st, [
+                store.text_v(crypto.sha256_hex(token)),
+                store.int_v(store.now(ctx))
+            ]);
+            if len(found) == 0 {
+                return err("unauthorized: sign in first");
+            }
+            let u = found[0];
+            return ok(new Me {
+                id: u.id,
+                nickname: u.nickname,
+                email: u.email,
+                admin: config.is_admin(ctx.cfg, u.email),
+                group_id: u.group_id
+            });
+        }
+    }
+}
+
+# The signed-in user when they are in a group: everything in podium happens within one (admins may set
+# up races without). Someone in no group is forbidden until they create one or join one.
+export fn in_group[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[Me]
+    uses clock, D {
+    return group_member(try signed_in(ctx, r));
+}
+
+# ok for a user in a group (or an admin), else forbidden.
+export fn group_member(me: Me) -> result[Me] {
+    if me.group_id == option.Option.none and not me.admin {
+        return err("forbidden: join or create a group first");
+    }
+    return ok(me);
+}
+
+# ok for an admin, else forbidden.
+export fn require_admin(me: Me) -> result[void] {
+    if not me.admin {
+        return err("forbidden: for admins only");
+    }
+    return ok();
+}
+
+# A new session of the user: the token for its cookie.
+export fn start[D: effects](ctx: store.Ctx[uses D], user_id: int) -> result[str]
+    uses clock, entropy, D {
+    let token = crypto.random_token(32);
+    let st = sqlite.sql("insert into sessions (token_hash, user_id, expires_ms) values (?, ?, ?)");
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.text_v(crypto.sha256_hex(token)),
+        store.int_v(user_id),
+        store.int_v(store.now(ctx) + time.days(30))
+    ]);
+    return ok(token);
+}
+
+# Ends the request's session, if it has one.
+export fn end[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[void] uses D {
+    let cookies = option.or_else(http.request_header(r, "Cookie"), "");
+    match web.read_cookie(cookies, cookie_name) {
+        case none {
+        }
+        case some(token) {
+            let st = sqlite.sql("delete from sessions where token_hash = ?");
+            let _ = try sqlite.exec(ctx.db, st, [store.text_v(crypto.sha256_hex(token))]);
+        }
+    }
+    return ok();
+}
+
+# The session cookie for a token.
+export fn session_cookie(token: str) -> web.Cookie {
+    var c = web.cookie(cookie_name, token);
+    set c.max_age_ms = time.days(30);
+    return c;
+}
+
+# A cookie that removes the one called name.
+export fn removal(name: str) -> web.Cookie {
+    var c = web.cookie(name, "");
+    set c.max_age_ms = 0;
+    return c;
+}

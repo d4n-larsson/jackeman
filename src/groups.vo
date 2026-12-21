@@ -1,0 +1,403 @@
+# Groups: one per owner, members, invite links, a leaderboard and the members' bets. To anyone who is
+# not a member a group does not exist: every route answers 404.
+import api;
+import board;
+import calendar;
+import races;
+import scoring;
+import session;
+import std.http;
+import std.lists;
+import std.option;
+import std.sqlite;
+import std.text;
+import std.web;
+import store;
+
+# A group as stored, with its owner's nickname.
+export record Team {
+    id: int;
+    name: str;
+    owner_id: int;
+    owner_nickname: str;
+}
+
+export record Owner {
+    user_id: int;
+    nickname: str;
+}
+
+record GroupItem {
+    id: int;
+    name: str;
+    owner: Owner;
+    members: int;
+    my_role: str;
+}
+
+record TeamCount {
+    id: int;
+    name: str;
+    owner_id: int;
+    owner_nickname: str;
+    members: int;
+}
+
+export record Member {
+    user_id: int;
+    nickname: str;
+    joined_ms: int;
+    placed: int;
+}
+
+record GroupView {
+    id: int;
+    name: str;
+    owner: Owner;
+    members: list[Member];
+}
+
+record MemberBet {
+    user_id: int;
+    nickname: str;
+    first: int;
+    second: int;
+    third: int;
+}
+
+record MemberBetOut {
+    user_id: int;
+    nickname: str;
+    first: int;
+    second: int;
+    third: int;
+    points: option.Option[int];
+}
+
+record NameIn {
+    name: str;
+}
+
+record IdRow {
+    id: int;
+}
+
+const team_select = "select t.id, t.name, t.owner_id, u.nickname as owner_nickname from teams t join users u on u.id = t.owner_id";
+const team_of_member = team_select + " join members m on m.group_id = t.id and m.user_id = ? where t.id = ?";
+
+fn owner_of(t: Team) -> Owner {
+    return new Owner { user_id: t.owner_id, nickname: t.owner_nickname };
+}
+
+# The group when the user is a member of it, else not_found.
+export fn member_group[D: effects](
+    ctx: store.Ctx[uses D],
+    group_id: int,
+    user_id: int
+) -> result[Team] uses D {
+    let found: list[Team] = try sqlite.query_as(ctx.db, sqlite.sql(team_of_member), [
+        store.int_v(user_id),
+        store.int_v(group_id)
+    ]);
+    if len(found) == 0 {
+        return err("not_found: no such group");
+    }
+    return ok(found[0]);
+}
+
+fn group_of[D: effects](ctx: store.Ctx[uses D], vars: map[str, str], me: session.Me) -> result[Team]
+    uses D {
+    return member_group(ctx, try api.path_id(vars, "id"), me.id);
+}
+
+fn owner_only(t: Team, me: session.Me) -> result[void] {
+    if t.owner_id != me.id {
+        return err("forbidden: only the group's owner may do that");
+    }
+    return ok();
+}
+
+# A group name: 3 to 40 characters after trimming, else bad_request.
+#     group_name("  Team Anna ") is ok("Team Anna")
+export fn group_name(name: str) -> result[str] {
+    let n = trim(name);
+    let c = text.char_count(n);
+    if c < 3 or c > 40 {
+        return err("bad_request: a group name is 3 to 40 characters");
+    }
+    return ok(n);
+}
+
+# The members' user ids.
+export fn member_ids[D: effects](ctx: store.Ctx[uses D], group_id: int) -> result[list[int]]
+    uses D {
+    let st = sqlite.sql("select user_id as id from members where group_id = ?");
+    let rows: list[IdRow] = try sqlite.query_as(ctx.db, st, [store.int_v(group_id)]);
+    return ok(map(rows, fn(x) => x.id));
+}
+
+# The members, each with the number of bets they placed in the season (cancelled races left out): a
+# count only, so nobody sees another's picks before the start.
+fn members_of[D: effects](
+    ctx: store.Ctx[uses D],
+    group_id: int,
+    season: str
+) -> result[list[Member]] uses D {
+    let st = sqlite.sql(
+        "select m.user_id, u.nickname, m.joined_ms, (select count(*) from bets b join races r on r.id = b.race_id where b.user_id = m.user_id and r.season = ? and r.status != 'cancelled') as placed from members m join users u on u.id = m.user_id where m.group_id = ? order by m.joined_ms, m.user_id"
+    );
+    return sqlite.query_as(ctx.db, st, [store.text_v(season), store.int_v(group_id)]);
+}
+
+fn view_of[D: effects](ctx: store.Ctx[uses D], t: Team) -> result[GroupView] uses clock, D {
+    let season = try calendar.current_season(ctx);
+    return ok(new GroupView {
+        id: t.id,
+        name: t.name,
+        owner: owner_of(t),
+        members: try members_of(ctx, t.id, season)
+    });
+}
+
+fn groups_of_user[D: effects](ctx: store.Ctx[uses D], user_id: int) -> result[int] uses D {
+    return store.count(ctx.db, sqlite.sql("select count(*) as n from members where user_id = ?"), [
+        store.int_v(user_id)
+    ]);
+}
+
+fn name_taken[D: effects](ctx: store.Ctx[uses D], name: str, except_id: int) -> result[bool]
+    uses D {
+    let st = sqlite.sql("select count(*) as n from teams where name_key = ? and id != ?");
+    return ok(try store.count(ctx.db, st, [store.text_v(lower(name)), store.int_v(except_id)]) > 0);
+}
+
+fn add_member[D: effects](ctx: store.Ctx[uses D], group_id: int, user_id: int) -> result[void]
+    uses clock, D {
+    let st = sqlite.sql("insert into members (group_id, user_id, joined_ms) values (?, ?, ?)");
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.int_v(group_id),
+        store.int_v(user_id),
+        store.int_v(store.now(ctx))
+    ]);
+    return ok();
+}
+
+fn remove_group[D: effects](ctx: store.Ctx[uses D], group_id: int) -> result[void] uses D {
+    let board_name = "group-" + str(group_id);
+    for st in [
+        sqlite.sql("delete from members where group_id = ?"),
+        sqlite.sql("delete from invites where group_id = ?"),
+        sqlite.sql("delete from teams where id = ?")
+    ] {
+        let _ = try sqlite.exec(ctx.db, st, [store.int_v(group_id)]);
+    }
+    let _ = try sqlite.exec(
+        ctx.db,
+        sqlite.sql("delete from reactions where message_id in (select id from messages where board = ?)"),
+        [store.text_v(board_name)]
+    );
+    let _ = try sqlite.exec(ctx.db, sqlite.sql("delete from messages where board = ?"), [
+        store.text_v(board_name)
+    ]);
+    return ok();
+}
+
+# Deletes the group the user owns, with its members, invites and chat.
+export fn delete_owned[D: effects](ctx: store.Ctx[uses D], user_id: int) -> result[void] uses D {
+    let rows: list[IdRow] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql("select id from teams where owner_id = ?"),
+        [store.int_v(user_id)]
+    );
+    for row in rows {
+        try remove_group(ctx, row.id);
+    }
+    return ok();
+}
+
+# GET /api/groups: the user's groups.
+export fn list_groups[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let st = sqlite.sql(
+        "select t.id, t.name, t.owner_id, u.nickname as owner_nickname, (select count(*) from members x where x.group_id = t.id) as members from teams t join users u on u.id = t.owner_id join members m on m.group_id = t.id and m.user_id = ? order by t.name_key"
+    );
+    let rows: list[TeamCount] = try sqlite.query_as(ctx.db, st, [store.int_v(me.id)]);
+    let items = map(
+        rows,
+        fn(t) => new GroupItem {
+            id: t.id,
+            name: t.name,
+            owner: new Owner { user_id: t.owner_id, nickname: t.owner_nickname },
+            members: t.members,
+            my_role: role_of(t.owner_id, me.id)
+        }
+    );
+    return ok(web.json_reply(200, items));
+}
+
+fn role_of(owner_id: int, user_id: int) -> str {
+    if owner_id == user_id {
+        return "owner";
+    }
+    return "member";
+}
+
+# POST /api/groups: a user is in one group at a time, so only someone in no group creates one.
+export fn create_group[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let input: NameIn = try api.parse_body(r.body);
+    let name = try group_name(input.name);
+    if try groups_of_user(ctx, me.id) > 0 {
+        return err("conflict: you are in a group already: leave it first");
+    }
+    if try name_taken(ctx, name, 0) {
+        return err("conflict: that group name is taken");
+    }
+    let st = sqlite.sql(
+        "insert into teams (name, name_key, owner_id, created_ms) values (?, ?, ?, ?)"
+    );
+    let ch = try sqlite.exec(ctx.db, st, [
+        store.text_v(name),
+        store.text_v(lower(name)),
+        store.int_v(me.id),
+        store.int_v(store.now(ctx))
+    ]);
+    try add_member(ctx, ch.last_id, me.id);
+    let t = try member_group(ctx, ch.last_id, me.id);
+    return ok(web.created("/api/groups/" + str(t.id), try view_of(ctx, t)));
+}
+
+# GET /api/groups/{id}.
+export fn show_group[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let t = try group_of(ctx, vars, me);
+    return ok(web.json_reply(200, try view_of(ctx, t)));
+}
+
+# PATCH /api/groups/{id}: the owner renames it.
+export fn rename_group[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let t = try group_of(ctx, vars, me);
+    try owner_only(t, me);
+    let input: NameIn = try api.parse_body(r.body);
+    let name = try group_name(input.name);
+    if try name_taken(ctx, name, t.id) {
+        return err("conflict: that group name is taken");
+    }
+    let st = sqlite.sql("update teams set name = ?, name_key = ? where id = ?");
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.text_v(name),
+        store.text_v(lower(name)),
+        store.int_v(t.id)
+    ]);
+    return ok(web.json_reply(200, try view_of(ctx, try member_group(ctx, t.id, me.id))));
+}
+
+# DELETE /api/groups/{id}: the owner deletes it with its chat.
+export fn delete_group[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let t = try group_of(ctx, vars, me);
+    try owner_only(t, me);
+    try sqlite.atomically(ctx.db, fn() => remove_group(ctx, t.id));
+    return ok(web.no_content());
+}
+
+# The season totals of the members, with a row of zeros for each member without a scored bet.
+export fn member_totals(
+    everyone: list[scoring.Totals],
+    members: list[Member]
+) -> list[scoring.Totals] {
+    let ids = map(members, fn(m) => m.user_id);
+    let out = filter(everyone, fn(t) => lists.has_item(ids, t.user_id));
+    for m in members {
+        if not any(out, fn(t) => t.user_id == m.user_id) {
+            push(out, new scoring.Totals {
+                user_id: m.user_id,
+                nickname: m.nickname,
+                points: 0,
+                exact: 0,
+                podium: 0,
+                bets: 0
+            });
+        }
+    }
+    return out;
+}
+
+# GET /api/groups/{id}/leaderboard?season=: every member a row, points from the whole season.
+export fn group_board[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let t = try group_of(ctx, vars, me);
+    let season = try calendar.season_of(ctx, r);
+    let totals = member_totals(
+        try board.season_totals(ctx, season),
+        try members_of(ctx, t.id, season)
+    );
+    return ok(web.json_reply(200, board.board_of(totals, me.id)));
+}
+
+# GET /api/groups/{id}/races/{race}/bets: the members' bets, once betting has closed.
+export fn race_bets[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let t = try group_of(ctx, vars, me);
+    let race = try races.load_race(ctx, try api.path_id(vars, "race"));
+    if not races.started(race, store.now(ctx)) {
+        return err("conflict: nobody sees another's picks before the start");
+    }
+    let st = sqlite.sql(
+        "select b.user_id, u.nickname, b.first, b.second, b.third from bets b join members m on m.user_id = b.user_id and m.group_id = ? join users u on u.id = b.user_id where b.race_id = ? order by u.nick_key"
+    );
+    let bets: list[MemberBet] = try sqlite.query_as(ctx.db, st, [
+        store.int_v(t.id),
+        store.int_v(race.id)
+    ]);
+    let ranks = races.ranks_map(try races.load_results(ctx, race.id));
+    let out = map(
+        bets,
+        fn(b) => new MemberBetOut {
+            user_id: b.user_id,
+            nickname: b.nickname,
+            first: b.first,
+            second: b.second,
+            third: b.third,
+            points: races.points_of(
+                race,
+                option.Option.some(new races.Picks {
+                    first: b.first,
+                    second: b.second,
+                    third: b.third
+                }),
+                ranks
+            )
+        }
+    );
+    return ok(web.json_reply(200, out));
+}

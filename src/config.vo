@@ -1,0 +1,167 @@
+# The settings: six environment variables, read once at the start and checked here.
+import std.http;
+import std.lists;
+import std.text;
+
+export const base_url_var = "PODIUM_BASE_URL";
+export const client_id_var = "PODIUM_GOOGLE_CLIENT_ID";
+export const client_secret_var = "PODIUM_GOOGLE_CLIENT_SECRET";
+export const admins_var = "PODIUM_ADMIN_EMAILS";
+export const auth_url_var = "PODIUM_GOOGLE_AUTH_URL";
+export const token_url_var = "PODIUM_GOOGLE_TOKEN_URL";
+
+# What the service needs to know from its environment.
+export record Config {
+    base: str;
+    client_id: str;
+    client_secret: str;
+    admins: list[str];
+    auth_url: str;
+    token_url: str;
+}
+
+# The variables in the order they are read.
+export fn names() -> list[str] {
+    return [
+        base_url_var,
+        client_id_var,
+        client_secret_var,
+        admins_var,
+        auth_url_var,
+        token_url_var
+    ];
+}
+
+# The settings from the variables' values ("" or absent for one not set).
+export fn make_config(values: map[str, str]) -> result[Config] {
+    let base = get_or(values, base_url_var, "");
+    if base == "" {
+        return err(base_url_var + ": not set");
+    }
+    if not is_origin(base) {
+        return err(base_url_var + ": must be an origin");
+    }
+    let id = try required(values, client_id_var);
+    let secret = try required(values, client_secret_var);
+    let admins = filter(
+        map(split(get_or(values, admins_var, ""), ","), fn(s) => lower(trim(s))),
+        fn(s) => s != ""
+    );
+    return ok(new Config {
+        base: base,
+        client_id: id,
+        client_secret: secret,
+        admins: admins,
+        auth_url: or_default(
+            get_or(values, auth_url_var, ""),
+            "https://accounts.google.com/o/oauth2/v2/auth"
+        ),
+        token_url: or_default(
+            get_or(values, token_url_var, ""),
+            "https://oauth2.googleapis.com/token"
+        )
+    });
+}
+
+fn required(values: map[str, str], name: str) -> result[str] {
+    let v = get_or(values, name, "");
+    if v == "" {
+        return err(name + ": not set");
+    }
+    return ok(v);
+}
+
+fn or_default(v: str, default: str) -> str {
+    if v == "" {
+        return default;
+    }
+    return v;
+}
+
+# Whether s is an http:// or https:// origin: a host and perhaps a port, no path, no trailing "/".
+#     is_origin("https://podium.example") is true
+#     is_origin("https://podium.example/") is false
+export fn is_origin(s: str) -> bool {
+    var rest = "";
+    if text.starts_with(s, "https://") {
+        set rest = slice(s, 8, len(s));
+    } else if text.starts_with(s, "http://") {
+        set rest = slice(s, 7, len(s));
+    } else {
+        return false;
+    }
+    if rest == "" or text.contains(rest, "/") or text.contains(rest, "?") or text.contains(rest, "#") {
+        return false;
+    }
+    match http.parse_url(s) {
+        case ok(_) {
+            return true;
+        }
+        case err(_) {
+            return false;
+        }
+    }
+}
+
+# The WebSocket form of the origin, for the pages' Content-Security-Policy.
+#     ws_origin("https://podium.example") is "wss://podium.example"
+export fn ws_origin(base: str) -> str {
+    return "ws" + slice(base, 4, len(base));
+}
+
+# Whether the address is one of PODIUM_ADMIN_EMAILS, without regard to case.
+export fn is_admin(cfg: Config, email: str) -> bool {
+    return lists.has_item(cfg.admins, lower(email));
+}
+
+fn values_of(base: str, id: str, secret: str) -> map[str, str] {
+    let m = new map[str, str];
+    set m[base_url_var] = base;
+    set m[client_id_var] = id;
+    set m[client_secret_var] = secret;
+    return m;
+}
+
+test "settings: required values, the origin rule and the defaults" {
+    expect_eq(make_config(values_of("", "id", "secret")), err("PODIUM_BASE_URL: not set"));
+    expect_eq(make_config(values_of("https://p.example", "", "s")), err(
+        "PODIUM_GOOGLE_CLIENT_ID: not set"
+    ));
+    expect_eq(make_config(values_of("https://p.example", "i", "")), err(
+        "PODIUM_GOOGLE_CLIENT_SECRET: not set"
+    ));
+    for bad in [
+        "ftp://p.example",
+        "https://p.example/",
+        "https://p.example/app",
+        "p.example",
+        "https://"
+    ] {
+        expect_eq(make_config(values_of(bad, "i", "s")), err("PODIUM_BASE_URL: must be an origin"));
+    }
+    let m = values_of("http://127.0.0.1:18500", "i", "s");
+    set m[admins_var] = " Boss@Example.com, ,a@b.c";
+    match make_config(m) {
+        case ok(c) {
+            expect_eq(c.admins, ["boss@example.com", "a@b.c"]);
+            expect_eq(c.token_url, "https://oauth2.googleapis.com/token");
+            expect(is_admin(c, "BOSS@example.com"));
+            expect(not is_admin(c, "anna@example.com"));
+        }
+        case err(e) {
+            expect_eq(e, "");
+        }
+    }
+}
+
+# Settings for tests: the acceptance check's origin, no network behind the URLs.
+export fn test_config() -> Config {
+    return new Config {
+        base: "http://127.0.0.1:18500",
+        client_id: "client",
+        client_secret: "secret",
+        admins: ["admin@example.com"],
+        auth_url: "http://127.0.0.1:18501/auth",
+        token_url: "http://127.0.0.1:18501/token"
+    };
+}

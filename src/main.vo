@@ -1,0 +1,49 @@
+# podium: World Cup cross-country betting for glory. People sign in with Google, bet on the top three
+# of each race, and compete on leaderboards and in groups with a chat.
+#   vo run src/main.vo -- serve
+import app;
+import chat;
+import config;
+import oidc;
+import seed;
+import std.web;
+import store;
+
+const usage = "usage: vo run src/main.vo -- serve\n  serves podium on 127.0.0.1:18500; settings come from the PODIUM_* variables";
+const workers = 4;
+
+fn read_settings() -> map[str, str]
+    uses env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL") {
+    let values = new map[str, str];
+    for name in config.names() {
+        set values[name] = trim(value_or(env(name), ""));
+    }
+    return values;
+}
+
+fn serve() -> result[void]
+    uses file.read("data/"), file.write("data/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL"), serve("18500"), entropy {
+    let cfg = try config.make_config(read_settings());
+    try store.prepare_file();
+    try seed.load_file();
+    let podium: web.App[store.Ctx[uses file.read, file.write], uses file.read, file.write, net, clock, serve, entropy] = app.podium_app(
+        oidc.google_exchange
+    );
+    return web.serve_app_held(
+        "18500",
+        workers,
+        fn() => store.open_ctx(cfg),
+        podium,
+        chat.on_message
+    );
+}
+
+fn main() -> result[void]
+    uses console, file.read("data/"), file.write("data/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL"), serve("18500"), entropy {
+    let a = args();
+    if len(a) != 1 or a[0] != "serve" {
+        eprint(usage);
+        exit(2);
+    }
+    return serve();
+}

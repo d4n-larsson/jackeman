@@ -1,0 +1,197 @@
+# OpenID Connect with Google: the sign-in URL, the code exchange and the checks of the ID token's claims.
+import config;
+import std.bytes;
+import std.crypto;
+import std.http;
+import std.json;
+
+# Who signed in, as the ID token says.
+export record Identity {
+    sub: str;
+    email: str;
+    name: str;
+}
+
+export fn redirect_uri(cfg: config.Config) -> str {
+    return cfg.base + "/auth/google/callback";
+}
+
+fn pair(name: str, value: str) -> http.Pair {
+    return new http.Pair { name: name, value: value };
+}
+
+# Where the browser is sent to sign in.
+export fn sign_in_url(cfg: config.Config, state: str, nonce: str) -> str {
+    return http.with_query(cfg.auth_url, [
+        pair("client_id", cfg.client_id),
+        pair("redirect_uri", redirect_uri(cfg)),
+        pair("response_type", "code"),
+        pair("scope", "openid email profile"),
+        pair("state", state),
+        pair("nonce", nonce)
+    ]);
+}
+
+# The form that exchanges a code for tokens.
+export fn token_form(cfg: config.Config, code: str) -> str {
+    return http.form_encode([
+        pair("grant_type", "authorization_code"),
+        pair("code", code),
+        pair("redirect_uri", redirect_uri(cfg)),
+        pair("client_id", cfg.client_id),
+        pair("client_secret", cfg.client_secret)
+    ]);
+}
+
+# The token endpoint's answer to a code, or err when the exchange fails or is not 200.
+export fn google_exchange(cfg: config.Config, code: str) -> result[str] uses net {
+    let headers = [
+        new http.Header { name: "Content-Type", value: "application/x-www-form-urlencoded" },
+        new http.Header { name: "Accept", value: "application/json" }
+    ];
+    let resp = try http.send("POST", cfg.token_url, headers, token_form(cfg, code), 15000);
+    if resp.status != 200 {
+        return err("the token endpoint answered " + str(resp.status));
+    }
+    return ok(resp.body);
+}
+
+# The claims of the id_token in a token response: the middle part of the JWT, base64url JSON. The token
+# came straight from the token endpoint over TLS, so its signature is not checked (OIDC Core 3.1.3.7).
+export fn id_token_claims(body: str) -> result[json.Json] {
+    let doc = try json.parse_json(body);
+    let token = try json.text_field(doc, "id_token");
+    let parts = split(token, ".");
+    if len(parts) != 3 {
+        return err("the id_token is not a JWT");
+    }
+    let raw = try bytes.from_base64url(parts[1]);
+    return json.parse_json(try bytes.to_text(raw));
+}
+
+# The identity in the claims when issuer, audience, expiry, nonce and email_verified are right.
+export fn check_claims(
+    claims: json.Json,
+    cfg: config.Config,
+    nonce: str,
+    now_s: int
+) -> result[Identity] {
+    let iss = value_or(json.text_field(claims, "iss"), "");
+    if iss != "https://accounts.google.com" and iss != "accounts.google.com" {
+        return err("wrong issuer");
+    }
+    if not audience_ok(claims, cfg.client_id) {
+        return err("wrong audience");
+    }
+    if value_or(json.int_field(claims, "exp"), 0) <= now_s {
+        return err("expired");
+    }
+    if nonce == "" or not crypto.same_text(value_or(json.text_field(claims, "nonce"), ""), nonce) {
+        return err("wrong nonce");
+    }
+    if not verified(claims) {
+        return err("the email address is not verified");
+    }
+    let sub = value_or(json.text_field(claims, "sub"), "");
+    let email = value_or(json.text_field(claims, "email"), "");
+    if sub == "" or email == "" {
+        return err("no subject or email");
+    }
+    return ok(new Identity {
+        sub: sub,
+        email: email,
+        name: value_or(json.text_field(claims, "name"), "")
+    });
+}
+
+fn audience_ok(claims: json.Json, client_id: str) -> bool {
+    match json.member(claims, "aud") {
+        case ok(aud) {
+            match aud {
+                case text(s) {
+                    return s == client_id;
+                }
+                case array(xs) {
+                    return any(xs, fn(x) => x == json.Json.text(client_id));
+                }
+                case null, boolean(_), integer(_), number(_), object(_) {
+                    return false;
+                }
+            }
+        }
+        case err(_) {
+            return false;
+        }
+    }
+}
+
+fn verified(claims: json.Json) -> bool {
+    match json.member(claims, "email_verified") {
+        case ok(v) {
+            return v == json.Json.boolean(true) or v == json.Json.text("true");
+        }
+        case err(_) {
+            return false;
+        }
+    }
+}
+
+fn good_claims(now_s: int, nonce: str) -> map[str, json.Json] {
+    let m = new map[str, json.Json];
+    set m["iss"] = json.Json.text("https://accounts.google.com");
+    set m["aud"] = json.Json.text("client");
+    set m["exp"] = json.Json.integer(now_s + 3600);
+    set m["nonce"] = json.Json.text(nonce);
+    set m["email_verified"] = json.Json.boolean(true);
+    set m["sub"] = json.Json.text("sub-1");
+    set m["email"] = json.Json.text("a@example.com");
+    set m["name"] = json.Json.text("Anna Andersson");
+    return m;
+}
+
+prop "an ID token with any one claim wrong is refused, and the correct one is accepted" (
+    which: int,
+    t: int,
+    nonce: str
+) {
+    assume(nonce != "");
+    let now_s = 1700000000 + abs(t % 1000000);
+    let cfg = config.test_config();
+    let good = good_claims(now_s, nonce);
+    expect_eq(check_claims(json.Json.object(good), cfg, nonce, now_s), ok(new Identity {
+        sub: "sub-1",
+        email: "a@example.com",
+        name: "Anna Andersson"
+    }));
+    let bad = clone(good);
+    let k = abs(which % 5);
+    if k == 0 {
+        set bad["iss"] = json.Json.text("https://evil.example");
+    } else if k == 1 {
+        set bad["aud"] = json.Json.text("someone-else");
+    } else if k == 2 {
+        set bad["exp"] = json.Json.integer(now_s - abs(t % 100));
+    } else if k == 3 {
+        set bad["nonce"] = json.Json.text(nonce + "x");
+    } else {
+        set bad["email_verified"] = json.Json.boolean(false);
+    }
+    let refused = check_claims(json.Json.object(bad), cfg, nonce, now_s);
+    expect(refused != check_claims(json.Json.object(good), cfg, nonce, now_s));
+    expect_eq(value_or(refused, new Identity { sub: "", email: "", name: "" }).sub, "");
+}
+
+test "the sign-in URL and the token form carry what Google needs" {
+    let cfg = config.test_config();
+    let url = sign_in_url(cfg, "st", "no");
+    expect_eq(
+        url,
+        "http://127.0.0.1:18501/auth?client_id=client&redirect_uri=http%3A%2F%2F127.0.0.1%3A18500%2Fauth%2Fgoogle%2Fcallback&response_type=code&scope=openid%20email%20profile&state=st&nonce=no"
+    );
+    let body = `{"id_token": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln"}`;
+    expect_eq(
+        value_or(json.text_field(value_or(id_token_claims(body), json.Json.null), "sub"), ""),
+        "x"
+    );
+    expect_eq(id_token_claims(`{"access_token": "a"}`), err("no field `id_token`"));
+}

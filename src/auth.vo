@@ -1,0 +1,228 @@
+# Signing in with Google (OpenID Connect's code flow), signing out, and the user's own profile.
+import api;
+import config;
+import groups;
+import oidc;
+import session;
+import std.crypto;
+import std.http;
+import std.option;
+import std.sqlite;
+import std.text;
+import std.time;
+import std.web;
+import store;
+
+const pending_cookie = "podium_signin";
+
+record UserId {
+    id: int;
+}
+
+record NickIn {
+    nickname: str;
+}
+
+fn redirect(location: str) -> http.Response {
+    return new http.Response {
+        status: 302,
+        headers: [new http.Header { name: "Location", value: location }],
+        body: ""
+    };
+}
+
+# GET /auth/google: to Google, with a fresh state and nonce kept in a short-lived cookie.
+export fn start_sign_in[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses entropy {
+    let state = crypto.random_token(24);
+    let nonce = crypto.random_token(24);
+    var c = web.cookie(pending_cookie, state + "." + nonce);
+    set c.max_age_ms = time.minutes(10);
+    return web.with_cookie(redirect(oidc.sign_in_url(ctx.cfg, state, nonce)), c);
+}
+
+# The state and nonce of the sign-in this browser started.
+fn pending(r: http.Request) -> result[list[str]] {
+    let cookies = option.or_else(http.request_header(r, "Cookie"), "");
+    let parts = split(option.or_else(web.read_cookie(cookies, pending_cookie), ""), ".");
+    if len(parts) != 2 or parts[0] == "" or parts[1] == "" {
+        return err("bad_request: no sign-in was started in this browser");
+    }
+    return ok(parts);
+}
+
+# GET /auth/google/callback?code=&state=: checks the state, exchanges the code, checks the ID token,
+# finds or creates the user and starts a session.
+export fn callback[D: effects, X: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str],
+    exchange: fn(config.Config, str) -> result[str] uses X
+) -> result[http.Response] uses clock, entropy, D, X {
+    let expected = try pending(r);
+    let state = api.query_param(r.query, "state");
+    let code = api.query_param(r.query, "code");
+    if state == "" or code == "" or not crypto.same_text(state, expected[0]) {
+        return err("bad_request: this sign-in was not started in this browser");
+    }
+    let body = try map_err(exchange(ctx.cfg, code), fn(e) => "bad_gateway: " + e);
+    let claims = try map_err(oidc.id_token_claims(body), fn(e) => "bad_gateway: " + e);
+    let who = try map_err(
+        oidc.check_claims(claims, ctx.cfg, expected[1], store.now(ctx) / 1000),
+        fn(e) => "forbidden: " + e
+    );
+    let user_id = try find_or_create(ctx, who);
+    let token = try session.start(ctx, user_id);
+    let resp = try web.with_cookie(redirect("/"), session.session_cookie(token));
+    return web.with_cookie(resp, session.removal(pending_cookie));
+}
+
+# Whether c may be in a nickname: a letter, a digit, a space, - or _.
+fn nick_char(c: str) -> bool {
+    return text.is_letter(c) or text.is_digit(c) or c == " " or c == "-" or c == "_";
+}
+
+# A nickname: 2 to 24 letters, digits, spaces, - and _.
+#     valid_nickname("Anna Ski-Fan_1") is true
+#     valid_nickname("semi;colon") is false
+export fn valid_nickname(s: str) -> bool {
+    let cs = chars(s);
+    return len(cs) >= 2 and len(cs) <= 24 and all(cs, nick_char);
+}
+
+# A new user's nickname before it is made unique: the first word of the name.
+#     nickname_base("Anna Andersson", "a@x") is "Anna"
+#     nickname_base("", "x@y") is "Skier"
+export fn nickname_base(name: str, email: str) -> str {
+    let words = text.words(name);
+    if len(words) == 0 {
+        return "Skier";
+    }
+    let kept = join(filter(chars(words[0]), nick_char), "");
+    let short = api.first_chars(kept, 18);
+    if not valid_nickname(short) {
+        return "Skier";
+    }
+    return short;
+}
+
+fn nick_taken[D: effects](ctx: store.Ctx[uses D], nick: str, except_id: int) -> result[bool]
+    uses D {
+    let st = sqlite.sql("select count(*) as n from users where nick_key = ? and id != ?");
+    return ok(try store.count(ctx.db, st, [store.text_v(lower(nick)), store.int_v(except_id)]) > 0);
+}
+
+fn find_or_create[D: effects](ctx: store.Ctx[uses D], who: oidc.Identity) -> result[int]
+    uses clock, D {
+    let found: list[UserId] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql("select id from users where sub = ?"),
+        [store.text_v(who.sub)]
+    );
+    if len(found) > 0 {
+        let st = sqlite.sql("update users set email = ?, name = ? where id = ?");
+        let _ = try sqlite.exec(ctx.db, st, [
+            store.text_v(who.email),
+            store.text_v(who.name),
+            store.int_v(found[0].id)
+        ]);
+        return ok(found[0].id);
+    }
+    let base = nickname_base(who.name, who.email);
+    var nick = base;
+    var n = 1;
+    while try nick_taken(ctx, nick, 0) {
+        set n = n + 1;
+        set nick = base + " " + str(n);
+    }
+    let st = sqlite.sql(
+        "insert into users (sub, email, name, nickname, nick_key, created_ms) values (?, ?, ?, ?, ?, ?)"
+    );
+    let ch = try sqlite.exec(ctx.db, st, [
+        store.text_v(who.sub),
+        store.text_v(who.email),
+        store.text_v(who.name),
+        store.text_v(nick),
+        store.text_v(lower(nick)),
+        store.int_v(store.now(ctx))
+    ]);
+    return ok(ch.last_id);
+}
+
+# POST /auth/sign-out: ends the session and clears its cookie.
+export fn sign_out[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses D {
+    try session.end(ctx, r);
+    return web.with_cookie(web.no_content(), session.removal(session.cookie_name));
+}
+
+# GET /api/me.
+export fn get_me[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    return ok(web.json_reply(200, try session.signed_in(ctx, r)));
+}
+
+# PATCH /api/me {nickname}: unique without regard to case.
+export fn patch_me[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    let input: NickIn = try api.parse_body(r.body);
+    let nick = trim(input.nickname);
+    if not valid_nickname(nick) {
+        return err("bad_request: a nickname is 2 to 24 letters, digits, spaces, - and _");
+    }
+    if try nick_taken(ctx, nick, me.id) {
+        return err("conflict: that nickname is taken");
+    }
+    let st = sqlite.sql("update users set nickname = ?, nick_key = ? where id = ?");
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.text_v(nick),
+        store.text_v(lower(nick)),
+        store.int_v(me.id)
+    ]);
+    return ok(web.json_reply(200, new session.Me {
+        id: me.id,
+        nickname: nick,
+        email: me.email,
+        admin: me.admin,
+        group_id: me.group_id
+    }));
+}
+
+fn delete_user[D: effects](ctx: store.Ctx[uses D], user_id: int) -> result[void] uses D {
+    try groups.delete_owned(ctx, user_id);
+    for st in [
+        sqlite.sql("delete from members where user_id = ?"),
+        sqlite.sql("delete from bets where user_id = ?"),
+        sqlite.sql("delete from sessions where user_id = ?"),
+        sqlite.sql("delete from reactions where user_id = ?"),
+        sqlite.sql("update messages set author_id = null where author_id = ?"),
+        sqlite.sql("delete from users where id = ?")
+    ] {
+        let _ = try sqlite.exec(ctx.db, st, [store.int_v(user_id)]);
+    }
+    return ok();
+}
+
+# DELETE /api/me: bets, memberships and sessions go, the owned group is deleted, messages stay.
+export fn delete_me[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    try sqlite.atomically(ctx.db, fn() => delete_user(ctx, me.id));
+    return web.with_cookie(web.no_content(), session.removal(session.cookie_name));
+}

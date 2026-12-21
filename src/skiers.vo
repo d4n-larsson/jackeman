@@ -1,0 +1,368 @@
+# Skiers: facts and a photo by FIS code, for the card a race page opens beside an entry. The facts come
+# with the season import; photos are uploaded by admins (or come with the race data), shrunk to fit
+# 480 by 480 and stripped of their metadata.
+import api;
+import calendar;
+import races;
+import session;
+import std.http;
+import std.image;
+import std.option;
+import std.sqlite;
+import std.web;
+import store;
+
+# A skier's facts as the import gives them; a field left out or null is not known.
+export record SkierIn {
+    fis_code: str;
+    birth_date: option.Option[str];
+    club: option.Option[str];
+    wc_wins: option.Option[int];
+    wc_podiums: option.Option[int];
+    wch_gold: option.Option[int];
+    wch_silver: option.Option[int];
+    wch_bronze: option.Option[int];
+    oly_gold: option.Option[int];
+    oly_silver: option.Option[int];
+    oly_bronze: option.Option[int];
+}
+
+# The skiers part of the import: the facts and the day they are as of.
+export record SkiersIn {
+    @default("")
+    as_of: str;
+    facts: list[SkierIn];
+}
+
+# A career record: individual World Cup wins and podiums, World Championship and Olympic medals.
+export record Career {
+    wc_wins: option.Option[int];
+    wc_podiums: option.Option[int];
+    wch_gold: option.Option[int];
+    wch_silver: option.Option[int];
+    wch_bronze: option.Option[int];
+    oly_gold: option.Option[int];
+    oly_silver: option.Option[int];
+    oly_bronze: option.Option[int];
+    as_of: str;
+}
+
+record SkierRow {
+    birth_date: option.Option[str];
+    club: option.Option[str];
+    wc_wins: option.Option[int];
+    wc_podiums: option.Option[int];
+    wch_gold: option.Option[int];
+    wch_silver: option.Option[int];
+    wch_bronze: option.Option[int];
+    oly_gold: option.Option[int];
+    oly_silver: option.Option[int];
+    oly_bronze: option.Option[int];
+    as_of: str;
+}
+
+record PhotoRow {
+    credit: str;
+    source_url: str;
+    updated_ms: int;
+}
+
+record PhotoBlob {
+    image: bytes;
+}
+
+# A photo: where to load it, and its credit line with a link to its source ("" for an upload).
+export record Photo {
+    url: str;
+    credit: str;
+    source_url: str;
+}
+
+# A skier's place in the season's World Cup standings.
+export record Standing {
+    discipline: str;
+    rank: int;
+    points: int;
+    as_of: str;
+}
+
+# How the bets on a race picked this skier, once betting on it has closed.
+export record Picks {
+    first: int;
+    second: int;
+    third: int;
+    bets: int;
+}
+
+# What a skier's card shows.
+export record Card {
+    fis_code: str;
+    name: str;
+    nation: str;
+    birth_date: option.Option[str];
+    club: option.Option[str];
+    career: option.Option[Career];
+    photo: option.Option[Photo];
+    standings: list[Standing];
+    picks: option.Option[Picks];
+}
+
+record EntryName {
+    id: int;
+    name: str;
+    nation: str;
+}
+
+record PickCounts {
+    first: int;
+    second: int;
+    third: int;
+    bets: int;
+}
+
+# ok when every skier has a FIS code, once, a birth date YYYY-MM-DD when given, and no negative count.
+export fn check(s: SkiersIn) -> result[void] {
+    let seen = new map[str, bool];
+    for x in s.facts {
+        if trim(x.fis_code) == "" or has(seen, x.fis_code) {
+            return err("skiers: every skier needs a FIS code, once");
+        }
+        set seen[x.fis_code] = true;
+        match x.birth_date {
+            case some(d) {
+                if len(d) != 10 or slice(d, 4, 5) != "-" or slice(d, 7, 8) != "-" {
+                    return err("skiers: " + x.fis_code + ": birth_date is YYYY-MM-DD");
+                }
+            }
+            case none {
+            }
+        }
+        let counts = [
+            x.wc_wins,
+            x.wc_podiums,
+            x.wch_gold,
+            x.wch_silver,
+            x.wch_bronze,
+            x.oly_gold,
+            x.oly_silver,
+            x.oly_bronze
+        ];
+        if any(counts, fn(c) => option.or_else(c, 0) < 0) {
+            return err("skiers: " + x.fis_code + ": counts are 0 or more");
+        }
+    }
+    return ok();
+}
+
+# Creates or replaces the facts of each skier s gives.
+export fn save[D: effects](ctx: store.Ctx[uses D], s: SkiersIn) -> result[void] uses D {
+    let st = sqlite.sql(
+        "insert into skiers (fis_code, birth_date, club, wc_wins, wc_podiums, wch_gold, wch_silver, wch_bronze, oly_gold, oly_silver, oly_bronze, as_of) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (fis_code) do update set birth_date = excluded.birth_date, club = excluded.club, wc_wins = excluded.wc_wins, wc_podiums = excluded.wc_podiums, wch_gold = excluded.wch_gold, wch_silver = excluded.wch_silver, wch_bronze = excluded.wch_bronze, oly_gold = excluded.oly_gold, oly_silver = excluded.oly_silver, oly_bronze = excluded.oly_bronze, as_of = excluded.as_of"
+    );
+    for x in s.facts {
+        let _ = try sqlite.exec(ctx.db, st, [
+            store.text_v(trim(x.fis_code)),
+            store.opt_text_v(x.birth_date),
+            store.opt_text_v(x.club),
+            store.opt_int_v(x.wc_wins),
+            store.opt_int_v(x.wc_podiums),
+            store.opt_int_v(x.wch_gold),
+            store.opt_int_v(x.wch_silver),
+            store.opt_int_v(x.wch_bronze),
+            store.opt_int_v(x.oly_gold),
+            store.opt_int_v(x.oly_silver),
+            store.opt_int_v(x.oly_bronze),
+            store.text_v(s.as_of)
+        ]);
+    }
+    return ok();
+}
+
+fn career_of(row: SkierRow) -> Career {
+    return new Career {
+        wc_wins: row.wc_wins,
+        wc_podiums: row.wc_podiums,
+        wch_gold: row.wch_gold,
+        wch_silver: row.wch_silver,
+        wch_bronze: row.wch_bronze,
+        oly_gold: row.oly_gold,
+        oly_silver: row.oly_silver,
+        oly_bronze: row.oly_bronze,
+        as_of: row.as_of
+    };
+}
+
+# The entry a card is about: the skier's entry in the race, or their latest entry anywhere.
+fn entry_of[D: effects](ctx: store.Ctx[uses D], fis_code: str, race_id: int) -> result[EntryName]
+    uses D {
+    let in_race = sqlite.sql(
+        "select id, name, nation from entries where fis_code = ? and race_id = ?"
+    );
+    let latest = sqlite.sql(
+        "select id, name, nation from entries where fis_code = ? order by id desc limit 1"
+    );
+    var found: list[EntryName] = [];
+    if race_id > 0 {
+        set found = try sqlite.query_as(ctx.db, in_race, [
+            store.text_v(fis_code),
+            store.int_v(race_id)
+        ]);
+    } else {
+        set found = try sqlite.query_as(ctx.db, latest, [store.text_v(fis_code)]);
+    }
+    if len(found) == 0 {
+        return err("not_found: no such skier");
+    }
+    return ok(found[0]);
+}
+
+fn photo_of[D: effects](ctx: store.Ctx[uses D], fis_code: str) -> result[option.Option[Photo]]
+    uses D {
+    let st = sqlite.sql("select credit, source_url, updated_ms from photos where fis_code = ?");
+    let rows: list[PhotoRow] = try sqlite.query_as(ctx.db, st, [store.text_v(fis_code)]);
+    if len(rows) == 0 {
+        return ok(option.Option.none);
+    }
+    return ok(
+        option.Option.some(new Photo {
+            url: "/api/skiers/" + http.percent_encode_path(fis_code) + "/photo?v=" + str(rows[0].updated_ms),
+            credit: rows[0].credit,
+            source_url: rows[0].source_url
+        })
+    );
+}
+
+fn picks_of[D: effects](ctx: store.Ctx[uses D], race_id: int, entry_id: int) -> result[Picks]
+    uses D {
+    let st = sqlite.sql(
+        "select coalesce(sum(first = ?), 0) as first, coalesce(sum(second = ?), 0) as second, coalesce(sum(third = ?), 0) as third, count(*) as bets from bets where race_id = ?"
+    );
+    let e = store.int_v(entry_id);
+    let rows: list[PickCounts] = try sqlite.query_as(ctx.db, st, [e, e, e, store.int_v(race_id)]);
+    return ok(new Picks {
+        first: rows[0].first,
+        second: rows[0].second,
+        third: rows[0].third,
+        bets: rows[0].bets
+    });
+}
+
+# GET /api/skiers/{fis_code}?race=: the skier's card; the race's picks once betting on it has closed.
+export fn show_skier[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let _ = try session.in_group(ctx, r);
+    let fis_code = get_or(vars, "fis_code", "");
+    let race_id = value_or(parse_int(api.query_param(r.query, "race")), 0);
+    let entry = try entry_of(ctx, fis_code, race_id);
+    var season = try calendar.current_season(ctx);
+    var picks: option.Option[Picks] = option.Option.none;
+    if race_id > 0 {
+        let race = try races.load_race(ctx, race_id);
+        set season = race.season;
+        if races.started(race, store.now(ctx)) and race.status != "cancelled" {
+            set picks = option.Option.some(try picks_of(ctx, race.id, entry.id));
+        }
+    }
+    let facts: list[SkierRow] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql(
+            "select birth_date, club, wc_wins, wc_podiums, wch_gold, wch_silver, wch_bronze, oly_gold, oly_silver, oly_bronze, as_of from skiers where fis_code = ?"
+        ),
+        [store.text_v(fis_code)]
+    );
+    let ranks: list[Standing] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql(
+            "select discipline, rank, points, as_of from standings where season = ? and fis_code = ? order by discipline desc"
+        ),
+        [store.text_v(season), store.text_v(fis_code)]
+    );
+    let none_text: option.Option[str] = option.Option.none;
+    var card = new Card {
+        fis_code: fis_code,
+        name: entry.name,
+        nation: entry.nation,
+        birth_date: none_text,
+        club: none_text,
+        career: option.Option.none,
+        photo: try photo_of(ctx, fis_code),
+        standings: ranks,
+        picks: picks
+    };
+    if len(facts) > 0 {
+        set card.birth_date = facts[0].birth_date;
+        set card.club = facts[0].club;
+        set card.career = option.Option.some(career_of(facts[0]));
+    }
+    return ok(web.json_reply(200, card));
+}
+
+# GET /api/skiers/{fis_code}/photo: the photo, a JPEG; its URL changes when the photo does.
+export fn show_photo[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let _ = try session.in_group(ctx, r);
+    let st = sqlite.sql("select image from photos where fis_code = ?");
+    let rows: list[PhotoBlob] = try sqlite.query_as(ctx.db, st, [
+        store.text_v(get_or(vars, "fis_code", ""))
+    ]);
+    if len(rows) == 0 {
+        return err("not_found: no photo");
+    }
+    let reply = web.bytes_reply(200, "image/jpeg", rows[0].image);
+    return ok(web.with_response_header(
+        reply,
+        "Cache-Control",
+        "private, max-age=604800, immutable"
+    ));
+}
+
+# PUT /api/admin/skiers/{fis_code}/photo?credit=&source=: a JPEG or PNG, stored as a JPEG of at most
+# 480 by 480 without its metadata.
+export fn upload_photo[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.BytesRequest,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in_by(ctx, r.headers);
+    try session.require_admin(me);
+    let fis_code = get_or(vars, "fis_code", "");
+    let jpeg = try map_err(
+        fit_photo(r.body),
+        fn(e) => "bad_request: a JPEG or PNG picture is expected"
+    );
+    let st = sqlite.sql(
+        "insert into photos (fis_code, image, credit, source_url, updated_ms) values (?, ?, ?, ?, ?) on conflict (fis_code) do update set image = excluded.image, credit = excluded.credit, source_url = excluded.source_url, updated_ms = excluded.updated_ms"
+    );
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.text_v(fis_code),
+        sqlite.Value.blob(jpeg),
+        store.text_v(trim(api.query_param(r.query, "credit"))),
+        store.text_v(trim(api.query_param(r.query, "source"))),
+        store.int_v(store.now(ctx))
+    ]);
+    return ok(web.json_reply(200, try photo_of(ctx, fis_code)));
+}
+
+# A picture as podium keeps it: a JPEG that fits 480 by 480, upright, without metadata.
+export fn fit_photo(b: bytes) -> result[bytes] {
+    return image.fit(b, 480, 480, "jpeg");
+}
+
+# DELETE /api/admin/skiers/{fis_code}/photo.
+export fn delete_photo[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    try session.require_admin(me);
+    let st = sqlite.sql("delete from photos where fis_code = ?");
+    let _ = try sqlite.exec(ctx.db, st, [store.text_v(get_or(vars, "fis_code", ""))]);
+    return ok(web.no_content());
+}

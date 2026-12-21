@@ -1,0 +1,657 @@
+# The application: every route, the origin rule in front of them, and the error kinds beside std.web's.
+import admin;
+import api;
+import auth;
+import bets;
+import board;
+import chat;
+import config;
+import groups;
+import invites;
+import pages;
+import races;
+import seasons;
+import session;
+import skiers;
+import startlist;
+import std.bytes;
+import std.http;
+import std.json;
+import std.option;
+import std.security;
+import std.sqlite;
+import std.text;
+import std.time;
+import std.web;
+import std.websocket;
+import store;
+
+record Health {
+    ok: bool;
+}
+
+# GET /api/health: 200 without a session.
+fn health[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] {
+    return ok(web.json_reply(200, new Health { ok: true }));
+}
+
+# A request that changes something must come from PODIUM_BASE_URL (Origin or Sec-Fetch-Site, as
+# std.security decides), else 403 before anything else.
+fn same_origin_only[D: effects, F: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    next: fn(http.Request) -> http.Response uses F
+) -> http.Response uses F {
+    let site = option.or_else(http.request_header(r, "Sec-Fetch-Site"), "");
+    let origin = option.or_else(http.request_header(r, "Origin"), "");
+    let host = option.or_else(http.request_header(r, "Host"), "");
+    if not security.same_origin(r.method, site, origin, host, ctx.cfg.base) {
+        return web.problem_reply(403, "a change must come from the service's own pages");
+    }
+    return next(r);
+}
+
+# The application; exchange trades a sign-in code for the token endpoint's answer (tests replace it).
+export fn podium_app[D: effects, X: effects](
+    exchange: fn(config.Config, str) -> result[str] uses X
+) -> web.App[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
+    let routes: list[web.Route[store.Ctx[uses D], uses clock, serve, entropy, D, X]] = [
+        web.on_request("GET", "/api/health", health),
+        web.on_request("GET", "/auth/google", auth.start_sign_in),
+        web.on_request(
+            "GET",
+            "/auth/google/callback",
+            fn(ctx, r, vars) => auth.callback(ctx, r, vars, exchange)
+        ),
+        web.on_request("POST", "/auth/sign-out", auth.sign_out),
+        web.on_request("GET", "/api/me", auth.get_me),
+        web.on_request("PATCH", "/api/me", auth.patch_me),
+        web.on_request("DELETE", "/api/me", auth.delete_me),
+        web.on_request("GET", "/api/races", races.list_races),
+        web.on_request("GET", "/api/races/{id}", races.show_race),
+        web.on_request("PUT", "/api/races/{id}/bet", bets.put_bet),
+        web.on_request("DELETE", "/api/races/{id}/bet", bets.delete_bet),
+        web.on_request("GET", "/api/leaderboard", board.leaderboard),
+        web.on_request("GET", "/api/groups", groups.list_groups),
+        web.on_request("POST", "/api/groups", groups.create_group),
+        web.on_request("GET", "/api/groups/{id}", groups.show_group),
+        web.on_request("PATCH", "/api/groups/{id}", groups.rename_group),
+        web.on_request("DELETE", "/api/groups/{id}", groups.delete_group),
+        web.on_request("GET", "/api/groups/{id}/leaderboard", groups.group_board),
+        web.on_request("GET", "/api/groups/{id}/races/{race}/bets", groups.race_bets),
+        web.on_request("POST", "/api/groups/{id}/invites", invites.create_invite),
+        web.on_request("GET", "/api/groups/{id}/invites", invites.list_invites),
+        web.on_request("DELETE", "/api/groups/{id}/members/{user_id}", invites.remove_member),
+        web.on_request("DELETE", "/api/invites/{code}", invites.revoke_invite),
+        web.on_request("GET", "/api/invites/{code}", invites.show_invite),
+        web.on_request("POST", "/api/invites/{code}/accept", invites.accept_invite),
+        web.on_request("GET", "/api/boards/{board}/messages", chat.list_messages),
+        web.on_request("POST", "/api/boards/{board}/messages", chat.post_message),
+        web.on_request("DELETE", "/api/messages/{id}", chat.delete_message),
+        web.on_request("PUT", "/api/messages/{id}/reactions", chat.react),
+        web.on_request("POST", "/api/admin/races", admin.create_race),
+        web.on_request("PATCH", "/api/admin/races/{id}", admin.patch_race),
+        web.on_request("PUT", "/api/admin/races/{id}/entries", admin.put_entries),
+        web.on_request("PUT", "/api/admin/races/{id}/results", admin.put_results),
+        web.on_request("PUT", "/api/admin/races/{id}/course", admin.put_course),
+        web.on_request("DELETE", "/api/admin/races/{id}/course", admin.delete_course),
+        web.on_request("POST", "/api/admin/races/{id}/cancel", admin.cancel_race),
+        web.on_request("POST", "/api/admin/import", admin.import_season),
+        web.on_request("GET", "/api/skiers/{fis_code}", skiers.show_skier),
+        web.on_request("GET", "/api/skiers/{fis_code}/photo", skiers.show_photo),
+        web.on_upload("PUT", "/api/admin/skiers/{fis_code}/photo", 16000000, skiers.upload_photo),
+        web.on_request("DELETE", "/api/admin/skiers/{fis_code}/photo", skiers.delete_photo),
+        web.on_request("GET", "/ws", chat.open_socket),
+        web.on_request("GET", "/", pages.index),
+        web.on_request("GET", "/invite/{code}", pages.index),
+        web.on_request("GET", "/static/js/{name}", pages.script),
+        web.on_request("GET", "/static/app.css", pages.style),
+        web.on_request("GET", "/static/fonts/familjen-grotesk.woff2", pages.font)
+    ];
+    let guard = new web.Step[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
+        prefix: "/",
+        run: fn(ctx, r, next) => same_origin_only(ctx, r, next)
+    };
+    return new web.App[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
+        routes: routes,
+        steps: [security.safe_headers(0), guard],
+        errors: [web.error_status("too_many", 429), web.error_status("bad_gateway", 502)]
+    };
+}
+
+# The token endpoint for tests: the code is the claims, as base64url JSON.
+fn fake_exchange(cfg: config.Config, code: str) -> result[str] {
+    return ok("{\"id_token\": \"e30." + code + ".c2ln\"}");
+}
+
+fn send(ctx: store.Ctx, method: str, path: str, body: str, token: str) -> http.Response
+    uses clock, serve, entropy {
+    let app: web.App[store.Ctx, uses clock, serve, entropy] = podium_app(fake_exchange);
+    let r = web.with_header(web.request(method, path, body), "Origin", ctx.cfg.base);
+    return web.handle_request(app, ctx, web.with_header(
+        r,
+        "Cookie",
+        session.cookie_name + "=" + token
+    ));
+}
+
+# A signed-in user: their session token.
+fn sign_up(ctx: store.Ctx, nickname: str, email: str) -> str uses clock, entropy {
+    let st = sqlite.sql(
+        "insert into users (sub, email, name, nickname, nick_key, created_ms) values (?, ?, ?, ?, ?, 0)"
+    );
+    let values = [
+        store.text_v(nickname),
+        store.text_v(email),
+        store.text_v(nickname),
+        store.text_v(nickname),
+        store.text_v(lower(nickname))
+    ];
+    match sqlite.exec(ctx.db, st, values) {
+        case ok(ch) {
+            return value_or(session.start(ctx, ch.last_id), "");
+        }
+        case err(_) {
+            return "";
+        }
+    }
+}
+
+# The user creates a group of their own: in podium everyone is in one.
+fn own_group(ctx: store.Ctx, token: str, name: str) uses clock, serve, entropy {
+    let _ = send(ctx, "POST", "/api/groups", "{\"name\": \"" + name + "\"}", token);
+}
+
+fn season_body(start: int, entries: int) -> str {
+    let es = new list[startlist.EntryIn];
+    for i in 0..entries {
+        push(es, new startlist.EntryIn {
+            name: "Skier " + str(i),
+            nation: "NOR",
+            bib: option.Option.some(i + 1),
+            fis_code: option.Option.none
+        });
+    }
+    let race = new seasons.RaceIn {
+        key: "r1",
+        name: "Ruka, 10 km Classic",
+        venue: "Ruka",
+        country: "FIN",
+        zone: "Europe/Helsinki",
+        start: time.format_time(start),
+        gender: "men",
+        format: "distance",
+        technique: "classic",
+        entries: option.Option.some(es),
+        course: option.Option.none
+    };
+    return json.encode(new seasons.SeasonIn {
+        season: "2026-27",
+        races: [race],
+        standings: option.Option.none,
+        skiers: option.Option.none
+    });
+}
+
+fn header_of(r: http.Response, name: str) -> str {
+    return option.or_else(http.header_in(r.headers, name), "");
+}
+
+test "sign-in: the state must be the cookie's, the ID token is checked, then a session starts"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let app: web.App[store.Ctx, uses clock, serve, entropy] = podium_app(fake_exchange);
+    let start = web.handle_request(app, ctx, web.request("GET", "/auth/google", ""));
+    expect_eq(start.status, 302);
+    let location = header_of(start, "Location");
+    let state = api.query_param(slice(location, find(location, "?") + 1, len(location)), "state");
+    let nonce = api.query_param(slice(location, find(location, "?") + 1, len(location)), "nonce");
+    let pending = split(header_of(start, "Set-Cookie"), ";")[0];
+    expect(len(state) >= 22 and len(nonce) >= 22);
+    let claims = "{\"iss\":\"accounts.google.com\",\"aud\":\"client\",\"exp\":4000000,\"nonce\":\"" + nonce + "\",\"email_verified\":true,\"sub\":\"g-1\",\"email\":\"anna@example.com\",\"name\":\"Anna Andersson\"}";
+    let code = bytes.to_base64url(bytes.from_text(claims));
+    let wrong = web.with_header(
+        web.request("GET", "/auth/google/callback?code=" + code + "&state=other", ""),
+        "Cookie",
+        pending
+    );
+    expect_eq(web.handle_request(app, ctx, wrong).status, 400);
+    let missing = web.request("GET", "/auth/google/callback?code=" + code + "&state=" + state, "");
+    expect_eq(web.handle_request(app, ctx, missing).status, 400);
+    let good = web.with_header(missing, "Cookie", pending);
+    let done = web.handle_request(app, ctx, good);
+    expect_eq(done.status, 302);
+    let cookie = split(header_of(done, "Set-Cookie"), ";")[0];
+    expect(text.starts_with(cookie, "__Host-podium="));
+    let me = send(ctx, "GET", "/api/me", "", slice(cookie, 14, len(cookie)));
+    expect_eq(
+        me.body,
+        `{"id":1,"nickname":"Anna","email":"anna@example.com","admin":false,"group_id":null}`
+    );
+}
+
+test "a state-changing request from another origin is 403, before anything else"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let app: web.App[store.Ctx, uses clock, serve, entropy] = podium_app(fake_exchange);
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    let patch = web.with_header(
+        web.request("PATCH", "/api/me", `{"nickname": "Annie"}`),
+        "Cookie",
+        session.cookie_name + "=" + anna
+    );
+    expect_eq(
+        web.handle_request(app, ctx, web.with_header(patch, "Origin", "https://evil.example")).status,
+        403
+    );
+    expect_eq(web.handle_request(app, ctx, patch).status, 403);
+    expect_eq(
+        web.handle_request(app, ctx, web.with_header(patch, "Sec-Fetch-Site", "cross-site")).status,
+        403
+    );
+    let nobody = web.with_header(
+        web.request("POST", "/api/groups", `{"name": "Nobody"}`),
+        "Origin",
+        "https://evil.example"
+    );
+    expect_eq(web.handle_request(app, ctx, nobody).status, 403);
+    expect_eq(
+        web.handle_request(app, ctx, web.with_header(patch, "Sec-Fetch-Site", "same-origin")).status,
+        200
+    );
+    expect_eq(send(ctx, "GET", "/api/me", "", anna).status, 200);
+    expect_eq(send(ctx, "GET", "/api/me", "", "not-a-session").status, 401);
+}
+
+test "the betting close: a bet one millisecond before the start is taken, at the start it is 409"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let ada = sign_up(ctx, "Ada", "admin@example.com");
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    own_group(ctx, anna, "Team Anna");
+    let start = 5000000;
+    expect_eq(send(ctx, "POST", "/api/admin/import", season_body(start, 3), anna).status, 403);
+    expect_eq(
+        send(ctx, "POST", "/api/admin/import", season_body(start, 3), ada).body,
+        `{"created":1,"updated":0}`
+    );
+    set ctx.fixed_now = start - 1;
+    expect_eq(
+        send(ctx, "PUT", "/api/races/1/bet", `{"first": 1, "second": 1, "third": 3}`, anna).status,
+        400
+    );
+    expect_eq(
+        send(ctx, "PUT", "/api/races/1/bet", `{"first": 1, "second": 2, "third": 3}`, anna).status,
+        200
+    );
+    set ctx.fixed_now = start;
+    expect_eq(
+        send(ctx, "PUT", "/api/races/1/bet", `{"first": 3, "second": 2, "third": 1}`, anna).status,
+        409
+    );
+    expect_eq(send(ctx, "DELETE", "/api/races/1/bet", "", anna).status, 409);
+    let results = `[{"entry_id": 1, "rank": 3}, {"entry_id": 2, "rank": 2}, {"entry_id": 3, "rank": "dnf"}]`;
+    expect_eq(send(ctx, "PUT", "/api/admin/races/1/results", results, ada).status, 200);
+    let shown = send(ctx, "GET", "/api/races", "", anna).body;
+    expect(text.contains(shown, `"my_bet":{"first":1,"second":2,"third":3},"my_points":7`));
+    expect(text.contains(
+        send(ctx, "GET", "/api/leaderboard", "", anna).body,
+        `"rank":1,"user_id":2,"nickname":"Anna","points":7,"exact":1,"podium":1,"bets":1`
+    ));
+}
+
+test "a group is 404 for a user who is not a member, on every group route"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    let bert = sign_up(ctx, "Bert", "bert@example.com");
+    let dan = sign_up(ctx, "Dan", "dan@example.com");
+    expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Team Anna"}`, anna).status, 201);
+    own_group(ctx, dan, "Team Dan");
+    let invite = send(ctx, "POST", "/api/groups/1/invites", "", anna);
+    let code = value_or(
+        json.text_field(value_or(json.parse_json(invite.body), json.Json.null), "code"),
+        ""
+    );
+    expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 200);
+    let routes = [
+        "GET /api/groups/1",
+        "PATCH /api/groups/1",
+        "DELETE /api/groups/1",
+        "GET /api/groups/1/leaderboard",
+        "GET /api/groups/1/races/1/bets",
+        "POST /api/groups/1/invites",
+        "GET /api/groups/1/invites",
+        "DELETE /api/groups/1/members/2",
+        "GET /api/boards/group-1/messages",
+        "POST /api/boards/group-1/messages",
+        "DELETE /api/invites/" + code
+    ];
+    for route in routes {
+        let parts = split(route, " ");
+        expect_eq(
+            send(ctx, parts[0], parts[1], `{"name": "Taken Over", "text": "hello?"}`, dan).status,
+            404
+        );
+    }
+    expect_eq(send(ctx, "PATCH", "/api/groups/1", `{"name": "Bert Rules"}`, bert).status, 403);
+    expect_eq(send(ctx, "GET", "/api/groups/1", "", bert).status, 200);
+    expect_eq(send(ctx, "DELETE", "/api/groups/1/members/1", "", anna).status, 409);
+}
+
+test "a removed member's socket stops getting the group's messages; joining again brings them back"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    let bert = sign_up(ctx, "Bert", "bert@example.com");
+    expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Team Anna"}`, anna).status, 201);
+    let invite = send(ctx, "POST", "/api/groups/1/invites", "", anna);
+    let code = value_or(
+        json.text_field(value_or(json.parse_json(invite.body), json.Json.null), "code"),
+        ""
+    );
+    expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 200);
+    expect_eq(
+        send(ctx, "POST", "/api/boards/group-1/messages", `{"text": "one"}`, anna).status,
+        201
+    );
+    expect_eq(len(websocket.held_published("user-2")), 1);
+    expect_eq(send(ctx, "DELETE", "/api/groups/1/members/2", "", anna).status, 204);
+    expect_eq(
+        send(ctx, "POST", "/api/boards/group-1/messages", `{"text": "two"}`, anna).status,
+        201
+    );
+    expect_eq(len(websocket.held_published("user-2")), 1);
+    expect_eq(len(websocket.held_published("user-1")), 2);
+    expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 200);
+    expect_eq(send(ctx, "DELETE", "/api/messages/1", "", bert).status, 403);
+    expect_eq(send(ctx, "DELETE", "/api/messages/1", "", anna).status, 204);
+    let got = websocket.held_published("user-2");
+    expect_eq(len(got), 2);
+    expect_eq(got[1], websocket.Message.text(`{"kind":"deleted","id":1,"board":"group-1"}`));
+}
+
+test "reactions: one of eight emojis once per user, with the messages, live to the board, gone with the account"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    let bert = sign_up(ctx, "Bert", "bert@example.com");
+    let dan = sign_up(ctx, "Dan", "dan@example.com");
+    expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Team Anna"}`, anna).status, 201);
+    own_group(ctx, dan, "Team Dan");
+    let invite = send(ctx, "POST", "/api/groups/1/invites", "", anna);
+    let code = value_or(
+        json.text_field(value_or(json.parse_json(invite.body), json.Json.null), "code"),
+        ""
+    );
+    expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 200);
+    expect_eq(
+        send(ctx, "POST", "/api/boards/group-1/messages", `{"text": "Heja!"}`, anna).status,
+        201
+    );
+    let fire = `{"emoji": "🔥", "on": true}`;
+    expect_eq(send(ctx, "PUT", "/api/messages/1/reactions", fire, bert).status, 200);
+    expect_eq(send(ctx, "PUT", "/api/messages/1/reactions", fire, bert).status, 200);
+    expect_eq(
+        send(ctx, "PUT", "/api/messages/1/reactions", `{"emoji": "👍", "on": true}`, anna).status,
+        200
+    );
+    expect_eq(
+        send(ctx, "PUT", "/api/messages/1/reactions", `{"emoji": "💩", "on": true}`, anna).status,
+        400
+    );
+    expect_eq(send(ctx, "PUT", "/api/messages/1/reactions", fire, dan).status, 404);
+    expect_eq(send(ctx, "PUT", "/api/messages/9/reactions", fire, anna).status, 404);
+    let both = `"reactions":[{"emoji":"🔥","users":[{"user_id":2,"nickname":"Bert"}]},{"emoji":"👍","users":[{"user_id":1,"nickname":"Anna"}]}]`;
+    expect(text.contains(send(ctx, "GET", "/api/boards/group-1/messages", "", anna).body, both));
+    let got = websocket.held_published("user-1");
+    expect_eq(
+        got[len(got) - 1],
+        websocket.Message.text(`{"kind":"reactions","id":1,"board":"group-1",` + both + "}")
+    );
+    expect_eq(
+        send(ctx, "PUT", "/api/messages/1/reactions", `{"emoji": "🔥", "on": false}`, bert).status,
+        200
+    );
+    let only_anna = `"reactions":[{"emoji":"👍","users":[{"user_id":1,"nickname":"Anna"}]}]`;
+    expect(text.contains(send(ctx, "GET", "/api/boards/group-1/messages", "", anna).body, only_anna));
+    expect_eq(
+        send(ctx, "PUT", "/api/messages/1/reactions", `{"emoji": "😂", "on": true}`, bert).status,
+        200
+    );
+    expect_eq(send(ctx, "DELETE", "/api/me", "", bert).status, 204);
+    expect(text.contains(send(ctx, "GET", "/api/boards/group-1/messages", "", anna).body, only_anna));
+}
+
+test "the rate limit counts messages across boards: the 11th within a minute is 429"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Team Anna"}`, anna).status, 201);
+    for i in 0..10 {
+        let name = ["global", "group-1"][i % 2];
+        expect_eq(
+            send(ctx, "POST", "/api/boards/" + name + "/messages", `{"text": " hi "}`, anna).status,
+            201
+        );
+    }
+    expect_eq(
+        send(ctx, "POST", "/api/boards/global/messages", `{"text": "more"}`, anna).status,
+        429
+    );
+    set ctx.fixed_now = ctx.fixed_now + 60001;
+    expect_eq(
+        send(ctx, "POST", "/api/boards/global/messages", `{"text": "later"}`, anna).status,
+        201
+    );
+}
+
+test "the import's standings give a race's entries their World Cup rank, by FIS code"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let ada = sign_up(ctx, "Ada", "admin@example.com");
+    let body = `{"season": "2026-27", "standings": {"as_of": "2026-12-13", "distance": [{"fis_code": "F2", "rank": 1, "points": 400}, {"fis_code": "F1", "rank": 7}]},
+        "races": [{"key": "r1", "name": "Ruka, 10 km Classic", "venue": "Ruka", "country": "FIN", "zone": "Europe/Helsinki",
+        "start": "2027-01-10T11:00:00+02:00", "gender": "men", "format": "distance", "technique": "classic",
+        "entries": [{"name": "A", "nation": "NOR", "bib": null, "fis_code": "F1"}, {"name": "B", "nation": "SWE", "bib": null, "fis_code": "F2"},
+        {"name": "C", "nation": "FIN", "bib": null, "fis_code": null}]}]}`;
+    expect_eq(send(ctx, "POST", "/api/admin/import", body, ada).body, `{"created":1,"updated":0}`);
+    let race = send(ctx, "GET", "/api/races/1", "", ada).body;
+    expect(text.contains(race, `"name":"A","nation":"NOR","bib":null,"fis_code":"F1","wc_rank":7`));
+    expect(text.contains(race, `"name":"B","nation":"SWE","bib":null,"fis_code":"F2","wc_rank":1`));
+    expect(text.contains(
+        race,
+        `"name":"C","nation":"FIN","bib":null,"fis_code":null,"wc_rank":null`
+    ));
+    expect(text.contains(race, `"wc_as_of":"2026-12-13"`));
+    let twice = `{"season": "2026-27", "races": [], "standings": {"sprint": [{"fis_code": "F1", "rank": 1}, {"fis_code": "F1", "rank": 2}]}}`;
+    expect_eq(send(ctx, "POST", "/api/admin/import", twice, ada).status, 400);
+}
+
+test "a group's members show how many bets they placed, before any race is scored"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let ada = sign_up(ctx, "Ada", "admin@example.com");
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    own_group(ctx, anna, "Team Anna");
+    expect_eq(send(ctx, "POST", "/api/admin/import", season_body(5000000, 3), ada).status, 200);
+    expect_eq(
+        send(ctx, "PUT", "/api/races/1/bet", `{"first": 1, "second": 2, "third": 3}`, anna).status,
+        200
+    );
+    let group = send(ctx, "GET", "/api/groups/1", "", anna).body;
+    expect(text.contains(group, `"user_id":2,"nickname":"Anna","joined_ms":1000000,"placed":1`));
+    expect(text.contains(send(ctx, "GET", "/api/groups/1/leaderboard", "", anna).body, `"bets":0`));
+    expect_eq(send(ctx, "POST", "/api/admin/races/1/cancel", "", ada).status, 204);
+    expect(text.contains(send(ctx, "GET", "/api/groups/1", "", anna).body, `"placed":0`));
+}
+
+# A photo upload by the user with this session token.
+fn upload(ctx: store.Ctx, token: str, b: bytes) -> http.BytesResponse uses clock, serve, entropy {
+    let app: web.App[store.Ctx, uses clock, serve, entropy] = podium_app(fake_exchange);
+    let r = web.with_header(
+        web.request("PUT", "/api/admin/skiers/F1/photo?credit=Photo%3A%20Jane", ""),
+        "Origin",
+        ctx.cfg.base
+    );
+    return web.handle_bytes(app, ctx, web.bytes_request(
+        web.with_header(r, "Cookie", session.cookie_name + "=" + token),
+        b
+    ));
+}
+
+test "a skier's card: facts from the import, picks only after the start, and a photo admins upload"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let ada = sign_up(ctx, "Ada", "admin@example.com");
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    own_group(ctx, anna, "Team Anna");
+    let body = `{"season": "2026-27", "standings": {"as_of": "2026-12-13", "sprint": [{"fis_code": "F1", "rank": 2, "points": 301}]}, "skiers": {"as_of": "2026-12-20", "facts": [{"fis_code": "F1", "birth_date": "1996-10-22", "club": "Byaasen IL", "wc_wins": 115, "wch_gold": 15}]},
+        "races": [{"key": "r1", "name": "Ruka, Sprint", "venue": "Ruka", "country": "FIN", "zone": "Europe/Helsinki",
+        "start": "1970-01-01T01:40:00Z", "gender": "men", "format": "sprint", "technique": "classic",
+        "entries": [{"name": "A", "nation": "NOR", "bib": null, "fis_code": "F1"}, {"name": "B", "nation": "SWE", "bib": null, "fis_code": "F2"},
+        {"name": "C", "nation": "FIN", "bib": null, "fis_code": "F3"}]}]}`;
+    expect_eq(send(ctx, "POST", "/api/admin/import", body, ada).status, 200);
+    expect_eq(
+        send(ctx, "PUT", "/api/races/1/bet", `{"first": 1, "second": 2, "third": 3}`, anna).status,
+        200
+    );
+    let before = send(ctx, "GET", "/api/skiers/F1?race=1", "", anna).body;
+    expect(text.contains(
+        before,
+        `"name":"A","nation":"NOR","birth_date":"1996-10-22","club":"Byaasen IL"`
+    ));
+    expect(text.contains(before, `"wc_wins":115,"wc_podiums":null,"wch_gold":15`));
+    expect(text.contains(
+        before,
+        `"photo":null,"standings":[{"discipline":"sprint","rank":2,"points":301,"as_of":"2026-12-13"}],"picks":null`
+    ));
+    set ctx.fixed_now = 6000000;
+    expect(text.contains(
+        send(ctx, "GET", "/api/skiers/F1?race=1", "", anna).body,
+        `"picks":{"first":1,"second":0,"third":0,"bets":1}`
+    ));
+    expect_eq(send(ctx, "GET", "/api/skiers/F9", "", anna).status, 404);
+    let png = value_or(
+        bytes.from_hex(
+            "89504E470D0A1A0A0000000D49484452000000010000000108060000001F15C4890000000D49444154789C63F8CFC0F01F00050001FF89993D1D0000000049454E44AE426082"
+        ),
+        bytes.from_text("")
+    );
+    let app: web.App[store.Ctx, uses clock, serve, entropy] = podium_app(fake_exchange);
+    expect_eq(upload(ctx, anna, png).status, 403);
+    expect_eq(upload(ctx, ada, bytes.from_text("not a picture")).status, 400);
+    expect_eq(upload(ctx, ada, png).status, 200);
+    let race = send(ctx, "GET", "/api/races/1", "", anna).body;
+    expect(text.contains(
+        race,
+        `"fis_code":"F1","wc_rank":2,"photo":"/api/skiers/F1/photo?v=6000000"`
+    ));
+    expect(text.contains(race, `"fis_code":"F2","wc_rank":null,"photo":null`));
+    let photo = web.handle_bytes(app, ctx, web.bytes_request(
+        web.with_header(
+            web.request("GET", "/api/skiers/F1/photo", ""),
+            "Cookie",
+            session.cookie_name + "=" + anna
+        ),
+        bytes.from_text("")
+    ));
+    expect_eq(photo.status, 200);
+    expect_eq(option.or_else(http.header_in(photo.headers, "Content-Type"), ""), "image/jpeg");
+    expect(len(photo.body) > 100);
+    expect(text.contains(
+        send(ctx, "GET", "/api/skiers/F1", "", anna).body,
+        `"credit":"Photo: Jane"`
+    ));
+    expect_eq(send(ctx, "DELETE", "/api/admin/skiers/F1/photo", "", ada).status, 204);
+    expect_eq(send(ctx, "GET", "/api/skiers/F1/photo", "", anna).status, 404);
+}
+
+test "one group per user, and everything happens in a group: create or join first"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let ada = sign_up(ctx, "Ada", "admin@example.com");
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    let bert = sign_up(ctx, "Bert", "bert@example.com");
+    expect_eq(send(ctx, "POST", "/api/admin/import", season_body(5000000, 3), ada).status, 200);
+    expect_eq(send(ctx, "GET", "/api/races", "", ada).status, 200);
+    for path in [
+        "/api/races",
+        "/api/races/1",
+        "/api/leaderboard",
+        "/api/boards/global/messages",
+        "/api/skiers/x"
+    ] {
+        expect_eq(send(ctx, "GET", path, "", anna).status, 403);
+    }
+    expect_eq(
+        send(ctx, "PUT", "/api/races/1/bet", `{"first": 1, "second": 2, "third": 3}`, anna).status,
+        403
+    );
+    expect_eq(send(ctx, "GET", "/api/me", "", anna).status, 200);
+    expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Team Anna"}`, anna).status, 201);
+    expect(text.contains(send(ctx, "GET", "/api/me", "", anna).body, `"group_id":1`));
+    expect_eq(send(ctx, "GET", "/api/races", "", anna).status, 200);
+    expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Another One"}`, anna).status, 409);
+    expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Team Bert"}`, bert).status, 201);
+    let invite = send(ctx, "POST", "/api/groups/1/invites", "", anna);
+    let code = value_or(
+        json.text_field(value_or(json.parse_json(invite.body), json.Json.null), "code"),
+        ""
+    );
+    expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 409);
+    expect_eq(send(ctx, "DELETE", "/api/groups/2", "", bert).status, 204);
+    expect_eq(send(ctx, "GET", "/api/races", "", bert).status, 403);
+    expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 200);
+    expect_eq(send(ctx, "GET", "/api/races", "", bert).status, 200);
+    expect_eq(send(ctx, "DELETE", "/api/groups/1/members/3", "", bert).status, 204);
+    expect(text.contains(send(ctx, "GET", "/api/me", "", bert).body, `"group_id":null`));
+}
+
+test "a race's course: admins enter its figures and profile, the race page shows it"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let ada = sign_up(ctx, "Ada", "admin@example.com");
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    own_group(ctx, anna, "Team Anna");
+    expect_eq(send(ctx, "POST", "/api/admin/import", season_body(5000000, 3), ada).status, 200);
+    expect(text.contains(send(ctx, "GET", "/api/races/1", "", anna).body, `"course":null`));
+    let course = `{"name": "Black loop", "lap_m": 5000, "laps": 2, "height_difference_m": 47, "max_climb_m": 38, "total_climb_m": 186, "points": [{"km": 0, "m": 210}, {"km": 2.5, "m": 248.5}, {"km": 5, "m": 210}], "segments": [{"loop": "black", "km": 5, "laps": 2, "technique": "classic"}], "source": "test figures"}`;
+    expect_eq(send(ctx, "PUT", "/api/admin/races/1/course", course, anna).status, 403);
+    expect_eq(send(ctx, "PUT", "/api/admin/races/1/course", course, ada).status, 200);
+    let race = send(ctx, "GET", "/api/races/1", "", anna).body;
+    expect(text.contains(
+        race,
+        `"course":{"name":"Black loop","lap_m":5000,"laps":2,"height_difference_m":47,"max_climb_m":38,"total_climb_m":186`
+    ));
+    expect(text.contains(
+        race,
+        `"points":[{"km":0.0,"m":210.0},{"km":2.5,"m":248.5},{"km":5.0,"m":210.0}],"segments":[{"loop":"black","km":5.0,"laps":2,"technique":"classic"}],"source":"test figures"}`
+    ));
+    let backwards = `{"points": [{"km": 2, "m": 210}, {"km": 1, "m": 220}]}`;
+    expect_eq(send(ctx, "PUT", "/api/admin/races/1/course", backwards, ada).status, 400);
+    expect_eq(
+        send(ctx, "PUT", "/api/admin/races/1/course", `{"points": [{"km": 0, "m": 210}]}`, ada).status,
+        400
+    );
+    expect_eq(send(ctx, "PUT", "/api/admin/races/1/course", "{}", ada).status, 400);
+    let bad_segment = `{"segments": [{"loop": "red", "km": 3.3, "laps": 0}]}`;
+    expect_eq(send(ctx, "PUT", "/api/admin/races/1/course", bad_segment, ada).status, 400);
+    let skate = `{"segments": [{"loop": "red", "km": 3.3, "technique": "skate"}]}`;
+    expect_eq(send(ctx, "PUT", "/api/admin/races/1/course", skate, ada).status, 400);
+    expect_eq(send(ctx, "DELETE", "/api/admin/races/1/course", "", ada).status, 204);
+    expect(text.contains(send(ctx, "GET", "/api/races/1", "", anna).body, `"course":null`));
+    let with_course = `{"season": "2026-27", "races": [{"key": "r1", "name": "Ruka, 10 km Classic", "venue": "Ruka", "country": "FIN", "zone": "Europe/Helsinki", "start": "1970-01-01T01:23:20Z", "gender": "men", "format": "distance", "technique": "classic", "course": {"name": "Red loop", "lap_m": 5000, "laps": 2}}]}`;
+    expect_eq(
+        send(ctx, "POST", "/api/admin/import", with_course, ada).body,
+        `{"created":0,"updated":1}`
+    );
+    expect(text.contains(
+        send(ctx, "GET", "/api/races/1", "", anna).body,
+        `"course":{"name":"Red loop","lap_m":5000,"laps":2`
+    ));
+}
