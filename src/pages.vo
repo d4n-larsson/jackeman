@@ -1,7 +1,11 @@
 # The pages: one HTML shell with its script and style, embedded in the program. Every page answer
 # carries a Content-Security-Policy that allows only the service's own origin and no inline script.
+# The shell names its script and style under a version, the hash of their contents, so browsers keep
+# them for a year and a deploy that changes them changes their addresses.
 import config;
+import std.crypto;
 import std.http;
+import std.text;
 import std.web;
 import store;
 
@@ -33,14 +37,37 @@ export fn csp(base: str) -> str {
     return "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' " + config.ws_origin(base) + "; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 }
 
+# The version of the page's scripts and style: the start of the hash of them all.
+#     len(version()) is 12
+export fn version() -> str {
+    let files = admin_js + board_js + calendar_js + chat_js + course_js + flags_js + groups_js + home_js + icons_js
+        + live_js + picker_js + main_js + privacy_js + profile_js + races_js + skier_js + sv_js + ui_js + app_css;
+    return slice(crypto.sha256_hex(files), 0, 12);
+}
+
+# The page shell with its script and style named under their version.
+#     text.contains(shell(), "/static/" + version() + "/js/main.js") is true
+export fn shell() -> str {
+    return text.replace(index_html, "/static/", "/static/" + version() + "/");
+}
+
 # GET / and /invite/{code}: the page shell; its script shows the view the path and hash name.
 export fn index[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
 ) -> result[http.Response] {
-    let page = web.text_reply(200, "text/html; charset=utf-8", index_html);
+    let page = web.text_reply(200, "text/html; charset=utf-8", shell());
     return ok(web.with_response_header(page, "Content-Security-Policy", csp(ctx.cfg.base)));
+}
+
+# A script or the style under version v: kept for a year when v is the current version. Another
+# version (a page loaded before a deploy) still gets the current file, but kept by no one.
+fn versioned(reply: http.Response, v: str) -> http.Response {
+    if v != version() {
+        return reply;
+    }
+    return web.with_response_header(reply, "Cache-Control", "public, max-age=31536000, immutable");
 }
 
 # The page's script modules by file name.
@@ -107,14 +134,14 @@ fn module_named(name: str) -> result[str] {
     }
 }
 
-# GET /static/js/{name}: one of the page's script modules.
+# GET /static/{v}/js/{name}: one of the page's script modules.
 export fn script[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
 ) -> result[http.Response] {
     let body = try module_named(get_or(vars, "name", ""));
-    return ok(web.text_reply(200, "text/javascript; charset=utf-8", body));
+    return ok(versioned(web.text_reply(200, "text/javascript; charset=utf-8", body), get_or(vars, "v", "")));
 }
 
 # GET /static/fonts/familjen-grotesk.woff2: the pages' font, cached for a year.
@@ -128,11 +155,11 @@ export fn font[D: effects](
     return ok(web.with_response_header(reply, "Cache-Control", "public, max-age=31536000"));
 }
 
-# GET /static/app.css.
+# GET /static/{v}/app.css.
 export fn style[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
 ) -> result[http.Response] {
-    return ok(web.text_reply(200, "text/css; charset=utf-8", app_css));
+    return ok(versioned(web.text_reply(200, "text/css; charset=utf-8", app_css), get_or(vars, "v", "")));
 }

@@ -11,6 +11,9 @@
 	@www header_regexp www Host ^www\.(.+)$
 	redir @www https://{re.www.1}{uri} permanent
 
+	# Text answers compressed (pages, scripts, style, JSON); photos and the font already are.
+	encode zstd gzip
+
 	# Browsers keep to HTTPS for a year (ignored over plain HTTP, so harmless locally).
 	header Strict-Transport-Security "max-age=31536000"
 

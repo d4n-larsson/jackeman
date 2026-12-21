@@ -45,6 +45,7 @@ app.vo:test "safety limits: large bodies, reaction bursts, a photo's source, the
 app.vo:test "sign-in: the state must be the cookie's, the ID token is checked, then a session starts" uses clock, serve, entropy
 app.vo:test "the betting close: a bet one millisecond before the start is taken, at the start it is 409" uses clock, serve, entropy
 app.vo:test "the import's standings give a race's entries their World Cup rank, by FIS code" uses clock, serve, entropy
+app.vo:test "the page names its script and style under their version; that version is kept for a year, another is not" uses clock, serve, entropy
 app.vo:test "the rate limit counts messages across boards: the 11th within a minute is 429" uses clock, serve, entropy
 app.vo:upload uses clock, serve, entropy
 auth.vo:callback uses clock, entropy, D, X
@@ -153,7 +154,10 @@ pages.vo:font pure
 pages.vo:index pure
 pages.vo:module_named pure
 pages.vo:script pure
+pages.vo:shell pure
 pages.vo:style pure
+pages.vo:version pure
+pages.vo:versioned pure
 races.vo:betting_open pure
 races.vo:find_bet uses D
 races.vo:find_by_key uses D
