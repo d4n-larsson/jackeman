@@ -1,4 +1,4 @@
-# The settings: six environment variables, read once at the start and checked here.
+# The settings: seven environment variables, read once at the start and checked here.
 import std.http;
 import std.lists;
 import std.text;
@@ -9,6 +9,7 @@ export const client_secret_var = "PODIUM_GOOGLE_CLIENT_SECRET";
 export const admins_var = "PODIUM_ADMIN_EMAILS";
 export const auth_url_var = "PODIUM_GOOGLE_AUTH_URL";
 export const token_url_var = "PODIUM_GOOGLE_TOKEN_URL";
+export const contact_var = "PODIUM_CONTACT";
 
 # What the service needs to know from its environment.
 export record Config {
@@ -18,6 +19,8 @@ export record Config {
     admins: list[str];
     auth_url: str;
     token_url: str;
+    # who runs the service and how to reach them, for the privacy page ("" when not set)
+    contact: str;
 }
 
 # The variables in the order they are read.
@@ -28,7 +31,8 @@ export fn names() -> list[str] {
         client_secret_var,
         admins_var,
         auth_url_var,
-        token_url_var
+        token_url_var,
+        contact_var
     ];
 }
 
@@ -59,7 +63,8 @@ export fn make_config(values: map[str, str]) -> result[Config] {
         token_url: or_default(
             get_or(values, token_url_var, ""),
             "https://oauth2.googleapis.com/token"
-        )
+        ),
+        contact: trim(get_or(values, contact_var, ""))
     });
 }
 
@@ -162,6 +167,7 @@ export fn test_config() -> Config {
         client_secret: "secret",
         admins: ["admin@example.com"],
         auth_url: "http://127.0.0.1:18501/auth",
-        token_url: "http://127.0.0.1:18501/token"
+        token_url: "http://127.0.0.1:18501/token",
+        contact: ""
     };
 }

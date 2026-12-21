@@ -1,8 +1,9 @@
 # Secrets: the Google client id and secret (copy .env.example to .env)
 .env
 
-# The database and anything else the server writes at run time
+# The database, its backups and anything else the server writes at run time
 data/
+backups/
 *.db
 *.db-shm
 *.db-wal

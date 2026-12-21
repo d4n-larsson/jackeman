@@ -18,6 +18,7 @@ const icons_js = embed("static/js/icons.js");
 const live_js = embed("static/js/live.js");
 const picker_js = embed("static/js/picker.js");
 const main_js = embed("static/js/main.js");
+const privacy_js = embed("static/js/privacy.js");
 const profile_js = embed("static/js/profile.js");
 const races_js = embed("static/js/races.js");
 const skier_js = embed("static/js/skier.js");
@@ -84,6 +85,9 @@ fn module_named(name: str) -> result[str] {
         }
         case "profile.js" {
             return ok(profile_js);
+        }
+        case "privacy.js" {
+            return ok(privacy_js);
         }
         case "races.js" {
             return ok(races_js);

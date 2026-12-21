@@ -19,8 +19,18 @@ You need Docker, and the `vo` binary for the build.
    - `PODIUM_GOOGLE_CLIENT_ID` and `PODIUM_GOOGLE_CLIENT_SECRET`: a Google OAuth client. Add
      `PODIUM_BASE_URL/auth/google/callback` to its authorized redirect URIs.
    - `PODIUM_ADMIN_EMAILS`: the Google accounts that may manage races and results, comma-separated.
+     Use Gmail or Workspace addresses: admin rights follow the address.
+   - `PODIUM_CONTACT`: who runs the site and how to reach them (an email address, or a name and
+     address). The privacy page at `/privacy` shows it; the law asks for it, and Google's sign-in setup
+     asks for that page's address.
+   - `BACKUP_DIR`: where the daily backups go (default `./backups`).
    - `VO_DIR`: the directory that holds the `vo` binary itself (`dirname "$(readlink -f "$(which vo)")"`).
-2. Start it:
+2. Make the backup folder writable for podium's user (65532), once:
+
+   ```sh
+   mkdir -p backups && docker run --rm -v "$PWD/backups:/b" busybox chown 65532:65532 /b
+   ```
+3. Start it:
 
    ```sh
    docker compose up -d --build
@@ -32,6 +42,24 @@ You need Docker, and the `vo` binary for the build.
 For production set `SITE_ADDRESS` to the domain, `PODIUM_BASE_URL` to `https://` that domain and
 `HTTP_PORT`/`HTTPS_PORT` to 80/443: Caddy gets the certificate. The database lives in the `podium-data`
 volume.
+
+### Backups
+
+Once a day podium writes a consistent copy of its database to `BACKUP_DIR` as `podium-YYYY-MM-DD.db`
+(the first one when it starts) and keeps the newest 14. A backup that fails shows in
+`docker compose logs podium` and is tried again an hour later. The folder is on this machine: copy it
+somewhere else as well (another machine, a cloud drive), for example nightly from cron with `rsync` or
+`rclone`, or a lost disk takes the backups with it.
+
+To restore one, stop podium, put the copy in the volume as `podium.db`, and start again (the volume is
+`<folder>_podium-data`, as `docker volume ls` shows):
+
+```sh
+docker compose stop
+docker run --rm -v vopodium_podium-data:/data -v "$PWD/backups:/backups:ro" busybox sh -c \
+  'rm -f /data/podium.db-wal /data/podium.db-shm && cp /backups/podium-2027-02-27.db /data/podium.db && chown -R 65532:65532 /data'
+docker compose up -d
+```
 
 Without Docker: `vo run src/main.vo -- serve` serves on 127.0.0.1:18500, with the settings in the
 `PODIUM_*` environment variables and the database in `data/`.
@@ -53,6 +81,8 @@ Where things are:
 - `src/static/`: the pages. One stylesheet (`app.css`, the "Vinterljus" theme with its snowfall), one
   script per view in `js/`, the Swedish texts in `js/sv.js`.
 - `import/`: the scripts and sources that built the seeded skiers, photos and courses.
+- `src/backup.vo`: the daily backups; `src/static/js/privacy.js`: the privacy page, which must stay true
+  of what podium stores.
 - `docs/SPEC.md`: what podium does; `docs/acceptance.md`: what the acceptance check showed.
 
 Every text on the pages is written in English as `t("...")`; its Swedish version goes in `js/sv.js`, and

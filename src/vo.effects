@@ -21,6 +21,7 @@ api.vo:first_chars pure
 api.vo:parse_body pure
 api.vo:path_id pure
 api.vo:query_param pure
+app.vo:about pure
 app.vo:fake_exchange pure
 app.vo:header_of pure
 app.vo:health pure
@@ -60,6 +61,10 @@ auth.vo:redirect pure
 auth.vo:sign_out uses D
 auth.vo:start_sign_in uses entropy
 auth.vo:valid_nickname pure
+backup.vo:back_up_today uses file.read("data/"), file.write("data/"), file.delete("data/backups/"), clock, D
+backup.vo:backup_name pure
+backup.vo:run uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), clock, D
+backup.vo:to_delete pure
 bets.vo:check_picks pure
 bets.vo:delete_bet uses clock, D
 bets.vo:put_bet uses clock, D
@@ -128,9 +133,9 @@ invites.vo:revoke_invite uses clock, D
 invites.vo:show_invite uses clock, D
 invites.vo:team_of uses D
 invites.vo:valid_invite uses clock, D
-main.vo:main uses console, file.read("data/"), file.write("data/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL"), serve("18500"), entropy
-main.vo:read_settings uses env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL")
-main.vo:serve uses file.read("data/"), file.write("data/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+main.vo:main uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_CONTACT", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+main.vo:read_settings uses env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_CONTACT", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL")
+main.vo:serve uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("PODIUM_ADMIN_EMAILS", "PODIUM_BASE_URL", "PODIUM_CONTACT", "PODIUM_GOOGLE_AUTH_URL", "PODIUM_GOOGLE_CLIENT_ID", "PODIUM_GOOGLE_CLIENT_SECRET", "PODIUM_GOOGLE_TOKEN_URL"), serve("18500"), entropy
 oidc.vo:audience_ok pure
 oidc.vo:check_claims pure
 oidc.vo:good_claims pure

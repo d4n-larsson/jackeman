@@ -511,6 +511,14 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .hero h1 { font-size: clamp(2.3rem, 1.6rem + 3vw, 3.4rem); line-height: 1.05; letter-spacing: -0.04em; max-width: 14em; margin-bottom: 20px; }
 .hero p { font-size: 1.15rem; line-height: 1.6; color: var(--muted); max-width: 32em; }
 .google { margin-top: 18px; padding: 13px 24px; font-size: 1.05rem; }
+.hero .small { margin-top: 18px; }
+
+/* A page of running text (the privacy page): a readable measure and room between its parts. */
+.prose { max-width: 62ch; }
+.prose p, .prose li { line-height: 1.65; }
+.prose ul { padding-left: 1.2em; margin: 10px 0; }
+.prose li + li { margin-top: 8px; }
+.prose h2 { margin-top: 36px; }
 
 .group-line { margin: -10px 0 12px; }
 .group-line a { font-weight: 600; text-decoration: none; }

@@ -36,8 +36,9 @@ Settings come from the environment:
 | `PODIUM_ADMIN_EMAILS` | comma-separated Google addresses whose users are admins | empty: nobody is |
 | `PODIUM_GOOGLE_AUTH_URL` | where the browser is sent to sign in | `https://accounts.google.com/o/oauth2/v2/auth` |
 | `PODIUM_GOOGLE_TOKEN_URL` | where the service exchanges a code for tokens | `https://oauth2.googleapis.com/token` |
+| `PODIUM_CONTACT` | who runs the service and how to reach them, shown on the privacy page | empty: the page says to ask whoever runs the site |
 
-The last two exist so tests can run a fake identity provider on `127.0.0.1`. A required setting that is
+The two Google URLs exist so tests can run a fake identity provider on `127.0.0.1`. A required setting that is
 missing or empty is `error: PODIUM_...: not set` on stderr, exit status 1. A base URL that is not
 `http://` or `https://`, has a path, or ends in `/` is `error: PODIUM_BASE_URL: must be an origin`.
 
@@ -203,6 +204,7 @@ the current season. `my_bet` and `my_points` are null when there is no bet or no
 | `DELETE /api/messages/{id}` | 204 |
 | `PUT /api/messages/{id}/reactions` `{emoji, on}` | the user's reaction given (`on` true) or taken back, by anyone who can read the board; `emoji` is one of 👍 ❤️ 😂 😮 😢 🔥 🎉 🥇 (else 400), once per user; 200 `{id, reactions}` |
 | `GET /api/health` | 200 `{"ok": true}` without a session |
+| `GET /api/about` | 200 `{"contact"}` (`PODIUM_CONTACT`) without a session, for the privacy page |
 
 WebSocket events are JSON text messages: `{"kind": "message", "message": {...}}` (the message as the
 board's list gives it), `{"kind": "deleted", "id": 123, "board": "group-7"}` and `{"kind": "reactions", "id": 123,
@@ -249,7 +251,12 @@ WebSocket. They work on a phone first, and on a desktop. In Swedish by default, 
 picks it on their profile (kept in the browser). The English text is the key of its Swedish one in
 `static/js/sv.js`, the server's error messages included; `docs/check-sv.py` checks that none is missing.
 
-- **Signed out**: what this is, and a "Sign in with Google" button.
+- **Signed out**: what this is, a "Sign in with Google" button, and a link to the privacy page.
+- **Privacy** (`/privacy`, signed in or not): what is stored, the cookies and the browser's storage, who
+  sees what, why, how long and how to remove it (including that messages stay after an account is deleted
+  and that backups keep data for 14 days), the user's rights and `PODIUM_CONTACT`. Linked from the profile.
+- **Backups**: once a day a consistent copy of the database (`VACUUM INTO`) goes to `data/backups/`, the
+  newest 14 kept; a failure is reported on stderr and retried an hour later, and the server keeps running.
 - **Races** (the start page): upcoming races of the season, the next one first, with the time in the
   browser's own zone and the venue's; for each, whether the user has bet. Filters for men and women.
   Finished races further down, with the user's points.

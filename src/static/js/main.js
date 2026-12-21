@@ -8,6 +8,7 @@ import { viewStandings } from "./board.js";
 import { viewChat } from "./chat.js";
 import { viewGroup, viewInvite, viewWelcome } from "./groups.js";
 import { viewProfile } from "./profile.js";
+import { viewPrivacy } from "./privacy.js";
 import { viewAdmin, viewAdminRace } from "./admin.js";
 import { icon } from "./icons.js";
 
@@ -72,6 +73,7 @@ async function route() {
   runCleanups();
   drawNav();
   window.scrollTo(0, 0);
+  if (location.pathname === "/privacy") return viewPrivacy();
   if (!session.me) return viewSignedOut();
   if (location.pathname.startsWith("/invite/")) {
     let code = "";
@@ -112,7 +114,8 @@ function viewSignedOut() {
     h("p", {}, t("Pick first, second and third before the start. Exact picks score 5 points, a skier on the podium "
       + "in another place 2. No money, only glory: one leaderboard for everyone, private groups with your "
       + "friends, and a chat.")),
-    h("a", { class: "button google", href: "/auth/google" }, t("Sign in with Google"))));
+    h("a", { class: "button google", href: "/auth/google" }, t("Sign in with Google")),
+    h("p", { class: "small" }, h("a", { href: "/privacy" }, t("Privacy")))));
 }
 
 // ---------------------------------------------------------------- start

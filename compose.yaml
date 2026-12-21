@@ -25,8 +25,12 @@ services:
       PODIUM_GOOGLE_CLIENT_ID: ${PODIUM_GOOGLE_CLIENT_ID}
       PODIUM_GOOGLE_CLIENT_SECRET: ${PODIUM_GOOGLE_CLIENT_SECRET}
       PODIUM_ADMIN_EMAILS: ${PODIUM_ADMIN_EMAILS:-}
+      PODIUM_CONTACT: ${PODIUM_CONTACT:-}
     volumes:
       - podium-data:/app/data
+      # The daily backups, in a folder on the host so they outlive the volume (podium's user, 65532, must
+      # be able to write it: see the README).
+      - ${BACKUP_DIR:-./backups}:/app/data/backups
     ports:
       - "${HTTP_PORT:-8080}:80"
       - "${HTTPS_PORT:-8443}:443"

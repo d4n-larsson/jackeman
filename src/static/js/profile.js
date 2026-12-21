@@ -35,5 +35,6 @@ export function viewProfile() {
       await api("DELETE", "/api/me");
       location.href = "/";
     }) }, icon("trash"), t("Delete my account")));
-  show(h("h1", {}, t("Profile")), form, languageCard, out, h("h2", {}, t("Delete account")), del);
+  show(h("h1", {}, t("Profile")), form, languageCard, out, h("h2", {}, t("Delete account")), del,
+    h("p", { class: "small" }, h("a", { href: "/privacy" }, t("Privacy"))));
 }
