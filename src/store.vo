@@ -119,10 +119,13 @@ test "the race data seeds Falun 2027 once, and leaves a race that has entries as
         "0001_falun_2027.sql",
         "0002_skiers.sql",
         "0003_courses.sql",
-        "0004_course_segments.sql"
+        "0004_course_segments.sql",
+        "0005_falun_logo.sql"
     ]));
     let all_races = sqlite.sql("select count(*) as n from races");
     expect_eq(count(ctx.db, all_races, []), ok(12));
+    let logos = sqlite.sql("select count(*) as n from season_logos where season = '2026-27'");
+    expect_eq(count(ctx.db, logos, []), ok(1));
     expect_eq(count(ctx.db, sqlite.sql("select count(*) as n from entries"), []), ok(271));
     expect_eq(
         count(ctx.db, sqlite.sql("select count(*) as n from entries where race_id = 1"), []),

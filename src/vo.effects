@@ -189,6 +189,7 @@ pages.vo:font pure
 pages.vo:home_icon pure
 pages.vo:icon pure
 pages.vo:index pure
+pages.vo:logo uses clock, D
 pages.vo:manifest pure
 pages.vo:module_named pure
 pages.vo:script pure
@@ -244,6 +245,7 @@ scoring.vo:test "the best Swede: 3 points for the best-ranked Swede, a shared be
 scoring.vo:test "the perfect podium and upsets: +5 for all three exact, +3 for each longshot on the podium" pure
 scoring.vo:upsets pure
 seasons.vo:bib_of pure
+seasons.vo:check_logo pure
 seasons.vo:check_race pure
 seasons.vo:check_season pure
 seasons.vo:code_of pure

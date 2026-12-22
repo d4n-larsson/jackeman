@@ -15,6 +15,10 @@ import { viewAdmin, viewAdminRace } from "./admin.js";
 import { icon } from "./icons.js";
 
 const nav = document.getElementById("nav");
+
+// The season's event logo beside the name, shown once it has loaded: a season without one has none.
+const logo = h("img", { class: "event-logo", alt: t("The event's logo"), hidden: true, onload: () => { logo.hidden = false; }, src: "/api/logo" });
+document.querySelector(".brand").after(logo);
 const account = document.getElementById("account");
 
 // The tabs, in the order of the journey: what to do now, the races, how it stands, friends, talk.

@@ -119,6 +119,7 @@ export fn jackeman_app[D: effects, X: effects](
         web.on_request("GET", "/static/{v}/app.css", pages.style),
         web.on_request("GET", "/static/fonts/familjen-grotesk.woff2", pages.font),
         web.on_request("GET", "/favicon.svg", pages.icon),
+        web.on_request("GET", "/api/logo", pages.logo),
         web.on_request("GET", "/manifest.webmanifest", pages.manifest),
         web.on_request("GET", "/icons/{name}", pages.home_icon)
     ];
@@ -225,7 +226,8 @@ fn season_of_nations(start: int, nations: list[str]) -> str {
         season: "2026-27",
         races: [race],
         standings: option.Option.none,
-        skiers: option.Option.none
+        skiers: option.Option.none,
+        logo: option.Option.none
     });
 }
 

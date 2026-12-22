@@ -221,6 +221,7 @@ the current season. `my_bet` and `my_points` are null when there is no bet or no
 | `DELETE /api/races/{id}/bet` | 204; 409 when betting is closed |
 | `GET /api/championship?season=2026-27` | `{closes_ms, open, settled, skiers: [{fis_code, name, nation}], nations, mine: {golds, swe_medals, nation}, outcome: {golds, swe_medals, nations}, my_points}`: the choices, the user's answers (each null when not given), what the finished races say so far, and `my_points` once settled (else null) |
 | `GET /api/worldcup?season=2026-27` | `{races: [{race_id, place, title, start, top: [{rank, name, nation, fis_code, time}]}], men: {as_of, rows}, women: {as_of, rows}}`: the FIS World Cup as last read from fis-ski.com, races newest first with their top ten (a team race's top is its teams), and each skier's `overall`, `distance` and `sprint` rank (null when not ranked) and points |
+| `GET /api/logo?season=2026-27` | the season's event logo as `image/svg+xml`, without a session; 404 when it has none |
 | `PUT /api/championship?season=2026-27` `{golds, swe_medals, nation}` | the user's answers, each null or one of the choices (`swe_medals` 0 to 3 a race); 409 once the first race has started; answers as the GET |
 | `GET /api/leaderboard?season=2026-27` | `{rows: [{rank, user_id, nickname, points, exact, podium, bonus, bets}], me}`: the first 100 rows, and `me` as a row (null when not on the board) |
 | `GET /api/groups` | the user's groups `{id, name, owner, members, my_role}` |
@@ -278,7 +279,9 @@ The import format:
 ```
 
 `entries` may be missing (none yet). A race whose betting has closed keeps its entries whatever the import
-says. `zone` must be a time zone name std.time knows.
+says. `zone` must be a time zone name std.time knows. An optional `"logo"` is the season's event logo, the
+text of an SVG image (at most 256 KB, no script); the header shows the current season's. Falun 2027's comes
+with the race data.
 
 ## The pages
 

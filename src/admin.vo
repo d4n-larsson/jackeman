@@ -242,7 +242,8 @@ export fn import_season[D: effects](
         trim(input.season),
         data,
         input.standings,
-        input.skiers
+        input.skiers,
+        input.logo
     );
     return ok(web.json_reply(200, counts));
 }

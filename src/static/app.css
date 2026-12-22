@@ -217,6 +217,12 @@ a:hover { color: var(--accent-hover); }
 }
 .brand::after { content: "."; color: var(--accent); }
 .brand:hover { color: var(--text); }
+/* The season's event logo beside the name; it needs a light ground, and between phone and wide screen
+the centred tabs need its room. */
+.event-logo { display: block; height: 28px; width: auto; }
+.event-logo[hidden] { display: none; }
+@media (prefers-color-scheme: dark) { .event-logo { background: #fff; border-radius: 8px; padding: 3px 6px; box-sizing: content-box; } }
+@media (min-width: 961px) and (max-width: 1180px) { .event-logo { display: none; } }
 
 /* The tabs are their own top-level layer (not inside the sticky header), so nothing on the page can paint
 over them: centred in the header row on wide screens, at the bottom on phones. */

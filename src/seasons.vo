@@ -8,6 +8,7 @@ import startlist;
 import std.lists;
 import std.option;
 import std.sqlite;
+import std.text;
 import std.time;
 import store;
 
@@ -27,12 +28,14 @@ export record RaceIn {
     course: option.Option[courses.CourseIn];
 }
 
-# The import format: a season and its races.
+# The import format: a season, its races, and optionally the World Cup standings, skiers' facts and the
+# event's logo (an SVG image's text).
 export record SeasonIn {
     season: str;
     races: list[RaceIn];
     standings: option.Option[standings.StandingsIn];
     skiers: option.Option[skiers.SkiersIn];
+    logo: option.Option[str];
 }
 
 # A race whose fields have been checked.
@@ -137,6 +140,18 @@ fn parse_start(s: str, zone: time.Zone) -> result[int] {
     }
 }
 
+# A logo is an SVG image of at most 256 KB, without script (it is served from the site's own origin).
+#     check_logo(option.Option.some("<svg></svg>")) is ok()
+#     check_logo(option.Option.some("<svg><SCRIPT>x</script></svg>")) is err("logo: an SVG image (<svg ...>) of at most 256 KB, without script")
+fn check_logo(logo: option.Option[str]) -> result[void] {
+    let svg = trim(option.or_else(logo, "<svg"));
+    let low = lower(svg);
+    if not text.starts_with(low, "<svg") or text.contains(low, "<script") or len(svg) > 262144 {
+        return err("logo: an SVG image (<svg ...>) of at most 256 KB, without script");
+    }
+    return ok();
+}
+
 # The season's races checked: a season name, keys present and each once, every race right.
 export fn check_season(s: SeasonIn) -> result[list[RaceData]] {
     if trim(s.season) == "" {
@@ -156,6 +171,7 @@ export fn check_season(s: SeasonIn) -> result[list[RaceData]] {
         case none {
         }
     }
+    try check_logo(s.logo);
     let seen = new map[str, bool];
     let out = new list[RaceData];
     for i, r in s.races {
@@ -178,9 +194,10 @@ export fn import_season[D: effects](
     season: str,
     data: list[RaceData],
     ranks: option.Option[standings.StandingsIn],
-    facts: option.Option[skiers.SkiersIn]
+    facts: option.Option[skiers.SkiersIn],
+    logo: option.Option[str]
 ) -> result[Counts] uses clock, D {
-    return sqlite.transaction(ctx.db, fn() => save_all(ctx, season, data, ranks, facts));
+    return sqlite.transaction(ctx.db, fn() => save_all(ctx, season, data, ranks, facts, logo));
 }
 
 fn save_all[D: effects](
@@ -188,8 +205,17 @@ fn save_all[D: effects](
     season: str,
     data: list[RaceData],
     ranks: option.Option[standings.StandingsIn],
-    facts: option.Option[skiers.SkiersIn]
+    facts: option.Option[skiers.SkiersIn],
+    logo: option.Option[str]
 ) -> result[Counts] uses clock, D {
+    match logo {
+        case some(svg) {
+            let st = sqlite.sql("insert or replace into season_logos (season, svg) values (?, ?)");
+            let _ = try sqlite.exec(ctx.db, st, [store.text_v(season), store.text_v(trim(svg))]);
+        }
+        case none {
+        }
+    }
     match ranks {
         case some(s) {
             try standings.save(ctx, season, s);
@@ -358,7 +384,8 @@ export fn export_season[D: effects](ctx: store.Ctx[uses D], season: str) -> resu
         season: season,
         races: out,
         standings: option.Option.none,
-        skiers: option.Option.none
+        skiers: option.Option.none,
+        logo: option.Option.none
     });
 }
 
@@ -413,12 +440,14 @@ prop "a season imported, exported and imported again changes nothing" (
         season: "2026-27",
         races: given,
         standings: option.Option.none,
-        skiers: option.Option.none
+        skiers: option.Option.none,
+        logo: option.Option.none
     };
     let first = import_season(
         ctx,
         s.season,
         value_or(check_season(s), []),
+        option.Option.none,
         option.Option.none,
         option.Option.none
     );
@@ -430,6 +459,7 @@ prop "a season imported, exported and imported again changes nothing" (
         ctx,
         s.season,
         value_or(check_season(value_or(exported, s)), []),
+        option.Option.none,
         option.Option.none,
         option.Option.none
     );
@@ -469,7 +499,8 @@ test "an import with an unknown zone, a key twice or a bad kind is refused with 
             season: "2026-27",
             races: [r, bad_zone],
             standings: option.Option.none,
-            skiers: option.Option.none
+            skiers: option.Option.none,
+            logo: option.Option.none
         }),
         err("races[1] (b): zone: unknown time zone: Mars/Olympus")
     );
@@ -478,7 +509,8 @@ test "an import with an unknown zone, a key twice or a bad kind is refused with 
             season: "2026-27",
             races: [r, r],
             standings: option.Option.none,
-            skiers: option.Option.none
+            skiers: option.Option.none,
+            logo: option.Option.none
         }),
         err("races[1]: the key a is there twice")
     );

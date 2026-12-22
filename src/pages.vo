@@ -2,10 +2,12 @@
 # carries a Content-Security-Policy that allows only the service's own origin and no inline script.
 # The shell names its script and style under a version, the hash of their contents, so browsers keep
 # them for a year and a deploy that changes them changes their addresses.
+import calendar;
 import config;
 import std.bytes;
 import std.crypto;
 import std.http;
+import std.sqlite;
 import std.text;
 import std.web;
 import store;
@@ -195,6 +197,32 @@ export fn icon[D: effects](
 ) -> result[http.Response] {
     let reply = web.text_reply(200, "image/svg+xml", embed("static/icon.svg"));
     return ok(web.with_response_header(reply, "Cache-Control", "public, max-age=86400"));
+}
+
+record LogoRow {
+    svg: str;
+}
+
+# GET /api/logo?season=: the season's event logo (the current season's without one named), which the
+# import gives; not_found when it has none. Its own policy lets its style work and nothing else.
+export fn logo[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let season = try calendar.season_of(ctx, r);
+    let st = sqlite.sql("select svg from season_logos where season = ?");
+    let found: list[LogoRow] = try sqlite.query_as(ctx.db, st, [store.text_v(season)]);
+    if len(found) == 0 {
+        return err("not_found: no logo");
+    }
+    let reply = web.text_reply(200, "image/svg+xml", found[0].svg);
+    let headers = web.with_response_header(reply, "Cache-Control", "public, max-age=3600");
+    return ok(web.with_response_header(
+        headers,
+        "Content-Security-Policy",
+        "default-src 'none'; style-src 'unsafe-inline'"
+    ));
 }
 
 # GET /manifest.webmanifest: what a phone needs to put jackeman on its home screen.

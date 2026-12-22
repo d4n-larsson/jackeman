@@ -492,6 +492,8 @@ export const sv = {
   "{n} of 3 answered · closes in {time}": "{n} av 3 besvarade · stänger om {time}",
   "{n} points from these questions.": "{n} poäng från de här frågorna.",
   "no such icon": "ikonen finns inte",
+  "no logo": "ingen logotyp",
+  "The event's logo": "Evenemangets logotyp",
   "World Cup": "Världscupen",
   "The World Cup: results and standings →": "Världscupen: resultat och ställning →",
   "Overall": "Totalt",
