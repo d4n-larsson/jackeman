@@ -1,6 +1,7 @@
 # GET /api/races: the season's races in start order, each with the user's bet and its points.
 import calendar;
 import races;
+import scoring;
 import session;
 import std.http;
 import std.option;
@@ -42,7 +43,7 @@ fn race_item(
     entries: int,
     bet: option.Option[races.Picks],
     ranks: map[int, int],
-    swedes: list[int],
+    extras: scoring.Extras,
     now: int
 ) -> RaceItem {
     return new RaceItem {
@@ -58,7 +59,7 @@ fn race_item(
         status: races.shown_status(race, now),
         entries: entries,
         my_bet: bet,
-        my_points: races.points_of(race, bet, ranks, swedes)
+        my_points: races.points_of(race, bet, ranks, extras)
     };
 }
 
@@ -67,7 +68,7 @@ fn items_of(
     counts: list[EntryCount],
     bets: list[BetRow],
     ranks: map[int, map[int, int]],
-    swedes: map[int, list[int]],
+    extras: map[int, scoring.Extras],
     now: int
 ) -> list[RaceItem] {
     let n = new map[int, int];
@@ -90,7 +91,7 @@ fn items_of(
             get_or(n, race.id, 0),
             maybe_bet(mine, race.id),
             get_or(ranks, race.id, new map[int, int]),
-            get_or(swedes, race.id, new list[int]),
+            get_or(extras, race.id, new scoring.Extras { swedes: [], longshots: [] }),
             now
         )
     );
@@ -124,8 +125,8 @@ export fn list_races[D: effects](
         store.text_v(season)
     ]);
     let ranks = try races.season_ranks(ctx, season);
-    let swedes = try races.season_swedes(ctx, season);
-    return ok(web.json_reply(200, items_of(season_races, counts, bets, ranks, swedes, store.now(
+    let extras = try races.season_extras(ctx, season);
+    return ok(web.json_reply(200, items_of(season_races, counts, bets, ranks, extras, store.now(
         ctx
     ))));
 }

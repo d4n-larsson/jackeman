@@ -383,13 +383,31 @@ def pick_points(place, rank):
     return 0, 0, 0
 
 
+# The longshots by entry id, from the race pages (see longshots_of): a podium pick of one scores 3 more.
+LONGSHOTS = set()
+
+
+def longshots_of(race):
+    """The spec's longshots of a race page: in an individual race with World Cup standings, the entries
+    outside the top 15 or not in them."""
+    if race.get("format") in ("relay", "team_sprint") or not race.get("wc_as_of"):
+        return set()
+    return {e["id"] for e in race.get("entries", []) if e.get("wc_rank") is None or e["wc_rank"] > 15}
+
+
 def bet_score(bet, ranks):
-    """(points, exact, podium) of a bet {first, second, third} given entry id -> rank (int or str)."""
+    """(points, exact, podium) of a bet {first, second, third} given entry id -> rank (int or str), with
+    the perfect podium (5 more) and upsets (3 more a longshot on the podium)."""
     total = [0, 0, 0]
     for place, k in ((1, "first"), (2, "second"), (3, "third")):
-        p = pick_points(place, ranks.get(bet[k]))
+        rank = ranks.get(bet[k])
+        p = pick_points(place, rank)
         for i in range(3):
             total[i] += p[i]
+        if bet[k] in LONGSHOTS and isinstance(rank, int) and 1 <= rank <= 3:
+            total[0] += 3
+    if total[1] == 3:
+        total[0] += 5
     return tuple(total)
 
 
@@ -938,6 +956,11 @@ def session(tmp, svc):
     res = {x.get("entry_id"): x.get("rank") for x in (d.json or {}).get("results") or []}
     report(d.json and d.json.get("status") == "finished" and res == s1_ranks,
            "a finished race: status finished, results with ranks and dnf", d)
+    pages = [anna.get(f"/api/races/{rid[rk]}").json or {} for rk in ("s1", "s2")]
+    for page in pages:
+        LONGSHOTS.update(longshots_of(page))
+    report(all(set(page.get("longshots", [None])) == longshots_of(page) for page in pages),
+           "a race's longshots: outside the World Cup top 15 of its kind, or not in it", pages)
     d3 = anna.get(f"/api/races/{rid['s3']}")
     report(d3.json and d3.json.get("status") == "cancelled" and d3.json.get("my_points") is None,
            "a cancelled race: status cancelled, no points", d3)
@@ -949,7 +972,7 @@ def session(tmp, svc):
             got = (u.get(f"/api/races/{rid[rk]}").json or {}).get("my_points")
             if got != want:
                 wrong.append((k, rk, got, want))
-    report(not wrong, "my_points for every user and race (exact 5, podium 2, shared rank, dnf, a removed entry)",
+    report(not wrong, "my_points for every user and race (exact 5, podium 2, perfect podium, upsets, shared rank, dnf, a removed entry)",
            wrong)
     lst = anna.get("/api/races").json or []
     report(any(x.get("id") == rid["s1"] and x.get("my_points") == bet_score(bets[anna.id][rid["s1"]], s1_ranks)[0]

@@ -37,13 +37,14 @@ export fn season_totals[D: effects](
     );
     let bets: list[ScoredBet] = try sqlite.query_as(ctx.db, st, [store.text_v(season)]);
     let ranks = try races.season_ranks(ctx, season);
-    let swedes = try races.season_swedes(ctx, season);
+    let extras = try races.season_extras(ctx, season);
+    let no_extras = new scoring.Extras { swedes: [], longshots: [] };
     let totals = new map[int, scoring.Totals];
     for b in bets {
         let s = scoring.score_full(
             [b.first, b.second, b.third],
             b.swede,
-            get_or(swedes, b.race_id, new list[int]),
+            get_or(extras, b.race_id, no_extras),
             get_or(ranks, b.race_id, new map[int, int])
         );
         scoring.add_score(totals, b.user_id, b.nickname, s);

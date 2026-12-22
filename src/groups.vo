@@ -385,7 +385,7 @@ export fn race_bets[D: effects](
         store.int_v(race.id)
     ]);
     let ranks = races.ranks_map(try races.load_results(ctx, race.id));
-    let swedes = races.swedes_of(race, try races.load_entries(ctx, race.id));
+    let extras = try races.extras_of(ctx, race, try races.load_entries(ctx, race.id));
     let out = map(
         bets,
         fn(b) => new MemberBetOut {
@@ -404,7 +404,7 @@ export fn race_bets[D: effects](
                     swede: b.swede
                 }),
                 ranks,
-                swedes
+                extras
             )
         }
     );

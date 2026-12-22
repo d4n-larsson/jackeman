@@ -17,6 +17,8 @@ export function picker(race, entries, onDone) {
   // The best Swede: an optional extra pick among the race's Swedes, in a race that asks it.
   const swedes = (race.swedes || []).map((id) => byId.get(id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   if (race.my_bet && swedes.some((e) => e.id === race.my_bet.swede)) saved.swede = race.my_bet.swede;
+  // Longshots: outside the World Cup top 15, 3 more points each if they make the podium.
+  const longshots = new Set(race.longshots || []);
   const chosen = { ...saved };
   let active = null;
   const ranked = entries.some((e) => e.wc_rank !== null && e.wc_rank !== undefined);
@@ -86,7 +88,7 @@ export function picker(race, entries, onDone) {
     },
       bibs ? h("span", { class: "bib" }, e.bib === null ? "" : e.bib) : null,
       h("span", { class: "name" }, avatar(e), e.name),
-      ranked ? wcChip(e, race) : h("span", {}),
+      ranked ? h("span", { class: "wc-cell" }, wcChip(e, race), longshots.has(e.id) ? upsetTag() : null) : h("span", {}),
       h("span", { class: "nation" }, nation(e.nation)),
       at ? h("span", { class: `place-badge p${at[1]}` }, at[2]) : h("span", { class: "add", "aria-hidden": "true" }, "+"));
     if (!e.fis_code) return button;
@@ -136,7 +138,8 @@ export function picker(race, entries, onDone) {
   box.append(
     h("strong", {}, t(race.my_bet ? "Your podium" : "Pick your podium")),
     h("p", { class: "muted small" }, t("Tap skiers to fill the podium; tap a place to change it. "
-      + "Exact place: 5 points. On the podium, other place: 2.")),
+      + "Exact place: 5 points. On the podium, other place: 2. All three exact: 5 more.")
+      + (longshots.size ? " " + t("A skier marked +3 is outside the World Cup top 15: 3 more points if they make the podium.") : "")),
     slots,
     swedes.length ? h("div", { class: "swede" },
       h("strong", {}, t("Best Swede")),
@@ -147,4 +150,9 @@ export function picker(race, entries, onDone) {
     status);
   draw();
   return box;
+}
+
+// The mark of a longshot: 3 more points if they make the podium.
+export function upsetTag() {
+  return h("span", { class: "upset", title: t("Upset: 3 more points if on the podium") }, "+3");
 }

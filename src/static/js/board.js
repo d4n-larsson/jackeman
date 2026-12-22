@@ -16,7 +16,7 @@ export function boardTable(board, members) {
     h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, t("Name")), h("th", { class: "num" }, t("Points")),
       h("th", { class: "num", title: t("exact picks: 5 points each") }, t("Exact")),
       h("th", { class: "num", title: t("on the podium in another place: 2 points each") }, t("Podium")),
-      h("th", { class: "num", title: t("points from the best Swede and the championship questions") }, t("Bonus")),
+      h("th", { class: "num", title: t("points from perfect podiums, upsets, the best Swede and the championship questions") }, t("Bonus")),
       placed ? h("th", { class: "num", title: t("bets placed this season, races still to come included") }, t("Placed")) : null,
       h("th", { class: "num", title: t("bets on finished races") }, t("Scored")))),
     h("tbody", {}, rows));

@@ -4,7 +4,7 @@ import {
   api, byBibThenName, closesIn, every, fmtDuration, fmtLocal, fmtVenue, h, isOpen, notice, pickPoints, put, raceKind, raceName,
   rerender, show, t, wcChip,
 } from "./ui.js";
-import { picker } from "./picker.js";
+import { picker, upsetTag } from "./picker.js";
 import { calendar } from "./calendar.js";
 import { courseSection } from "./course.js";
 import { flag, nation } from "./flags.js";
@@ -132,22 +132,30 @@ function skierName(e, race) {
 function podium(race, byId, ranks) {
   const step = (k, place) => {
     const e = byId.get(race.my_bet[k]);
-    const pts = ranks ? pickPoints(place, ranks.get(race.my_bet[k])) : null;
+    const rank = ranks ? ranks.get(race.my_bet[k]) : null;
+    const upset = longshot(race, race.my_bet[k]) && rank >= 1 && rank <= 3 ? 3 : 0;
+    const pts = ranks ? pickPoints(place, rank) + upset : null;
     return h("div", { class: `step p${place}` },
       e ? avatar(e, "medium") : null,
-      h("div", { class: "who" }, e ? e.name : t("no longer in the race")),
+      h("div", { class: "who" }, e ? e.name : t("no longer in the race"), longshot(race, race.my_bet[k]) ? upsetTag() : null),
       h("div", { class: "muted small" }, e ? nation(e.nation) : ""),
       pts === null ? null : h("span", { class: "badge" + (pts ? " good" : "") }, t("{n} points", { n: pts })),
       h("div", { class: "pl" }, place));
   };
   const swede = race.my_bet.swede === null ? null : byId.get(race.my_bet.swede);
   const swedePts = ranks && swede ? swedePoints(race, swede.id, ranks) : null;
+  const perfect = ranks && [["first", 1], ["second", 2], ["third", 3]].every(([k, place]) => ranks.get(race.my_bet[k]) === place);
   return h("div", { class: "card" },
     h("div", { class: "row spread" }, h("strong", {}, t("Your podium")),
       race.my_points === null ? null : h("strong", { class: "score" }, icon("trophy"), " ", t("{n} points", { n: race.my_points }))),
     h("div", { class: "podium" }, step("second", 2), step("first", 1), step("third", 3)),
+    perfect ? h("p", { class: "swede-line" }, icon("trophy"), " ", t("Perfect podium!"), h("span", { class: "badge good" }, t("{n} points", { n: 5 }))) : null,
     swede ? h("p", { class: "swede-line" }, h("span", { class: "muted" }, t("Best Swede") + ": "), skierName(swede, race),
       swedePts === null ? null : h("span", { class: "badge" + (swedePts ? " good" : "") }, t("{n} points", { n: swedePts }))) : null);
+}
+
+function longshot(race, id) {
+  return (race.longshots || []).includes(id);
 }
 
 // The points of a best-Swede pick: 3 when the pick has the best rank among the race's Swedes.

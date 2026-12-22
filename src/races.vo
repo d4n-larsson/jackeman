@@ -85,15 +85,21 @@ export record RaceView {
     course: option.Option[courses.CourseIn];
     # the entries the best-Swede question is about, [] when the race does not ask it
     swedes: list[int];
+    # the entries a podium pick of earns the upset bonus, [] without World Cup standings
+    longshots: list[int];
     results: option.Option[list[ResultOut]];
     my_bet: option.Option[Picks];
     my_points: option.Option[int];
 }
 
-record SwedeRow {
+record SeasonEntry {
     race_id: int;
-    id: int;
     format: str;
+    id: int;
+    name: str;
+    nation: str;
+    bib: option.Option[int];
+    fis_code: option.Option[str];
 }
 
 record PhotoCode {
@@ -178,44 +184,100 @@ export fn swedes_of(race: Race, entries: list[Entry]) -> list[int] {
     return swedes_in(race.format, map(filter(entries, fn(e) => e.nation == "SWE"), fn(e) => e.id));
 }
 
-# The Swedes each race of a season asks the best of: race id to entry ids.
-export fn season_swedes[D: effects](
+# The longshots among a race's entries: with World Cup standings (wc, of the race's kind), those outside
+# its top longshot_rank or not in it; none without standings (a relay, a team sprint, none imported).
+export fn longshots_in(wc: standings.Ranks, entries: list[Entry]) -> list[int] {
+    if len(wc.ranks) == 0 {
+        return new list[int];
+    }
+    let long = filter(
+        entries,
+        fn(e) => option.or_else(standings.rank_of(wc, e.fis_code), scoring.longshot_rank + 1) > scoring.longshot_rank
+    );
+    return map(long, fn(e) => e.id);
+}
+
+# A race's extras from its format, its entries and its World Cup standings.
+export fn extras_in(race_format: str, entries: list[Entry], wc: standings.Ranks) -> scoring.Extras {
+    let swedes = map(filter(entries, fn(e) => e.nation == "SWE"), fn(e) => e.id);
+    return new scoring.Extras {
+        swedes: swedes_in(race_format, swedes),
+        longshots: longshots_in(wc, entries)
+    };
+}
+
+# A race's extras, its standings loaded.
+# ponytail: the current standings, so a standings import after a race changes its upsets; keep a copy a
+# race if that ever matters.
+export fn extras_of[D: effects](
+    ctx: store.Ctx[uses D],
+    race: Race,
+    entries: list[Entry]
+) -> result[scoring.Extras] uses D {
+    return ok(extras_in(
+        race.format,
+        entries,
+        try standings.ranks_for(ctx, race.season, race.format)
+    ));
+}
+
+# The extras of each race of a season: race id to its extras.
+export fn season_extras[D: effects](
     ctx: store.Ctx[uses D],
     season: str
-) -> result[map[int, list[int]]] uses D {
+) -> result[map[int, scoring.Extras]] uses D {
     let st = sqlite.sql(
-        "select e.race_id, e.id, r.format from entries e join races r on r.id = e.race_id where r.season = ? and e.nation = 'SWE' order by e.id"
+        "select e.race_id, r.format, e.id, e.name, e.nation, e.bib, e.fis_code from entries e join races r on r.id = e.race_id where r.season = ? order by e.id"
     );
-    let rows: list[SwedeRow] = try sqlite.query_as(ctx.db, st, [store.text_v(season)]);
-    let found = new map[int, list[int]];
+    let rows: list[SeasonEntry] = try sqlite.query_as(ctx.db, st, [store.text_v(season)]);
+    let sprint = try standings.ranks_for(ctx, season, "sprint");
+    return ok(extras_by_race(rows, sprint, try standings.ranks_for(ctx, season, "distance")));
+}
+
+fn extras_by_race(
+    rows: list[SeasonEntry],
+    sprint: standings.Ranks,
+    distance: standings.Ranks
+) -> map[int, scoring.Extras] {
+    let found = new map[int, list[Entry]];
     let formats = new map[int, str];
     for row in rows {
         if not has(found, row.race_id) {
-            set found[row.race_id] = new list[int];
+            set found[row.race_id] = new list[Entry];
+            set formats[row.race_id] = row.format;
         }
-        push(found[row.race_id], row.id);
-        set formats[row.race_id] = row.format;
+        push(found[row.race_id], new Entry {
+            id: row.id,
+            name: row.name,
+            nation: row.nation,
+            bib: row.bib,
+            fis_code: row.fis_code
+        });
     }
-    let out = new map[int, list[int]];
+    let out = new map[int, scoring.Extras];
     for race_id in keys(found) {
-        set out[race_id] = swedes_in(formats[race_id], found[race_id]);
+        var wc = distance;
+        if standings.discipline_of(formats[race_id]) == "sprint" {
+            set wc = sprint;
+        }
+        set out[race_id] = extras_in(formats[race_id], found[race_id], wc);
     }
-    return ok(out);
+    return out;
 }
 
-# The points of a bet on a race (its podium and its best Swede): none until the race is finished.
+# The points of a bet on a race (its podium and its bonuses): none until the race is finished.
 export fn points_of(
     race: Race,
     bet: option.Option[Picks],
     ranks: map[int, int],
-    swedes: list[int]
+    extras: scoring.Extras
 ) -> option.Option[int] {
     if race.status != "finished" {
         return option.Option.none;
     }
     match bet {
         case some(p) {
-            return option.Option.some(scoring.score_full(picks_list(p), p.swede, swedes, ranks).points);
+            return option.Option.some(scoring.score_full(picks_list(p), p.swede, extras, ranks).points);
         }
         case none {
             return option.Option.none;
@@ -327,7 +389,7 @@ export fn race_view[D: effects](
         set photos[p.fis_code] = "/api/skiers/" + http.percent_encode_path(p.fis_code) + "/photo?v=" + str(p.updated_ms);
     }
     let bet = try find_bet(ctx, user_id, race.id);
-    let swedes = swedes_of(race, entries);
+    let extras = extras_in(race.format, entries, wc);
     var results: option.Option[list[ResultOut]] = option.Option.none;
     var ranks = new map[int, int];
     if race.status == "finished" {
@@ -364,10 +426,11 @@ export fn race_view[D: effects](
         ),
         wc_as_of: wc.as_of,
         course: try courses.load(ctx, race.id),
-        swedes: swedes,
+        swedes: extras.swedes,
+        longshots: extras.longshots,
         results: results,
         my_bet: bet,
-        my_points: points_of(race, bet, ranks, swedes)
+        my_points: points_of(race, bet, ranks, extras)
     });
 }
 
@@ -388,4 +451,34 @@ export fn show_race[D: effects](
     let me = try session.in_group(ctx, r);
     let race = try load_race(ctx, try api.path_id(vars, "id"));
     return ok(web.json_reply(200, try race_view(ctx, race, me.id)));
+}
+
+fn season_row(race_id: int, race_format: str, id: int, code: option.Option[str]) -> SeasonEntry {
+    return new SeasonEntry {
+        race_id: race_id,
+        format: race_format,
+        id: id,
+        name: "",
+        nation: "SWE",
+        bib: option.Option.none,
+        fis_code: code
+    };
+}
+
+test "longshots: outside the World Cup top 15 of the race's kind or not in it; none without standings" {
+    let wc = new standings.Ranks { as_of: "2027-01-01", ranks: new map[str, int] };
+    set wc.ranks["A"] = 15;
+    set wc.ranks["B"] = 16;
+    let rows = [
+        season_row(1, "sprint", 1, option.Option.some("A")),
+        season_row(1, "sprint", 2, option.Option.some("B")),
+        season_row(1, "sprint", 3, option.Option.none),
+        season_row(2, "distance", 4, option.Option.some("A")),
+        season_row(3, "relay", 5, option.Option.none)
+    ];
+    let none = new standings.Ranks { as_of: "", ranks: new map[str, int] };
+    let out = extras_by_race(rows, wc, none);
+    expect_eq(out[1], new scoring.Extras { swedes: [1, 2, 3], longshots: [2, 3] });
+    expect_eq(out[2].longshots, new list[int]);
+    expect_eq(out[3], new scoring.Extras { swedes: new list[int], longshots: new list[int] });
 }

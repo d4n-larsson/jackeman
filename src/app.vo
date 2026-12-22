@@ -338,7 +338,7 @@ test "the extra questions: the best Swede with the bet, the championship answers
     expect_eq(send(ctx, "PUT", "/api/championship", `{"nation": "SWE"}`, bert).status, 409);
     let results = `[{"entry_id": 4, "rank": 1}, {"entry_id": 1, "rank": 2}, {"entry_id": 2, "rank": 3}, {"entry_id": 3, "rank": "dnf"}]`;
     expect_eq(send(ctx, "PUT", "/api/admin/races/1/results", results, ada).status, 200);
-    expect(text.contains(send(ctx, "GET", "/api/races/1", "", anna).body, `"my_points":18`));
+    expect(text.contains(send(ctx, "GET", "/api/races/1", "", anna).body, `"my_points":23`));
     let done = send(ctx, "GET", "/api/championship", "", anna).body;
     expect(text.contains(done, `"settled":true`));
     expect(text.contains(
@@ -348,7 +348,7 @@ test "the extra questions: the best Swede with the bet, the championship answers
     let standing = send(ctx, "GET", "/api/leaderboard", "", anna).body;
     expect(text.contains(
         standing,
-        `"nickname":"Anna","points":48,"exact":3,"podium":0,"bonus":33,"bets":1`
+        `"nickname":"Anna","points":53,"exact":3,"podium":0,"bonus":38,"bets":1`
     ));
     expect(text.contains(
         standing,
@@ -640,6 +640,7 @@ test "the import's standings give a race's entries their World Cup rank, by FIS 
         `"name":"C","nation":"FIN","bib":null,"fis_code":null,"wc_rank":null`
     ));
     expect(text.contains(race, `"wc_as_of":"2026-12-13"`));
+    expect(text.contains(race, `"longshots":[3]`));
     let twice = `{"season": "2026-27", "races": [], "standings": {"sprint": [{"fis_code": "F1", "rank": 1}, {"fis_code": "F1", "rank": 2}]}}`;
     expect_eq(send(ctx, "POST", "/api/admin/import", twice, ada).status, 400);
 }

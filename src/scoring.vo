@@ -2,8 +2,8 @@
 import std.lists;
 import std.option;
 
-# The points of one bet or of a season, with its exact picks (5 points), podium picks (2 points) and the
-# points of the extra questions (the best Swede, the championship questions), all of them in points.
+# The points of one bet or of a season, with its exact picks (5 points), podium picks (2 points) and its
+# bonus (the perfect podium, upsets, the best Swede, the championship questions), all of them in points.
 export record Score {
     points: int;
     exact: int;
@@ -33,6 +33,22 @@ export record Row {
     bonus: int;
     bets: int;
 }
+
+# What a race's bonuses are about: the entries its best-Swede question asks about ([] when it asks none),
+# and its longshots, the entries a podium pick of earns the upset bonus ([] without World Cup standings).
+export record Extras {
+    swedes: list[int];
+    longshots: list[int];
+}
+
+# The bonus when all three picks are exact.
+export const perfect_points = 5;
+
+# The bonus for each podium pick of a longshot that finishes on the podium.
+export const upset_points = 3;
+
+# A skier outside this many of the World Cup standings, or not in them, is a longshot.
+export const longshot_rank = 15;
 
 record OrderKey {
     points: int;
@@ -103,15 +119,31 @@ export fn swede_points(pick: option.Option[int], swedes: list[int], ranks: map[i
     }
 }
 
-# The score of a whole bet: its podium and its best-Swede pick.
+# The upset bonus of picks: upset_points for each pick of a longshot ranked 1 to 3.
+#     upsets([1, 2, 3], [3, 9], new map[int, int]) is 0
+export fn upsets(picks: list[int], longshots: list[int], ranks: map[int, int]) -> int {
+    var points = 0;
+    for e in picks {
+        let r = get_or(ranks, e, 0);
+        if r >= 1 and r <= 3 and lists.has_item(longshots, e) {
+            set points = points + upset_points;
+        }
+    }
+    return points;
+}
+
+# The score of a whole bet: its podium, the perfect podium, its upsets and its best-Swede pick.
 export fn score_full(
     picks: list[int],
     swede: option.Option[int],
-    swedes: list[int],
+    extras: Extras,
     ranks: map[int, int]
 ) -> Score {
     let s = score_bet(picks, ranks);
-    let extra = swede_points(swede, swedes, ranks);
+    var extra = upsets(picks, extras.longshots, ranks) + swede_points(swede, extras.swedes, ranks);
+    if s.exact == 3 {
+        set extra = extra + perfect_points;
+    }
     set s.points = s.points + extra;
     set s.bonus = extra;
     return s;
@@ -296,6 +328,40 @@ test "the best Swede: 3 points for the best-ranked Swede, a shared best counts, 
     expect_eq(swede_points(option.Option.some(4), swedes, ranks), 0);
     expect_eq(swede_points(option.Option.none, swedes, ranks), 0);
     expect_eq(swede_points(option.Option.some(2), [4], ranks), 0);
-    let s = score_full([2, 1, 3], option.Option.some(2), swedes, ranks);
+    let s = score_full(
+        [2, 1, 3],
+        option.Option.some(2),
+        new Extras { swedes: swedes, longshots: [] },
+        ranks
+    );
     expect_eq(s, new Score { points: 3, exact: 0, podium: 0, bonus: 3 });
+}
+
+test "the perfect podium and upsets: +5 for all three exact, +3 for each longshot on the podium" {
+    let ranks = ranks_of([10, 11, 12, 13]);
+    let none = new Extras { swedes: [], longshots: [] };
+    expect_eq(score_full([10, 11, 12], option.Option.none, none, ranks), new Score {
+        points: 20,
+        exact: 3,
+        podium: 0,
+        bonus: 5
+    });
+    expect_eq(score_full([11, 10, 12], option.Option.none, none, ranks).points, 9);
+    let long = new Extras { swedes: [], longshots: [12, 13] };
+    expect_eq(score_full([10, 11, 12], option.Option.none, long, ranks), new Score {
+        points: 23,
+        exact: 3,
+        podium: 0,
+        bonus: 8
+    });
+    expect_eq(score_full([12, 10, 13], option.Option.none, long, ranks), new Score {
+        points: 7,
+        exact: 0,
+        podium: 2,
+        bonus: 3
+    });
+    let shared = new map[int, int];
+    set shared[12] = 3;
+    set shared[13] = 3;
+    expect_eq(upsets([12, 13, 10], [12, 13], shared), 6);
 }

@@ -118,7 +118,16 @@ When a race is finished, each pick of a bet scores:
 - **2 points** when the picked entry's rank is 1, 2 or 3 but not the place it was picked for;
 - **0 points** otherwise (rank above 3, `dnf`, `dns`, `dsq`, or an entry no longer in the race).
 
-A bet scores the sum of its picks, at most 15, plus its best Swede.
+A bet scores the sum of its picks, at most 15, plus its bonuses: the perfect podium, upsets and the best
+Swede.
+
+**The perfect podium.** A bet whose three picks are all exact scores **5 points** more (20 in all).
+
+**Upsets.** In an individual race with World Cup standings of its kind (sprint or distance) imported, an
+entry outside the top 15 of those standings, or not in them, is a longshot. Each pick of a longshot whose
+rank is 1, 2 or 3 scores **3 points** more, whatever the place it was picked for. The current standings
+count: a later import of the standings changes the upsets of races already scored. Relays and team
+sprints have no longshots.
 
 **The best Swede.** An individual race (not a relay or team sprint) with at least two entries of nation
 `SWE` asks which of them finishes best. The pick is optional and part of the bet (placed, changed and
@@ -148,8 +157,8 @@ is, and the race page tells its user so while they can still change it.
 ## Leaderboards
 
 A leaderboard ranks users by points in a season, then by exact picks (5-point picks), then by podium
-picks (2-point picks). Points include the best Swede and the championship questions, which each row also
-counts as its bonus. Users equal on all three share a rank, and the next rank is skipped. Ties are
+picks (2-point picks). Points include the perfect podiums, upsets, best Swedes and the championship
+questions, which each row also counts as its bonus. Users equal on all three share a rank, and the next rank is skipped. Ties are
 listed by nickname. Users without a scored bet or championship points in the season are not on it.
 
 The global leaderboard has every user. A group's leaderboard has its members, with points from every race
@@ -204,7 +213,7 @@ the current season. `my_bet` and `my_points` are null when there is no bet or no
 | `PATCH /api/me` `{nickname}` | 2 to 24 characters, letters, digits, spaces, `-` and `_`, unique (case-insensitive; 409 when taken) |
 | `DELETE /api/me` | deletes the account: bets, memberships and sessions are removed, the group they own is deleted, and their messages stay with the author shown as `deleted user`. 204 |
 | `GET /api/races?season=2026-27` | the season's races in start order, each with `{id, name, venue, country, zone, start_ms, gender, format, technique, status, entries, my_bet, my_points}` (`entries`: the count; `my_bet`: `{first, second, third, swede}`, entry ids, `swede` null when not picked) |
-| `GET /api/races/{id}` | the race as in the list, with `entries` the list of `{id, name, nation, bib}` instead of the count, `swedes` the entry ids the best-Swede question is about (`[]` when the race does not ask it), and `results` (`[{entry_id, rank}]`, `rank` an integer or `"dnf"`, `"dns"`, `"dsq"`) when finished, else null |
+| `GET /api/races/{id}` | the race as in the list, with `entries` the list of `{id, name, nation, bib}` instead of the count, `swedes` the entry ids the best-Swede question is about (`[]` when the race does not ask it), `longshots` the entry ids a podium pick of earns the upset bonus (`[]` without them), and `results` (`[{entry_id, rank}]`, `rank` an integer or `"dnf"`, `"dns"`, `"dsq"`) when finished, else null |
 | `PUT /api/races/{id}/bet` `{first, second, third, swede}` | entry ids of this race, all different, and `swede` (optional) one of the race's `swedes`; 409 when betting is closed; 400 otherwise wrong |
 | `DELETE /api/races/{id}/bet` | 204; 409 when betting is closed |
 | `GET /api/championship?season=2026-27` | `{closes_ms, open, settled, skiers: [{fis_code, name, nation}], nations, mine: {golds, swe_medals, nation}, outcome: {golds, swe_medals, nations}, my_points}`: the choices, the user's answers (each null when not given), what the finished races say so far, and `my_points` once settled (else null) |

@@ -184,11 +184,14 @@ pages.vo:style pure
 pages.vo:version pure
 pages.vo:versioned pure
 races.vo:betting_open pure
+races.vo:extras_in pure
+races.vo:extras_of uses D
 races.vo:find_bet uses D
 races.vo:find_by_key uses D
 races.vo:load_entries uses D
 races.vo:load_race uses D
 races.vo:load_results uses D
+races.vo:longshots_in pure
 races.vo:photo_of pure
 races.vo:picks_list pure
 races.vo:points_of pure
@@ -196,9 +199,9 @@ races.vo:race_view uses clock, D
 races.vo:rank_json pure
 races.vo:rank_of pure
 races.vo:ranks_map pure
+races.vo:season_extras uses D
 races.vo:season_races uses D
 races.vo:season_ranks uses D
-races.vo:season_swedes uses D
 races.vo:show_race uses clock, D
 races.vo:shown_status pure
 races.vo:started pure
@@ -222,6 +225,8 @@ scoring.vo:score_full pure
 scoring.vo:swede_points pure
 scoring.vo:test "scoring: a shared rank, dnf and a pick of 1st that finished 3rd" pure
 scoring.vo:test "the best Swede: 3 points for the best-ranked Swede, a shared best counts, nothing when none is ranked" pure
+scoring.vo:test "the perfect podium and upsets: +5 for all three exact, +3 for each longshot on the podium" pure
+scoring.vo:upsets pure
 seasons.vo:bib_of pure
 seasons.vo:check_race pure
 seasons.vo:check_season pure

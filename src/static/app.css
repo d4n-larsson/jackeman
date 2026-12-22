@@ -800,6 +800,9 @@ button.pick .nation .flag { width: 1.6em; height: 1.07em; }
 }
 .wc.wc-best { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--card)); font-weight: 700; }
 .wc.none { background: none; padding: 0; }
+.wc-cell { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.wc-cell .upset { margin-left: 0; }
+.upset { margin-left: 6px; padding: 0 5px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; color: var(--good); background: color-mix(in srgb, var(--good) 12%, var(--card)); white-space: nowrap; }
 
 .skier { white-space: nowrap; }
 
