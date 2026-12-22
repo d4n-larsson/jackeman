@@ -24,7 +24,7 @@ INDIRECT = [
     "Lap", "Height difference", "Max climb", "Total climb",
     "The length of one lap, and how many laps the race has", "Between the highest and the lowest point of the course",
     "The biggest single climb, without a break", "All the climbing in one lap",
-    "World Cup wins", "World Cup podiums",
+    "World Cup wins", "World Cup podiums", "Overall", "Distance", "Sprint",
     "Loop", "Lap length (m)", "Laps", "Height difference (m)", "Max climb (m)", "Total climb (m)", "Source", "Lap length",
     "Individual Neutral Athletes", "request failed", "Save changes", "Saved", "the request is too large",
 ]

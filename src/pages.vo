@@ -30,6 +30,7 @@ const races_js = embed("static/js/races.js");
 const skier_js = embed("static/js/skier.js");
 const sv_js = embed("static/js/sv.js");
 const ui_js = embed("static/js/ui.js");
+const worldcup_js = embed("static/js/worldcup.js");
 const app_css = embed("static/app.css");
 
 # The policy of the pages: scripts, styles, images and connections (the WebSocket too) from the
@@ -61,7 +62,8 @@ export fn version() -> str {
         races_js,
         skier_js,
         sv_js,
-        ui_js
+        ui_js,
+        worldcup_js
     ];
     return slice(crypto.sha256_hex(join(scripts, "") + app_css), 0, 12);
 }
@@ -151,6 +153,9 @@ fn module_named(name: str) -> result[str] {
         }
         case "ui.js" {
             return ok(ui_js);
+        }
+        case "worldcup.js" {
+            return ok(worldcup_js);
         }
         else {
             return err("not_found: no such script");

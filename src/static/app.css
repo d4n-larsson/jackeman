@@ -515,6 +515,7 @@ tr.mine td:first-child { border-radius: 8px 0 0 8px; }
 tr.mine td:last-child { border-radius: 0 8px 8px 0; }
 
 details { margin: 28px 0; }
+.card details { margin: 6px 0 0; }
 summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 
 /* ---------------------------------------------------------------- home and standings */

@@ -5,10 +5,13 @@ import app;
 import backup;
 import chat;
 import config;
+import fis;
 import oidc;
 import seed;
+import std.time;
 import std.web;
 import store;
+import worldcup;
 
 const usage = "usage: vo run src/main.vo -- serve\n  serves jackeman on 127.0.0.1:18500; settings come from the JACKEMAN_* variables";
 const workers = 4;
@@ -22,8 +25,29 @@ fn read_settings() -> map[str, str]
     return values;
 }
 
+fn report(what: str, r: result[void]) uses console {
+    match r {
+        case ok() {
+        }
+        case err(e) {
+            eprint(what + ": " + e);
+        }
+    }
+}
+
+# The server's background work, now and then every half hour: today's backup (made once a day, retried
+# when it failed) and what is new in the World Cup at FIS.
+fn background[D: effects](ctx: store.Ctx[uses D]) -> result[void]
+    uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("www.fis-ski.com"), clock, D {
+    while true {
+        report("backup", backup.back_up_today(ctx));
+        report("worldcup", worldcup.refresh(ctx, fis.fetch));
+        time.sleep(1800000);
+    }
+}
+
 fn serve() -> result[void]
-    uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy {
+    uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com", "www.fis-ski.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy {
     let cfg = try config.make_config(read_settings());
     try store.prepare_file();
     try seed.load_file();
@@ -36,12 +60,12 @@ fn serve() -> result[void]
         fn() => store.open_ctx(cfg),
         site,
         chat.on_message,
-        fn(ctx) => backup.run(ctx)
+        fn(ctx) => background(ctx)
     );
 }
 
 fn main() -> result[void]
-    uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy {
+    uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com", "www.fis-ski.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy {
     let a = args();
     if len(a) != 1 or a[0] != "serve" {
         eprint(usage);

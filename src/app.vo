@@ -28,6 +28,7 @@ import std.time;
 import std.web;
 import std.websocket;
 import store;
+import worldcup;
 
 record Health {
     ok: bool;
@@ -104,6 +105,7 @@ export fn jackeman_app[D: effects, X: effects](
         web.on_request("POST", "/api/admin/import", admin.import_season),
         web.on_request("GET", "/api/championship", championship.show),
         web.on_request("PUT", "/api/championship", championship.answer),
+        web.on_request("GET", "/api/worldcup", worldcup.show),
         web.on_request("GET", "/api/skiers/{fis_code}", skiers.show_skier),
         web.on_request("GET", "/api/skiers/{fis_code}/photo", skiers.show_photo),
         web.on_upload("PUT", "/api/admin/skiers/{fis_code}/photo", 16000000, skiers.upload_photo),

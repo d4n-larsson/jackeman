@@ -65,7 +65,6 @@ auth.vo:start_sign_in uses entropy
 auth.vo:valid_nickname pure
 backup.vo:back_up_today uses file.read("data/"), file.write("data/"), file.delete("data/backups/"), clock, D
 backup.vo:backup_name pure
-backup.vo:run uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), clock, D
 backup.vo:to_delete pure
 bets.vo:check_picks pure
 bets.vo:delete_bet uses clock, D
@@ -123,6 +122,15 @@ courses.vo:check pure
 courses.vo:load uses D
 courses.vo:remove_course uses D
 courses.vo:save uses D
+fis.vo:fetch uses net
+fis.vo:field pure
+fis.vo:parse_calendar pure
+fis.vo:parse_event pure
+fis.vo:parse_race pure
+fis.vo:parse_standings pure
+fis.vo:rank_of pure
+fis.vo:rows_of pure
+fis.vo:test "a team race's top: the teams, not their members" pure
 groups.vo:add_member uses clock, D
 groups.vo:create_group uses clock, D
 groups.vo:delete_group uses clock, D
@@ -157,9 +165,11 @@ invites.vo:revoke_invite uses clock, D
 invites.vo:show_invite uses clock, D
 invites.vo:team_of uses D
 invites.vo:valid_invite uses clock, D
-main.vo:main uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+main.vo:background uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("www.fis-ski.com"), clock, D
+main.vo:main uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com", "www.fis-ski.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
 main.vo:read_settings uses env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL")
-main.vo:serve uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+main.vo:report uses console
+main.vo:serve uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com", "www.fis-ski.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
 oidc.vo:audience_ok pure
 oidc.vo:check_claims pure
 oidc.vo:good_claims pure
@@ -297,3 +307,16 @@ store.vo:prepare uses D
 store.vo:prepare_file uses file.read("data/"), file.write("data/")
 store.vo:test "the race data seeds Falun 2027 once, and leaves a race that has entries as it is" pure
 store.vo:text_v pure
+worldcup.vo:event_url pure
+worldcup.vo:fake_fis pure
+worldcup.vo:known uses D
+worldcup.vo:read_event uses D, N
+worldcup.vo:refresh uses clock, D, N
+worldcup.vo:save_race uses D
+worldcup.vo:save_standings uses D
+worldcup.vo:season_code pure
+worldcup.vo:show uses clock, D
+worldcup.vo:standings_of uses D
+worldcup.vo:standings_url pure
+worldcup.vo:test "the World Cup from FIS's pages: official races once, qualifications left out, standings with the unranked" uses clock
+worldcup.vo:world_cup uses D

@@ -1,0 +1,218 @@
+# fis-ski.com's pages read as data: the calendar, an event's races, a race's top ten and the cup standings.
+# FIS has no open API, so these patterns read its HTML.
+# ponytail: when FIS changes its markup the parts that no longer match come out empty (worldcup.vo then
+# keeps what it has), and the patterns here need updating.
+import std.http;
+import std.option;
+import std.regex;
+import std.text;
+
+# One skier's place in a race.
+export record Placing {
+    rank: int;
+    name: str;
+    nation: str;
+    fis_code: str;
+    time: str;
+}
+
+# A race with official results: where, what (FIS's title, "Women's 10km Interval Start Classic"), its
+# start as an ISO time with the venue's offset, and the top ten.
+export record Race {
+    race_id: int;
+    place: str;
+    title: str;
+    start: str;
+    top: list[Placing];
+}
+
+# One skier in the cup standings: the overall, distance and sprint ranks (none when not ranked) and points.
+export record Standing {
+    name: str;
+    nation: str;
+    overall: option.Option[int];
+    overall_points: int;
+    distance: option.Option[int];
+    distance_points: int;
+    sprint: option.Option[int];
+    sprint_points: int;
+}
+
+# One gender's standings, in overall order, and what FIS says they are after ("After Men's ... (11/41)").
+export record Standings {
+    as_of: str;
+    rows: list[Standing];
+}
+
+# The races of an event page: those with official results, and whether every race is done.
+export record EventRaces {
+    official: list[int];
+    done: bool;
+}
+
+# A page of fis-ski.com (the tests give their own).
+export fn fetch(url: str) -> result[str] uses net {
+    let headers = [new http.Header { name: "User-Agent", value: "jackeman (World Cup results)" }];
+    let resp = try http.send("GET", url, headers, "", 30000);
+    if resp.status != 200 {
+        return err(url + " answered " + str(resp.status));
+    }
+    return ok(resp.body);
+}
+
+# The first group of re in s, entities decoded and trimmed; "" when re does not match.
+fn field(s: str, re: regex.Regex) -> str {
+    match regex.first_match(s, re) {
+        case some(m) {
+            return trim(text.html_unescape(m.groups[1]));
+        }
+        case none {
+            return "";
+        }
+    }
+}
+
+# The pieces of a page that start where a table row starts (what comes before the first is left out).
+#     rows_of("head<r>a<r>b", "<r>") is ["a", "b"]
+fn rows_of(page: str, start: str) -> list[str] {
+    let parts = split(page, start);
+    return slice(parts, 1, len(parts));
+}
+
+fn rank_of(s: str) -> option.Option[int] {
+    match parse_int(s) {
+        case ok(n) {
+            return option.Option.some(n);
+        }
+        case err(_) {
+            return option.Option.none;
+        }
+    }
+}
+
+# The season's events in the calendar page that have results.
+export fn parse_calendar(page: str) -> list[int] {
+    let out = new list[int];
+    for row in rows_of(page, `<div class="table-row reset-padding"`) {
+        if text.contains(row, `title="Data available"`) {
+            match rank_of(field(row, regex.regex(`id="(\d+)"`))) {
+                case some(id) {
+                    push(out, id);
+                }
+                case none {
+                }
+            }
+        }
+    }
+    return out;
+}
+
+# An event page's races: sprint qualifications and cancelled races left out, the rest official or not yet.
+export fn parse_event(page: str) -> EventRaces {
+    let out = new EventRaces { official: new list[int], done: true };
+    for row in rows_of(page, `<div class="table-row reset-padding `) {
+        let id = rank_of(field(row, regex.regex(`raceid=(\d+)`)));
+        if not option.is_some(id) or text.contains(row, "Qualification") or text.contains(row, `title="Cancelled"`) {
+            continue;
+        }
+        if text.contains(row, "Official results") {
+            push(out.official, option.or_else(id, 0));
+        } else {
+            set out.done = false;
+        }
+    }
+    return out;
+}
+
+# A results page: the race and its top ten. In a team race a ranked row is a team ("SWEDEN 1"), and its
+# members' rows below it have no rank.
+export fn parse_race(race_id: int, page: str) -> Race {
+    let top = new list[Placing];
+    for row in rows_of(page, `<a class="table-row`) {
+        match rank_of(field(row, regex.regex(`justify-right (?:pr-1 bold|bold pr-1)">([^<]*)<`))) {
+            case some(rank) {
+                if len(top) < 10 {
+                    var name = field(row, regex.regex(`athlete-name">([^<]*)<`));
+                    if name == "" {
+                        set name = field(row, regex.regex(
+                            `g-lg-14 [^"]*justify-left bold">([^<]*)<`
+                        ));
+                    }
+                    push(top, new Placing {
+                        rank: rank,
+                        name: name,
+                        nation: field(row, regex.regex(`country__name-short">([^<]*)<`)),
+                        fis_code: field(row, regex.regex(`justify-right gray">(\d+)<`)),
+                        time: field(row, regex.regex(`blue bold hidden-sm hidden-xs">([^<]*)<`))
+                    });
+                }
+            }
+            case none {
+            }
+        }
+    }
+    return new Race {
+        race_id: race_id,
+        place: field(page, regex.regex(`<h1 class="heading[^"]*">([^<]*)</h1>`)),
+        title: field(page, regex.regex(`event-header__kind">([^<]*)<`)),
+        start: field(page, regex.regex(`data-iso-date="([^"]+)"`)),
+        top: top
+    };
+}
+
+# A cup standings page: each skier's overall, distance and sprint rank and points.
+export fn parse_standings(page: str) -> Standings {
+    let rows = new list[Standing];
+    for row in rows_of(page, `<a class="table-row  reset-padding"`) {
+        var s = new Standing {
+            name: field(row, regex.regex(`align-xs-top">([^<]*)<`)),
+            nation: field(row, regex.regex(`country__name-short">([^<]*)<`)),
+            overall: option.Option.none,
+            overall_points: 0,
+            distance: option.Option.none,
+            distance_points: 0,
+            sprint: option.Option.none,
+            sprint_points: 0
+        };
+        for part in rows_of(row, `hidden-sm-up justify-left">`) {
+            let rank = rank_of(field(part, regex.regex(`g-lg-8 justify-right[^"]*">([^<]*)<`)));
+            let points = value_or(
+                parse_int(field(part, regex.regex(
+                    `g-sm-7 g-md-9 g-lg-8 justify-right[^"]*">([^<]*)<`
+                ))),
+                0
+            );
+            let code = field(part, regex.regex("^([A-Z]+)<"));
+            if code == "ALL" {
+                set s.overall = rank;
+                set s.overall_points = points;
+            } else if code == "DI" {
+                set s.distance = rank;
+                set s.distance_points = points;
+            } else if code == "SP" {
+                set s.sprint = rank;
+                set s.sprint_points = points;
+            }
+        }
+        if s.name != "" {
+            push(rows, s);
+        }
+    }
+    return new Standings {
+        as_of: field(page, regex.regex(`note note_text">([^<]*)<`)),
+        rows: rows
+    };
+}
+
+test "a team race's top: the teams, not their members" {
+    let page = `<a class="table-row table-row_theme_main m-0" href="x"><div class="g-xs-2 justify-right bold pr-1">1</div>
+<div class="g-lg-2 g-md-2 g-sm-3 hidden-xs justify-right gray pr-1">3505793</div>
+<div class="g-lg-14 g-md-14 g-sm-11 g-xs-10 justify-left bold">
+    SWEDEN 1    </div><span class="country__name-short">SWE</span>
+<div class="g-lg-2 g-md-2 justify-right blue bold hidden-sm hidden-xs">18:11.10</div>
+<a class="table-row table-row_theme_additional" href="x"><div class="g-xs-2 justify-right pr-1 gray bold"></div>
+<div class="g-xs-24 justify-left athlete-name">DAHLQVIST Maja   </div>`;
+    expect_eq(parse_race(1, page).top, [
+        new Placing { rank: 1, name: "SWEDEN 1", nation: "SWE", fis_code: "", time: "18:11.10" }
+    ]);
+}

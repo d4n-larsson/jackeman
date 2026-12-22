@@ -5,6 +5,7 @@ import { connect, onLiveAlways } from "./live.js";
 import { viewHome } from "./home.js";
 import { viewRace, viewSchedule } from "./races.js";
 import { viewStandings } from "./board.js";
+import { viewWorldCup } from "./worldcup.js";
 import { viewChat } from "./chat.js";
 import { viewChampionship } from "./championship.js";
 import { viewGroup, viewInvite, viewWelcome } from "./groups.js";
@@ -22,7 +23,7 @@ function tabs() {
   return [
     ["#/", "Home", (hash) => hash === "#/" || hash === "", "home"],
     ["#/races", "Races", (hash) => hash.startsWith("#/race"), "races"],
-    ["#/standings", "Standings", (hash) => hash.startsWith("#/standings"), "standings"],
+    ["#/standings", "Standings", (hash) => hash.startsWith("#/standings") || hash.startsWith("#/worldcup"), "standings"],
     ["#/friends", "Friends", (hash) => hash.startsWith("#/friends"), "groups"],
     ["#/chat", "Chat", (hash) => hash.startsWith("#/chat"), "chat"],
   ];
@@ -61,6 +62,7 @@ const routes = [
   [/^#\/races$/, () => viewSchedule()],
   [/^#\/race\/(\d+)$/, (m) => viewRace(+m[1])],
   [/^#\/standings$/, () => viewStandings()],
+  [/^#\/worldcup$/, () => viewWorldCup()],
   [/^#\/championship$/, () => viewChampionship()],
   [/^#\/friends(?:\/(\d+))?$/, (m) => viewGroup(Number(m[1]))],
   [/^#\/groups?(\/\d+)?$/, () => location.replace("/#/friends")],

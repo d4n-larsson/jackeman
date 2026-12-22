@@ -85,6 +85,7 @@ export async function viewHome() {
     questions.open ? null : championshipCard(questions),
     h("h2", {}, icon("standings"), " ", t("Your standing")), standing(groups, groupBoards, board),
     h("p", {}, h("a", { href: "/#/races" }, t("The season's calendar →"))),
+    h("p", {}, h("a", { href: "/#/worldcup" }, t("The World Cup: results and standings →"))),
   );
   every(30000, () => {
     if (open.some((r) => r.start_ms <= Date.now())) rerender();

@@ -1,7 +1,7 @@
 # Backups: once a day a consistent copy of the database goes to data/backups/jackeman-YYYY-MM-DD.db (SQLite's
 # VACUUM INTO, safe while the workers write), and only the newest 14 are kept. In Docker the folder is a
-# host directory (compose.yaml), so the copies outlive the database's volume. A backup that fails is
-# reported on stderr and tried again an hour later; the server keeps running.
+# host directory (compose.yaml), so the copies outlive the database's volume. The server's background job
+# (main.vo) calls back_up_today every half hour: one a day is made, and one that failed is tried again.
 import std.fs;
 import std.sqlite;
 import std.text;
@@ -10,7 +10,6 @@ import store;
 
 export const dir = "data/backups/";
 const keep = 14;
-const hour_ms = 3600000;
 
 # The file of the day a time falls on (UTC).
 #     backup_name(0) is "jackeman-1970-01-01.db"
@@ -36,7 +35,7 @@ export fn to_delete(names: list[str], keep_count: int) -> list[str] {
 }
 
 # Today's backup, unless it is there already, then the old ones go.
-fn back_up_today[D: effects](ctx: store.Ctx[uses D]) -> result[void]
+export fn back_up_today[D: effects](ctx: store.Ctx[uses D]) -> result[void]
     uses file.read("data/"), file.write("data/"), file.delete("data/backups/"), clock, D {
     try fs.make_dir(dir);
     let path = dir + backup_name(store.now(ctx));
@@ -51,20 +50,4 @@ fn back_up_today[D: effects](ctx: store.Ctx[uses D]) -> result[void]
         try fs.delete(dir + name);
     }
     return ok();
-}
-
-# The server's background process: a backup now and then every hour (one a day is made; the hourly look
-# catches the new day and retries a failure).
-export fn run[D: effects](ctx: store.Ctx[uses D]) -> result[void]
-    uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), clock, D {
-    while true {
-        match back_up_today(ctx) {
-            case ok() {
-            }
-            case err(e) {
-                eprint("backup: " + e);
-            }
-        }
-        time.sleep(hour_ms);
-    }
 }

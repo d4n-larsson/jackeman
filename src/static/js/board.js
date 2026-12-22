@@ -49,6 +49,6 @@ export async function viewStandings() {
         : h("p", { class: "muted" }, t("You are in the standings once one of your bets is scored.")),
       h("div", { class: "card" }, boardTable(board, group ? group.members : null)));
   });
-  show(h("h1", {}, t("Standings")), chips, out);
+  show(h("h1", {}, t("Standings")), chips, out, h("p", {}, h("a", { href: "/#/worldcup" }, t("The World Cup: results and standings →"))));
   await draw();
 }

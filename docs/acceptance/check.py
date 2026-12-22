@@ -1278,7 +1278,7 @@ def vo(args, cwd):
 
 ENV_NAMES = r"JACKEMAN_(?:BASE_URL|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|ADMIN_EMAILS|GOOGLE_AUTH_URL|GOOGLE_TOKEN_URL|CONTACT)"
 ALLOWED = re.compile(r'console|log|clock|entropy|file\.(read|write|delete)\("data/"\)|file\.delete\("data/backups/"\)'
-                     r'|net\((?:"(?:127\.0\.0\.1|oauth2\.googleapis\.com)"(?:, )?)+\)'
+                     r'|net\((?:"(?:127\.0\.0\.1|oauth2\.googleapis\.com|www\.fis-ski\.com)"(?:, )?)+\)'
                      r'|serve\("18500"\)|env\((?:"' + ENV_NAMES + r'"(?:, )?)+\)')
 
 

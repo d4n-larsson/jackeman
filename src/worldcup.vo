@@ -1,0 +1,350 @@
+# The FIS Cross-Country World Cup: the top ten of each race with official results, and the cup standings.
+# The server's background job reads them from fis-ski.com (refresh, through fis.vo) and keeps them in the
+# database; GET /api/worldcup answers from there.
+import calendar;
+import config;
+import fis;
+import session;
+import std.http;
+import std.option;
+import std.sqlite;
+import std.text;
+import std.web;
+import store;
+
+const db_url = "https://www.fis-ski.com/DB/";
+
+export record WorldCup {
+    races: list[fis.Race];
+    men: fis.Standings;
+    women: fis.Standings;
+}
+
+record RaceRow {
+    race_id: int;
+    place: str;
+    title: str;
+    start: str;
+}
+
+record PlacingRow {
+    race_id: int;
+    rank: int;
+    name: str;
+    nation: str;
+    fis_code: str;
+    time: str;
+}
+
+record AsOfRow {
+    as_of: str;
+}
+
+record IdRow {
+    id: int;
+}
+
+fn known[D: effects](ctx: store.Ctx[uses D], st: sqlite.Statement, id: int) -> result[bool] uses D {
+    let found: list[IdRow] = try sqlite.query_as(ctx.db, st, [store.int_v(id)]);
+    return ok(len(found) > 0);
+}
+
+fn save_race[D: effects](ctx: store.Ctx[uses D], season: str, race: fis.Race) -> result[void]
+    uses D {
+    let ins = sqlite.sql(
+        "insert into wc_races (race_id, season, place, title, start) values (?, ?, ?, ?, ?)"
+    );
+    let _ = try sqlite.exec(ctx.db, ins, [
+        store.int_v(race.race_id),
+        store.text_v(season),
+        store.text_v(race.place),
+        store.text_v(race.title),
+        store.text_v(race.start)
+    ]);
+    let row = sqlite.sql(
+        "insert into wc_results (race_id, rank, name, nation, fis_code, time) values (?, ?, ?, ?, ?, ?)"
+    );
+    for p in race.top {
+        let _ = try sqlite.exec(ctx.db, row, [
+            store.int_v(race.race_id),
+            store.int_v(p.rank),
+            store.text_v(p.name),
+            store.text_v(p.nation),
+            store.text_v(p.fis_code),
+            store.text_v(p.time)
+        ]);
+    }
+    return ok();
+}
+
+fn save_standings[D: effects](
+    ctx: store.Ctx[uses D],
+    season: str,
+    gender: str,
+    s: fis.Standings
+) -> result[void] uses D {
+    let clear = sqlite.sql("delete from wc_standings where season = ? and gender = ?");
+    let _ = try sqlite.exec(ctx.db, clear, [store.text_v(season), store.text_v(gender)]);
+    let ins = sqlite.sql(
+        "insert into wc_standings (season, gender, name, nation, overall, overall_points, distance, distance_points, sprint, sprint_points, as_of) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    );
+    for x in s.rows {
+        let _ = try sqlite.exec(ctx.db, ins, [
+            store.text_v(season),
+            store.text_v(gender),
+            store.text_v(x.name),
+            store.text_v(x.nation),
+            store.opt_int_v(x.overall),
+            store.int_v(x.overall_points),
+            store.opt_int_v(x.distance),
+            store.int_v(x.distance_points),
+            store.opt_int_v(x.sprint),
+            store.int_v(x.sprint_points),
+            store.text_v(s.as_of)
+        ]);
+    }
+    return ok();
+}
+
+# FIS's code of a season, the year it ends: "seasoncode=2027" for 2026-27.
+#     season_code("2026-27") is "seasoncode=2027"
+fn season_code(season: str) -> str {
+    return "seasoncode=" + str(value_or(parse_int(slice(season, 0, 4)), 0) + 1);
+}
+
+fn event_url(event_id: int, code: str) -> str {
+    return db_url + "general/event-details.html?sectorcode=CC&eventid=" + str(event_id) + "&" + code;
+}
+
+fn standings_url(gender: str, code: str) -> str {
+    return db_url + "cross-country/cup-standings.html?sectorcode=CC&cupcode=WC&disciplinecode=ALL&gendercode=" + gender + "&" + code;
+}
+
+# Reads what is new at FIS for the current season: the events with results that are not done yet, the
+# official results of their races not read before, and both standings.
+export fn refresh[D: effects, N: effects](
+    ctx: store.Ctx[uses D],
+    get: fn(str) -> result[str] uses N
+) -> result[void] uses clock, D, N {
+    let season = try calendar.current_season(ctx);
+    if len(season) < 4 {
+        return ok();
+    }
+    let code = season_code(season);
+    let calendar_page = try get(
+        db_url + "cross-country/calendar-results.html?sectorcode=CC&categorycode=WC&" + code
+    );
+    for event_id in fis.parse_calendar(calendar_page) {
+        let done = sqlite.sql("select event_id as id from wc_done_events where event_id = ?");
+        if not try known(ctx, done, event_id) {
+            try read_event(
+                ctx,
+                get,
+                season,
+                fis.parse_event(try get(event_url(event_id, code))),
+                event_id
+            );
+        }
+    }
+    for gender in ["M", "W"] {
+        let s = fis.parse_standings(try get(standings_url(gender, code)));
+        if len(s.rows) > 0 {
+            try sqlite.atomically(ctx.db, fn() => save_standings(ctx, season, gender, s));
+        }
+    }
+    return ok();
+}
+
+# The official results of an event's races not kept yet, each kept once it has a top. The event is done,
+# and not read again, once every race of it is.
+fn read_event[D: effects, N: effects](
+    ctx: store.Ctx[uses D],
+    get: fn(str) -> result[str] uses N,
+    season: str,
+    ev: fis.EventRaces,
+    event_id: int
+) -> result[void] uses D, N {
+    var done = ev.done;
+    for race_id in ev.official {
+        let kept = sqlite.sql("select race_id as id from wc_races where race_id = ?");
+        if not try known(ctx, kept, race_id) {
+            let page = try get(
+                db_url + "general/results.html?sectorcode=CC&raceid=" + str(race_id)
+            );
+            let race = fis.parse_race(race_id, page);
+            set done = done and len(race.top) > 0;
+            if len(race.top) > 0 {
+                try sqlite.atomically(ctx.db, fn() => save_race(ctx, season, race));
+            }
+        }
+    }
+    if done {
+        let st = sqlite.sql("insert or ignore into wc_done_events (event_id) values (?)");
+        let _ = try sqlite.exec(ctx.db, st, [store.int_v(event_id)]);
+    }
+    return ok();
+}
+
+fn standings_of[D: effects](
+    ctx: store.Ctx[uses D],
+    season: str,
+    gender: str
+) -> result[fis.Standings] uses D {
+    let params = [store.text_v(season), store.text_v(gender)];
+    let rows: list[fis.Standing] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql(
+            "select name, nation, overall, overall_points, distance, distance_points, sprint, sprint_points from wc_standings where season = ? and gender = ? order by rowid"
+        ),
+        params
+    );
+    let as_of: list[AsOfRow] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql("select as_of from wc_standings where season = ? and gender = ? limit 1"),
+        params
+    );
+    var day = "";
+    if len(as_of) > 0 {
+        set day = as_of[0].as_of;
+    }
+    return ok(new fis.Standings { as_of: day, rows: rows });
+}
+
+# The season's World Cup as stored: the races newest first, and the standings.
+export fn world_cup[D: effects](ctx: store.Ctx[uses D], season: str) -> result[WorldCup] uses D {
+    let season_v = [store.text_v(season)];
+    let found: list[RaceRow] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql(
+            "select race_id, place, title, start from wc_races where season = ? order by start desc, race_id desc"
+        ),
+        season_v
+    );
+    let placings: list[PlacingRow] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql(
+            "select p.race_id, p.rank, p.name, p.nation, p.fis_code, p.time from wc_results p join wc_races r on r.race_id = p.race_id where r.season = ? order by p.rank, p.rowid"
+        ),
+        season_v
+    );
+    let tops = new map[int, list[fis.Placing]];
+    for p in placings {
+        if not has(tops, p.race_id) {
+            set tops[p.race_id] = new list[fis.Placing];
+        }
+        push(tops[p.race_id], new fis.Placing {
+            rank: p.rank,
+            name: p.name,
+            nation: p.nation,
+            fis_code: p.fis_code,
+            time: p.time
+        });
+    }
+    return ok(new WorldCup {
+        races: map(
+            found,
+            fn(x) => new fis.Race {
+                race_id: x.race_id,
+                place: x.place,
+                title: x.title,
+                start: x.start,
+                top: get_or(tops, x.race_id, new list[fis.Placing])
+            }
+        ),
+        men: try standings_of(ctx, season, "M"),
+        women: try standings_of(ctx, season, "W")
+    });
+}
+
+# GET /api/worldcup?season=: the World Cup's results and standings, as last read from FIS.
+export fn show[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let _ = try session.signed_in(ctx, r);
+    let season = try calendar.season_of(ctx, r);
+    return ok(web.json_reply(200, try world_cup(ctx, season)));
+}
+
+# Pages cut down to what the patterns read, as fis-ski.com wrote them in December 2026.
+fn fake_fis(url: str) -> result[str] {
+    if text.contains(url, "calendar-results") {
+        return ok(
+            `<div class="table-row reset-padding" id="1"><span class="status__item status__item_selected" title="Data available">D</span>
+<div class="table-row reset-padding" id="2"><span class="status__item" title="No results available">D</span>`
+        );
+    }
+    if text.contains(url, "eventid=1") {
+        return ok(
+            `<div class="table-row reset-padding "><a href="results.html?sectorcode=CC&amp;raceid=10"> 1st 11:30 Official results
+<div class="table-row reset-padding "><a href="results.html?sectorcode=CC&amp;raceid=11">Sprint Qualification Classic Official results
+<div class="table-row reset-padding "><a href="results.html?sectorcode=CC&amp;raceid=12"> TCM: 31.12.2026`
+        );
+    }
+    if text.contains(url, "raceid=10") {
+        return ok(
+            `<h1 class="heading heading_l2">Ruka (FIN)</h1><div class="event-header__kind"> Women's 10km Interval Start Classic </div>
+<div data-iso-date="2026-11-27T11:30:00+02:00">
+<a class="table-row" href="x"><div class="g-xs-2 justify-right pr-1 bold">
+  1  </div><div class="pr-1 g-lg-2 justify-right gray">3505990</div><div class="justify-left athlete-name">ANDERSSON Ebba   </div>
+<span class="country__name-short">SWE</span><div class="g-md-2 justify-right blue bold hidden-sm hidden-xs"> 25:19.4 </div>
+<a class="table-row" href="x"><div class="g-xs-2 justify-right pr-1 bold"> </div><div class="justify-left athlete-name">DNF Skier</div>`
+        );
+    }
+    if text.contains(url, "cup-standings") and text.contains(url, "gendercode=W") {
+        return ok(
+            `<span class="note note_text">After Women's Sprint Davos (SUI) 13-12-2026 (11/41)</span>
+<a class="table-row  reset-padding" href="x"><div class="justify-left bold align-xs-top">
+    SVAHN Linn
+  </div><span class="country__name-short">SWE</span>
+<div class="g-xs-9 hidden-sm-up justify-left">ALL</div><div class="g-xs-5 g-sm-4 g-md-5 g-lg-8 justify-right bold">1</div><div class="pl-xs-1 pl-sm-1 g-xs-10 g-sm-7 g-md-9 g-lg-8 justify-right bold">839</div>
+<div class="g-xs-9 hidden-sm-up justify-left">DI</div><div class="g-xs-5 g-sm-4 g-md-5 g-lg-8 justify-right">1</div><div class="pl-xs-1 pl-sm-1 g-xs-10 g-sm-7 g-md-9 g-lg-8 justify-right">499</div>
+<div class="g-xs-9 hidden-sm-up justify-left">SP</div><div class="g-xs-5 g-sm-4 g-md-5 g-lg-8 justify-right"></div><div class="pl-xs-1 pl-sm-1 g-xs-10 g-sm-7 g-md-9 g-lg-8 justify-right">---</div>`
+        );
+    }
+    return ok("");
+}
+
+test "the World Cup from FIS's pages: official races once, qualifications left out, standings with the unranked"
+    uses clock {
+    let ctx = store.memory(config.test_config());
+    let st = sqlite.sql(
+        "insert into races (season, key, name, venue, country, zone, start_ms, gender, format, technique, status) values ('2026-27', 'k', 'n', 'v', 'SWE', 'Europe/Stockholm', 99999999999, 'men', 'sprint', 'free', 'scheduled')"
+    );
+    expect_eq(sqlite.exec(ctx.db, st, []), ok(new sqlite.Changes { changed: 1, last_id: 1 }));
+    expect_eq(refresh(ctx, fake_fis), ok());
+    expect_eq(refresh(ctx, fake_fis), ok());
+    let wc = value_or(world_cup(ctx, "2026-27"), new WorldCup {
+        races: [],
+        men: new fis.Standings { as_of: "", rows: [] },
+        women: new fis.Standings { as_of: "", rows: [] }
+    });
+    expect_eq(map(wc.races, fn(x) => x.race_id), [10]);
+    expect_eq(wc.races[0].place, "Ruka (FIN)");
+    expect_eq(wc.races[0].title, "Women's 10km Interval Start Classic");
+    expect_eq(wc.races[0].top, [
+        new fis.Placing {
+            rank: 1,
+            name: "ANDERSSON Ebba",
+            nation: "SWE",
+            fis_code: "3505990",
+            time: "25:19.4"
+        }
+    ]);
+    expect_eq(wc.women.as_of, "After Women's Sprint Davos (SUI) 13-12-2026 (11/41)");
+    expect_eq(wc.women.rows, [
+        new fis.Standing {
+            name: "SVAHN Linn",
+            nation: "SWE",
+            overall: option.Option.some(1),
+            overall_points: 839,
+            distance: option.Option.some(1),
+            distance_points: 499,
+            sprint: option.Option.none,
+            sprint_points: 0
+        }
+    ]);
+    expect_eq(len(wc.men.rows), 0);
+    expect_eq(fis.parse_event(value_or(fake_fis("eventid=1"), "")).done, false);
+}

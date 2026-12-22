@@ -218,6 +218,7 @@ the current season. `my_bet` and `my_points` are null when there is no bet or no
 | `PUT /api/races/{id}/bet` `{first, second, third, swede}` | entry ids of this race, all different, and `swede` (optional) one of the race's `swedes`; 409 when betting is closed; 400 otherwise wrong |
 | `DELETE /api/races/{id}/bet` | 204; 409 when betting is closed |
 | `GET /api/championship?season=2026-27` | `{closes_ms, open, settled, skiers: [{fis_code, name, nation}], nations, mine: {golds, swe_medals, nation}, outcome: {golds, swe_medals, nations}, my_points}`: the choices, the user's answers (each null when not given), what the finished races say so far, and `my_points` once settled (else null) |
+| `GET /api/worldcup?season=2026-27` | `{races: [{race_id, place, title, start, top: [{rank, name, nation, fis_code, time}]}], men: {as_of, rows}, women: {as_of, rows}}`: the FIS World Cup as last read from fis-ski.com, races newest first with their top ten (a team race's top is its teams), and each skier's `overall`, `distance` and `sprint` rank (null when not ranked) and points |
 | `PUT /api/championship?season=2026-27` `{golds, swe_medals, nation}` | the user's answers, each null or one of the choices (`swe_medals` 0 to 3 a race); 409 once the first race has started; answers as the GET |
 | `GET /api/leaderboard?season=2026-27` | `{rows: [{rank, user_id, nickname, points, exact, podium, bonus, bets}], me}`: the first 100 rows, and `me` as a row (null when not on the board) |
 | `GET /api/groups` | the user's groups `{id, name, owner, members, my_role}` |
@@ -290,7 +291,7 @@ picks it on their profile (kept in the browser). The English text is the key of 
   sees what, why, how long and how to remove it (including that messages stay after an account is deleted
   and that backups keep data for 14 days), the user's rights and `JACKEMAN_CONTACT`. Linked from the profile.
 - **Backups**: once a day a consistent copy of the database (`VACUUM INTO`) goes to `data/backups/`, the
-  newest 14 kept; a failure is reported on stderr and retried an hour later, and the server keeps running.
+  newest 14 kept; a failure is reported on stderr and retried half an hour later, and the server keeps running.
 - **Races** (the start page): upcoming races of the season, the next one first, with the time in the
   browser's own zone and the venue's; for each, whether the user has bet. Filters for men and women.
   Finished races further down, with the user's points.
@@ -301,6 +302,12 @@ picks it on their profile (kept in the browser). The English text is the key of 
   countdown to the close; after it the user's answers beside what the results say, and the points once
   settled.
 - **Leaderboard**: the global one, the user's row marked.
+- **World Cup** (`#/worldcup`, linked from Home and Standings): the FIS World Cup of the season for men or
+  women: the overall, distance and sprint standings (the top 30, all on request, Swedes marked) and each
+  race's top ten, newest first. The server's background job reads them from fis-ski.com every half hour
+  (FIS has no open API, so its pages are read): the events with results that are not done, the official
+  results of their races once, and both standings. They do not change the game's own standings, which
+  come from the import.
 - **Friends** (`#/friends/{id}`): the people of one of the user's groups (the groups are the whole app, so
   they have no page of their own), the others one tap away: members, and for the owner the invites,
   member management, rename and delete; a member can leave. Below, joining another group by its invite
@@ -366,7 +373,7 @@ Write `docs/acceptance.md` as you go: for each step above, what you ran (or clic
 
 ## Not in scope
 
-Money or anything of value; email; push notifications; reading race data from FIS or anywhere else;
+Money or anything of value; email; push notifications; reading race data from FIS or anywhere else (the World Cup page aside);
 languages other than Swedish and English; more than one group owned per user; public groups or a group directory;
 editing messages; reactions other than the eight; images or links rendered in messages; sign-in other than Google; more
 than one `jackeman` process sharing the database; horizontal scaling.

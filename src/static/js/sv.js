@@ -491,5 +491,16 @@ export const sv = {
   "the championship questions are closed": "VM-frågorna är stängda",
   "{n} of 3 answered · closes in {time}": "{n} av 3 besvarade · stänger om {time}",
   "{n} points from these questions.": "{n} poäng från de här frågorna.",
-  "no such icon": "ikonen finns inte"
+  "no such icon": "ikonen finns inte",
+  "World Cup": "Världscupen",
+  "The World Cup: results and standings →": "Världscupen: resultat och ställning →",
+  "Overall": "Totalt",
+  "Distance": "Distans",
+  "Sprint": "Sprint",
+  "After {n} of {total} races": "Efter {n} av {total} lopp",
+  "Show all": "Visa alla",
+  "Top {n}": "Topp {n}",
+  "No standings yet.": "Ingen ställning än.",
+  "No results yet.": "Inga resultat än.",
+  "From FIS, read every half hour: ": "Från FIS, hämtat varje halvtimme: "
 };

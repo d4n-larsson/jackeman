@@ -3,7 +3,8 @@
 Bet on the podium of every cross-country race of the World Championships (Falun 2027) with your friends.
 No money, only glory: pick first, second and third before the start, score 5 points for an exact place
 and 2 for a skier on the podium in another place, and climb your group's standings. Each group has its
-own chat, with emoji reactions, and there is one board for everyone.
+own chat, with emoji reactions, and there is one board for everyone. The World Cup page shows the
+season's FIS World Cup results and standings, which the server reads from fis-ski.com every half hour.
 
 The app is in Swedish by default, with English one choice away on the profile page.
 
