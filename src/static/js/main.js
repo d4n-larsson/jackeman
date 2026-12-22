@@ -118,7 +118,7 @@ function viewSignedOut() {
     localStorage.setItem("jackeman-invite", location.pathname);
   }
   show(h("section", { class: "hero" },
-    h("h1", {}, t("Bet on the podium of every cross-country race of the World Championships.")),
+    h("h1", {}, t("Bet on the podium of every cross-country race.")),
     h("p", {}, t("Pick first, second and third before the start. Exact picks score 5 points, a skier on the podium "
       + "in another place 2. No money, only glory: one leaderboard for everyone, private groups with your "
       + "friends, and a chat.")),
@@ -130,7 +130,7 @@ function viewSignedOut() {
 
 async function start() {
   if (lang === "en") {
-    document.title = "jackeman · World Championships cross-country betting";
+    document.title = "jackeman · cross-country betting";
     nav.setAttribute("aria-label", "Main");
   }
   try {

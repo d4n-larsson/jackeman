@@ -1,6 +1,6 @@
 # jackeman
 
-Bet on the podium of every cross-country race of the World Championships (Falun 2027) with your friends.
+Bet on the podium of every cross-country race of a season with your friends; this season, the World Championships in Falun 2027.
 No money, only glory: pick first, second and third before the start, score 5 points for an exact place
 and 2 for a skier on the podium in another place, and climb your group's standings. Each group has its
 own chat, with emoji reactions, and there is one board for everyone. The World Cup page shows the

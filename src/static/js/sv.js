@@ -36,7 +36,7 @@ export const sv = {
   "Belgium": "Belgien",
   "Bet changed.": "Tipset är ändrat.",
   "Bet now": "Tippa nu",
-  "Bet on the podium of every cross-country race of the World Championships.": "Tippa pallen i varje längdlopp på skid-VM.",
+  "Bet on the podium of every cross-country race.": "Tippa pallen i varje längdlopp.",
   "bet placed": "tippat",
   "bet placed · running": "tippat · pågår",
   "Bet placed.": "Tipset är lagt.",
