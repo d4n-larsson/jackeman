@@ -1,6 +1,6 @@
 // #/championship: three questions about the whole championship, answered before its first race starts
 // and scored once every race is done. Before the close a form; after it the answers and how they stand.
-import { api, closesIn, every, fmtLocal, guarded, h, notice, rerender, show, t } from "./ui.js";
+import { api, closesIn, dropdown, every, fmtLocal, guarded, h, notice, rerender, show, t } from "./ui.js";
 import { nationName } from "./flags.js";
 import { icon } from "./icons.js";
 
@@ -26,13 +26,11 @@ export async function viewChampionship() {
 
 function form(q) {
   const skierName = (code) => { const s = q.skiers.find((x) => x.fis_code === code); return s ? `${s.name} (${s.nation})` : code; };
-  const none = (text) => h("option", { value: "" }, text);
-  const golds = h("select", { id: "q-golds" }, none(t("Not answered")),
-    q.skiers.map((s) => h("option", { value: s.fis_code, selected: s.fis_code === q.mine.golds }, skierName(s.fis_code))));
+  const none = ["", t("Not answered")];
+  const golds = dropdown([none, ...q.skiers.map((s) => [s.fis_code, skierName(s.fis_code)])], q.mine.golds ?? "", { id: "q-golds" });
   const medals = h("input", { id: "q-medals", type: "number", min: "0", inputmode: "numeric", value: q.mine.swe_medals ?? "" });
   const nations = [...q.nations].sort((a, b) => nationName(a).localeCompare(nationName(b)));
-  const nation = h("select", { id: "q-nation" }, none(t("Not answered")),
-    nations.map((c) => h("option", { value: c, selected: c === q.mine.nation }, nationName(c))));
+  const nation = dropdown([none, ...nations.map((c) => [c, nationName(c)])], q.mine.nation ?? "", { id: "q-nation" });
   const clock = h("strong", {}, closesIn(q.closes_ms));
   every(1000, () => { if (Date.now() >= q.closes_ms) rerender(); else clock.textContent = closesIn(q.closes_ms); });
   const box = h("form", { class: "card questions" },

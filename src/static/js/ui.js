@@ -1,5 +1,6 @@
 // Shared by every view: building elements, the API, errors, cleanup between views, formatting, language.
 import { sv } from "./sv.js";
+import { icon } from "./icons.js";
 
 // The language: Swedish unless the user chose English on their profile.
 export const lang = localStorage.getItem("jackeman-lang") === "en" ? "en" : "sv";
@@ -195,4 +196,18 @@ export function wcChip(entry, race) {
     title: t("Number {rank} in the World Cup {kind} standings", { rank: entry.wc_rank, kind }) + asOf,
     "aria-label": t("World Cup {kind} rank {rank}", { rank: entry.wc_rank, kind }),
   }, t("WC {rank}", { rank: entry.wc_rank }));
+}
+
+// ---------------------------------------------------------------- components
+// Pieces the views share, so their look changes in one place (with their rules in app.css).
+
+// A dropdown: a select in a box with the app's chevron, as wide as its longest choice. options are
+// [value, text] pairs, value the chosen one; attrs go on the select (name, id, aria-label, onchange).
+// The box's value is the select's, so it reads like a select.
+//     dropdown([["sv", "Svenska"], ["en", "English"]], "sv", { name: "lang" }).value is "sv"
+export function dropdown(options, value, attrs) {
+  const select = h("select", attrs, options.map(([v, text]) => h("option", { value: v, selected: v === value }, text)));
+  const box = h("span", { class: "dropdown" }, select, icon("chevron"));
+  Object.defineProperty(box, "value", { get: () => select.value, set: (v) => { select.value = v; } });
+  return box;
 }

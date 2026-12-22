@@ -467,6 +467,13 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.8; }
 textarea { width: 100%; min-height: 9em; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.875rem; }
 label { display: block; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
 label > input, label > select { display: block; width: 100%; margin-top: 6px; color: var(--text); font-weight: 400; }
+/* A dropdown (dropdown() in ui.js): as wide as its longest choice, the app's chevron 12px in from the right. */
+.dropdown { position: relative; display: inline-flex; max-width: 100%; vertical-align: middle; }
+label > .dropdown { display: flex; width: fit-content; margin-top: 6px; }
+.grid2 label > .dropdown { width: 100%; }
+.dropdown select { -webkit-appearance: none; appearance: none; width: 100%; min-width: 10rem; padding-right: 40px; cursor: pointer; color: var(--text); font-weight: 400; }
+.dropdown .icon { position: absolute; right: 12px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.dropdown select:focus + .icon { color: var(--accent); }
 /* A checkbox with its text beside it. */
 label.check { display: flex; align-items: center; gap: 10px; font-size: 1rem; font-weight: 400; color: var(--text); cursor: pointer; }
 label.check > input { display: inline-block; width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--accent); }
@@ -507,7 +514,7 @@ label.check > input { display: inline-block; width: 20px; height: 20px; margin: 
 .questions .question { margin: 18px 0; }
 .questions .question label { font-size: 1rem; font-weight: 600; color: var(--text); }
 .questions .question p { margin: 2px 0 8px; }
-.questions select, .questions input[type=number] { width: 100%; max-width: 420px; }
+.questions .dropdown, .questions input[type=number] { width: 100%; max-width: 420px; }
 
 /* ---------------------------------------------------------------- tables */
 

@@ -1,5 +1,5 @@
 // Admin: races, editing a race, its entries and results, cancelling, the import.
-import { api, fmtLocal, guarded, h, label, raceKind, rerender, show, t } from "./ui.js";
+import { api, dropdown, fmtLocal, guarded, h, label, raceKind, rerender, show, t } from "./ui.js";
 import { nation } from "./flags.js";
 import { avatar, paint } from "./skier.js";
 import { icon } from "./icons.js";
@@ -27,7 +27,7 @@ export async function viewAdmin() {
 }
 
 export function choice(name, value, options) {
-  return h("select", { name }, options.map((o) => h("option", { value: o, selected: o === value }, label(o))));
+  return dropdown(options.map((o) => [o, label(o)]), value, { name });
 }
 
 export async function viewAdminRace(id) {

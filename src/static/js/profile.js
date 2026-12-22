@@ -1,5 +1,5 @@
 // The user's profile: nickname, language and snowfall, signing out, deleting the account.
-import { api, guarded, h, lang, notice, session, setSnow, show, snowOn, t } from "./ui.js";
+import { api, dropdown, guarded, h, lang, notice, session, setSnow, show, snowOn, t } from "./ui.js";
 import { icon } from "./icons.js";
 
 export function viewProfile() {
@@ -12,10 +12,10 @@ export function viewProfile() {
     form.append(notice(t("Saved.")));
   }));
   // The language is kept in this browser; the page reloads in it.
-  const language = h("select", { "aria-label": "Språk / Language", onchange: (ev) => {
+  const language = dropdown([["sv", "Svenska"], ["en", "English"]], lang, { "aria-label": "Språk / Language", onchange: (ev) => {
     localStorage.setItem("jackeman-lang", ev.target.value);
     location.reload();
-  } }, h("option", { value: "sv", selected: lang === "sv" }, "Svenska"), h("option", { value: "en", selected: lang === "en" }, "English"));
+  } });
   const snow = h("input", { type: "checkbox", checked: snowOn(), onchange: (ev) => setSnow(ev.target.checked) });
   const languageCard = h("div", { class: "card stack" }, h("label", {}, "Språk / Language", language),
     h("label", { class: "check" }, snow, t("Show falling snow")));
