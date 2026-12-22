@@ -33,6 +33,7 @@ record GroupItem {
     owner: Owner;
     members: int;
     my_role: str;
+    my_rank: option.Option[int];
 }
 
 record TeamCount {
@@ -221,7 +222,7 @@ export fn delete_owned[D: effects](ctx: store.Ctx[uses D], user_id: int) -> resu
     return ok();
 }
 
-# GET /api/groups: the user's groups.
+# GET /api/groups: the user's groups, each with the user's rank in its leaderboard of the current season.
 export fn list_groups[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
@@ -232,16 +233,27 @@ export fn list_groups[D: effects](
         "select t.id, t.name, t.owner_id, u.nickname as owner_nickname, (select count(*) from members x where x.group_id = t.id) as members from teams t join users u on u.id = t.owner_id join members m on m.group_id = t.id and m.user_id = ? order by t.name_key"
     );
     let rows: list[TeamCount] = try sqlite.query_as(ctx.db, st, [store.int_v(me.id)]);
-    let items = map(
-        rows,
-        fn(t) => new GroupItem {
+    let season = try calendar.current_season(ctx);
+    let everyone = try board.season_totals(ctx, season);
+    let items: list[GroupItem] = [];
+    for t in rows {
+        var rank: option.Option[int] = option.Option.none;
+        match board.board_of(member_totals(everyone, try members_of(ctx, t.id, season)), me.id).me {
+            case some(row) {
+                set rank = option.Option.some(row.rank);
+            }
+            case none {
+            }
+        }
+        push(items, new GroupItem {
             id: t.id,
             name: t.name,
             owner: new Owner { user_id: t.owner_id, nickname: t.owner_nickname },
             members: t.members,
-            my_role: role_of(t.owner_id, me.id)
-        }
-    );
+            my_role: role_of(t.owner_id, me.id),
+            my_rank: rank
+        });
+    }
     return ok(web.json_reply(200, items));
 }
 
@@ -371,23 +383,23 @@ export fn group_board[D: effects](
     return ok(web.json_reply(200, board.board_of(totals, me.id)));
 }
 
-# GET /api/groups/{id}/races/{race}/bets: the members' bets, once betting has closed.
-export fn race_bets[D: effects](
+# GET /api/races/{id}/bets: the bets of everyone in the user's groups (the user too), each once, once
+# betting has closed.
+export fn friends_bets[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
 ) -> result[http.Response] uses clock, D {
-    let me = try session.signed_in(ctx, r);
-    let t = try group_of(ctx, vars, me);
-    let race = try races.load_race(ctx, try api.path_id(vars, "race"));
+    let me = try session.in_group(ctx, r);
+    let st = sqlite.sql(
+        "select b.user_id, u.nickname, b.first, b.second, b.third, b.swede from bets b join users u on u.id = b.user_id where b.user_id in (select f.user_id from members mine join members f on f.group_id = mine.group_id where mine.user_id = ?) and b.race_id = ? order by u.nick_key"
+    );
+    let race = try races.load_race(ctx, try api.path_id(vars, "id"));
     if not races.started(race, store.now(ctx)) {
         return err("conflict: nobody sees another's picks before the start");
     }
-    let st = sqlite.sql(
-        "select b.user_id, u.nickname, b.first, b.second, b.third, b.swede from bets b join members m on m.user_id = b.user_id and m.group_id = ? join users u on u.id = b.user_id where b.race_id = ? order by u.nick_key"
-    );
     let bets: list[MemberBet] = try sqlite.query_as(ctx.db, st, [
-        store.int_v(t.id),
+        store.int_v(me.id),
         store.int_v(race.id)
     ]);
     let ranks = races.ranks_map(try races.load_results(ctx, race.id));

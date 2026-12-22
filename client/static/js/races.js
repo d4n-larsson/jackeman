@@ -2,7 +2,7 @@
 // podium and their groups' picks while it runs, their points once it is finished. Then the full schedule.
 import {
   api, byBibThenName, closesIn, every, fmtDuration, fmtLocal, fmtVenue, h, isOpen, notice, pickPoints, put, raceKind, raceName,
-  rerender, show, t, wcChip,
+  rerender, session, show, t, wcChip,
 } from "./ui.js";
 import { picker, upsetTag } from "./picker.js";
 import { calendar } from "./calendar.js";
@@ -175,12 +175,10 @@ function resultsTable(race, byId) {
 
 // What the members of the user's groups picked, once betting has closed.
 async function groupPicks(race, byId, ranks) {
-  const groups = await api("GET", "/api/groups");
-  if (!groups.length) {
+  if (!session.me.group_id) {
     return h("p", { class: "muted small" }, t("Make a group to see your friends' picks here."), " ", h("a", { href: "/#/friends" }, t("Friends")));
   }
-  const lists = await Promise.all(groups.map((g) => api("GET", `/api/groups/${g.id}/races/${race.id}/bets`).catch(() => [])));
-  const bets = [...new Map(lists.flat().map((b) => [b.user_id, b])).values()]
+  const bets = (await api("GET", `/api/races/${race.id}/bets`).catch(() => []))
     .sort((a, b) => (b.points ?? -1) - (a.points ?? -1) || a.nickname.localeCompare(b.nickname));
   const n = (id) => { const e = byId.get(id); return e ? h("span", { class: "skier" }, flag(e.nation), " ", e.name) : t("(gone)"); };
   const asks = race.swedes.length > 0;

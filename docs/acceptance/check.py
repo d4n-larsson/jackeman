@@ -877,9 +877,9 @@ def session(tmp, svc):
             placed &= r.status == 200
             bets.setdefault(U[k].id, {})[rid[rk]] = body
     report(placed and now_ms() < soon, "bets on three races that start in a few seconds", now_ms() - soon)
-    # the group's bets route before and after the close
-    r = anna.get(f"/api/groups/{gid}/races/{rid['s1']}/bets")
-    report(r.status == 409 and now_ms() < soon, "a group's bets on a race before its start: 409", r)
+    # the bets of the user's groups before and after the close
+    r = anna.get(f"/api/races/{rid['s1']}/bets")
+    report(r.status == 409 and now_ms() < soon, "the bets of the user's groups on a race before its start: 409", r)
     # entries of s1: drop the sixth, which cara and eve picked for third
     s1_entries = skiers("A", 5)
     r = admin.call("PUT", f"/api/admin/races/{rid['s1']}/entries", s1_entries)
@@ -898,12 +898,12 @@ def session(tmp, svc):
     report(r.status == 409, "withdrawing after the start: 409", r)
     r = admin.call("PUT", f"/api/admin/races/{rid['s1']}/entries", skiers("A", 6))
     report(r.status == 409, "replacing entries after the start: 409", r)
-    r = anna.get(f"/api/groups/{gid}/races/{rid['s1']}/bets")
+    r = anna.get(f"/api/races/{rid['s1']}/bets")
     gb = {x.get("user_id"): x for x in (r.json or [])} if isinstance(r.json, list) else {}
     report(r.status == 200 and set(gb) == {anna.id, U["bert"].id}
            and gb.get(anna.id, {}).get("first") == bets[anna.id][rid["s1"]]["first"]
            and gb.get(anna.id, {}).get("points") is None,
-           "a group's bets after the start: the members' bets, points null until scored", r)
+           "the bets of the user's groups after the start, points null until scored", r)
 
     # ---- results and scores
     s1_ids = eid["s1"][:5]
@@ -980,10 +980,10 @@ def session(tmp, svc):
     r = admin.call("PUT", f"/api/admin/races/{rid['s1']}/results", [{"entry_id": k, "rank": v} for k, v in s1_ranks.items()])
     results[rid["s1"]] = s1_ranks
     board_ok("after a corrected result every bet is scored again", anna.get("/api/leaderboard"), viewer=anna)
-    r = anna.get(f"/api/groups/{gid}/races/{rid['s1']}/bets")
+    r = anna.get(f"/api/races/{rid['s1']}/bets")
     gb = {x.get("user_id"): x for x in (r.json or [])} if isinstance(r.json, list) else {}
     report(r.status == 200 and gb.get(anna.id, {}).get("points") == bet_score(bets[anna.id][rid["s1"]], s1_ranks)[0],
-           "a group's bets on a finished race carry their points", r)
+           "the bets of the user's groups on a finished race carry their points", r)
 
     # ---- groups
     r = anna.call("POST", "/api/groups", {"name": "Second Group"})
@@ -1017,7 +1017,7 @@ def session(tmp, svc):
     outsider = U["dan"]
     routes = [("GET", f"/api/groups/{gid}", None), ("PATCH", f"/api/groups/{gid}", {"name": "Taken Over"}),
               ("DELETE", f"/api/groups/{gid}", None), ("GET", f"/api/groups/{gid}/leaderboard", None),
-              ("GET", f"/api/groups/{gid}/races/{rid['s1']}/bets", None), ("POST", f"/api/groups/{gid}/invites", None),
+              ("POST", f"/api/groups/{gid}/invites", None),
               ("GET", f"/api/groups/{gid}/invites", None), ("DELETE", f"/api/groups/{gid}/members/{U['bert'].id}", None),
               ("GET", f"/api/boards/group-{gid}/messages", None),
               ("POST", f"/api/boards/group-{gid}/messages", {"text": "hello?"})]

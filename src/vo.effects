@@ -35,6 +35,7 @@ app.vo:sign_up uses clock, entropy
 app.vo:test "a group is 404 for a user who is not a member, on every group route" uses clock, serve, entropy
 app.vo:test "a group's members show how many bets they placed, before any race is scored" uses clock, serve, entropy
 app.vo:test "a nickname changes at most once a day; saving the same one again does not count" uses clock, serve, entropy
+app.vo:test "a race's bets from all the user's groups, each once and only after the start; the groups give the user's rank" uses clock, serve, entropy
 app.vo:test "a race's course: admins enter its figures and profile, the race page shows it" uses clock, serve, entropy
 app.vo:test "a removed member's socket stops getting the group's messages; their old link is dead, a new one brings them back" uses clock, serve, entropy
 app.vo:test "a skier's card: facts from the import, picks only after the start, and a photo admins upload" uses clock, serve, entropy
@@ -136,6 +137,7 @@ groups.vo:add_member uses clock, D
 groups.vo:create_group uses clock, D
 groups.vo:delete_group uses clock, D
 groups.vo:delete_owned uses D
+groups.vo:friends_bets uses clock, D
 groups.vo:group_board uses clock, D
 groups.vo:group_name pure
 groups.vo:group_of uses D
@@ -148,7 +150,6 @@ groups.vo:members_of uses D
 groups.vo:name_taken uses D
 groups.vo:owner_of pure
 groups.vo:owner_only pure
-groups.vo:race_bets uses clock, D
 groups.vo:remove_group uses D
 groups.vo:rename_group uses clock, D
 groups.vo:role_of pure

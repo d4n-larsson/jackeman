@@ -45,11 +45,11 @@ function championshipCard(q) {
 }
 
 // The user's rank in each of their groups, their points and exact picks.
-function standing(groups, groupBoards, board) {
+function standing(groups, board) {
   const mine = board.me && board.me.bets ? board.me : null;
   return h("a", { class: "card standing", href: "/#/standings" },
     mine ? h("div", { class: "stats" },
-      groups.map((g, i) => groupBoards[i].me ? h("div", {}, h("b", {}, `#${groupBoards[i].me.rank}`),
+      groups.map((g) => g.my_rank ? h("div", {}, h("b", {}, `#${g.my_rank}`),
         h("span", { class: "muted small" }, t("in {group}", { group: g.name }))) : null),
       h("div", {}, h("b", {}, mine.points), h("span", { class: "muted small" }, t("points"))),
       h("div", {}, h("b", {}, mine.exact), h("span", { class: "muted small" }, t("exact picks"))))
@@ -61,7 +61,6 @@ export async function viewHome() {
   const [races, board, groups, questions] = await Promise.all([
     api("GET", "/api/races"), api("GET", "/api/leaderboard"), api("GET", "/api/groups"), api("GET", "/api/championship"),
   ]);
-  const groupBoards = await Promise.all(groups.map((g) => api("GET", `/api/groups/${g.id}/leaderboard`)));
   const now = Date.now();
   const open = races.filter(isOpen);
   const toBet = open.filter((r) => !r.my_bet);
@@ -83,7 +82,7 @@ export async function viewHome() {
     section("Waiting for results", "races", running, null),
     section("Latest results", "trophy", latest, null),
     questions.open ? null : championshipCard(questions),
-    h("h2", {}, icon("standings"), " ", t("Your standing")), standing(groups, groupBoards, board),
+    h("h2", {}, icon("standings"), " ", t("Your standing")), standing(groups, board),
     h("p", {}, h("a", { href: "/#/races" }, t("The season's calendar →"))),
     h("p", {}, h("a", { href: "/#/worldcup" }, t("The World Cup: results and standings →"))),
   );

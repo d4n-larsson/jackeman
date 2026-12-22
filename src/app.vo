@@ -75,6 +75,7 @@ export fn jackeman_app[D: effects, X: effects](
         web.on_request("DELETE", "/api/me", auth.delete_me),
         web.on_request("GET", "/api/races", schedule.list_races),
         web.on_request("GET", "/api/races/{id}", races.show_race),
+        web.on_request("GET", "/api/races/{id}/bets", groups.friends_bets),
         web.on_request("PUT", "/api/races/{id}/bet", bets.put_bet),
         web.on_request("DELETE", "/api/races/{id}/bet", bets.delete_bet),
         web.on_request("GET", "/api/leaderboard", board.leaderboard),
@@ -84,7 +85,6 @@ export fn jackeman_app[D: effects, X: effects](
         web.on_request("PATCH", "/api/groups/{id}", groups.rename_group),
         web.on_request("DELETE", "/api/groups/{id}", groups.delete_group),
         web.on_request("GET", "/api/groups/{id}/leaderboard", groups.group_board),
-        web.on_request("GET", "/api/groups/{id}/races/{race}/bets", groups.race_bets),
         web.on_request("POST", "/api/groups/{id}/invites", invites.create_invite),
         web.on_request("GET", "/api/groups/{id}/invites", invites.list_invites),
         web.on_request("DELETE", "/api/groups/{id}/members/{user_id}", invites.remove_member),
@@ -401,7 +401,6 @@ test "a group is 404 for a user who is not a member, on every group route"
         "PATCH /api/groups/1",
         "DELETE /api/groups/1",
         "GET /api/groups/1/leaderboard",
-        "GET /api/groups/1/races/1/bets",
         "POST /api/groups/1/invites",
         "GET /api/groups/1/invites",
         "DELETE /api/groups/1/members/2",
@@ -632,6 +631,38 @@ test "a group's members show how many bets they placed, before any race is score
     expect(text.contains(send(ctx, "GET", "/api/groups/1/leaderboard", "", anna).body, `"bets":0`));
     expect_eq(send(ctx, "POST", "/api/admin/races/1/cancel", "", ada).status, 204);
     expect(text.contains(send(ctx, "GET", "/api/groups/1", "", anna).body, `"placed":0`));
+}
+
+test "a race's bets from all the user's groups, each once and only after the start; the groups give the user's rank"
+    uses clock, serve, entropy {
+    let ctx = store.memory(config.test_config());
+    let ada = sign_up(ctx, "Ada", "admin@example.com");
+    let anna = sign_up(ctx, "Anna", "anna@example.com");
+    let bert = sign_up(ctx, "Bert", "bert@example.com");
+    let cara = sign_up(ctx, "Cara", "cara@example.com");
+    own_group(ctx, anna, "Team Anna");
+    own_group(ctx, bert, "Team Bert");
+    for i, owner in [anna, bert] {
+        let code = invite_code(ctx, "/api/groups/" + str(i + 1) + "/invites", owner);
+        expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", cara).status, 200);
+    }
+    expect_eq(send(ctx, "POST", "/api/admin/import", season_body(5000000, 3), ada).status, 200);
+    set ctx.fixed_now = 4999999;
+    let exact = `{"first": 1, "second": 2, "third": 3}`;
+    expect_eq(send(ctx, "PUT", "/api/races/1/bet", exact, anna).status, 200);
+    expect_eq(send(ctx, "PUT", "/api/races/1/bet", exact, bert).status, 200);
+    let turned = `{"first": 3, "second": 2, "third": 1}`;
+    expect_eq(send(ctx, "PUT", "/api/races/1/bet", turned, cara).status, 200);
+    expect_eq(send(ctx, "GET", "/api/races/1/bets", "", cara).status, 409);
+    set ctx.fixed_now = 5000000;
+    let results = `[{"entry_id": 1, "rank": 1}, {"entry_id": 2, "rank": 2}, {"entry_id": 3, "rank": 3}]`;
+    expect_eq(send(ctx, "PUT", "/api/admin/races/1/results", results, ada).status, 200);
+    let seen = send(ctx, "GET", "/api/races/1/bets", "", cara).body;
+    expect_eq(len(split(seen, `"user_id"`)), 4);
+    expect(text.contains(seen, `"Anna"`) and text.contains(seen, `"Bert"`));
+    let annas = send(ctx, "GET", "/api/races/1/bets", "", anna).body;
+    expect(text.contains(annas, `"Cara"`) and not text.contains(annas, `"Bert"`));
+    expect_eq(len(split(send(ctx, "GET", "/api/groups", "", cara).body, `"my_rank":2`)), 3);
 }
 
 # A photo upload by the user with this session token.

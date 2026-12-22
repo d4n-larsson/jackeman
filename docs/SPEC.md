@@ -224,13 +224,13 @@ the current season. `my_bet` and `my_points` are null when there is no bet or no
 | `GET /api/logo?season=2026-27` | the season's event logo as `image/svg+xml`, without a session; 404 when it has none |
 | `PUT /api/championship?season=2026-27` `{golds, swe_medals, nation}` | the user's answers, each null or one of the choices (`swe_medals` 0 to 3 a race); 409 once the first race has started; answers as the GET |
 | `GET /api/leaderboard?season=2026-27` | `{rows: [{rank, user_id, nickname, points, exact, podium, bonus, bets}], me}`: the first 100 rows, and `me` as a row (null when not on the board) |
-| `GET /api/groups` | the user's groups `{id, name, owner, members, my_role}` |
+| `GET /api/groups` | the user's groups `{id, name, owner, members, my_role, my_rank}`; `my_rank` the user's rank in the group's leaderboard of the current season |
 | `POST /api/groups` `{name}` | 201 with the group; 409 when the user already owns one or the name is taken |
 | `GET /api/groups/{id}` | `{id, name, owner, members: [{user_id, nickname, joined_ms}]}` |
 | `PATCH /api/groups/{id}` `{name}` | owner only |
 | `DELETE /api/groups/{id}` | owner only; 204 |
 | `GET /api/groups/{id}/leaderboard?season=...` | as the global one, every member a row |
-| `GET /api/groups/{id}/races/{race}/bets` | the members' bets on that race, once betting on it has closed (409 before): before the start nobody sees another's picks. `[{user_id, nickname, first, second, third, swede, points}]`, `points` null until scored |
+| `GET /api/races/{id}/bets` | the bets on that race of everyone in the user's groups (the user too), each once, once betting on it has closed (409 before): before the start nobody sees another's picks. `[{user_id, nickname, first, second, third, swede, points}]`, `points` null until scored |
 | `POST /api/groups/{id}/invites` | owner only; 201 `{code, url, expires_ms}` |
 | `GET /api/groups/{id}/invites` | owner only; the invites that are still valid |
 | `DELETE /api/invites/{code}` | owner only; 204 |
