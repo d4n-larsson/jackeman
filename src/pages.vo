@@ -181,6 +181,16 @@ export fn font[D: effects](
     return ok(web.with_response_header(reply, "Cache-Control", "public, max-age=31536000"));
 }
 
+# GET /favicon.svg: the app's icon (a podium under a snowflake), cached for a day.
+export fn icon[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] {
+    let reply = web.text_reply(200, "image/svg+xml", embed("static/icon.svg"));
+    return ok(web.with_response_header(reply, "Cache-Control", "public, max-age=86400"));
+}
+
 # GET /static/{v}/app.css.
 export fn style[D: effects](
     ctx: store.Ctx[uses D],

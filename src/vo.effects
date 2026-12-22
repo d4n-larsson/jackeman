@@ -173,6 +173,7 @@ oidc.vo:token_form pure
 oidc.vo:verified pure
 pages.vo:csp pure
 pages.vo:font pure
+pages.vo:icon pure
 pages.vo:index pure
 pages.vo:module_named pure
 pages.vo:script pure

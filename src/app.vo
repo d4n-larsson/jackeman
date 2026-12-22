@@ -115,7 +115,8 @@ export fn jackeman_app[D: effects, X: effects](
         web.on_request("GET", "/api/about", about),
         web.on_request("GET", "/static/{v}/js/{name}", pages.script),
         web.on_request("GET", "/static/{v}/app.css", pages.style),
-        web.on_request("GET", "/static/fonts/familjen-grotesk.woff2", pages.font)
+        web.on_request("GET", "/static/fonts/familjen-grotesk.woff2", pages.font),
+        web.on_request("GET", "/favicon.svg", pages.icon)
     ];
     let guard = new web.Step[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
         prefix: "/",
