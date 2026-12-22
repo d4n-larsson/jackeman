@@ -44,11 +44,13 @@ function championshipCard(q) {
       h("div", { class: "muted small" }, line))];
 }
 
-function standing(group, groupBoard, board) {
-  const mine = groupBoard.me && groupBoard.me.bets ? groupBoard.me : null;
+// The user's rank in each of their groups, their points and exact picks.
+function standing(groups, groupBoards, board) {
+  const mine = board.me && board.me.bets ? board.me : null;
   return h("a", { class: "card standing", href: "/#/standings" },
     mine ? h("div", { class: "stats" },
-      h("div", {}, h("b", {}, `#${mine.rank}`), h("span", { class: "muted small" }, t("in {group}", { group: group.name }))),
+      groups.map((g, i) => groupBoards[i].me ? h("div", {}, h("b", {}, `#${groupBoards[i].me.rank}`),
+        h("span", { class: "muted small" }, t("in {group}", { group: g.name }))) : null),
       h("div", {}, h("b", {}, mine.points), h("span", { class: "muted small" }, t("points"))),
       h("div", {}, h("b", {}, mine.exact), h("span", { class: "muted small" }, t("exact picks"))))
       : h("p", {}, t("Your first scored bet puts you in the standings.")),
@@ -59,8 +61,7 @@ export async function viewHome() {
   const [races, board, groups, questions] = await Promise.all([
     api("GET", "/api/races"), api("GET", "/api/leaderboard"), api("GET", "/api/groups"), api("GET", "/api/championship"),
   ]);
-  const group = groups[0];
-  const groupBoard = await api("GET", `/api/groups/${group.id}/leaderboard`);
+  const groupBoards = await Promise.all(groups.map((g) => api("GET", `/api/groups/${g.id}/leaderboard`)));
   const now = Date.now();
   const open = races.filter(isOpen);
   const toBet = open.filter((r) => !r.my_bet);
@@ -72,8 +73,9 @@ export async function viewHome() {
     : t("No race is open for betting right now.");
   show(
     h("h1", {}, t("Hi {name}", { name: session.me.nickname })),
-    h("p", { class: "group-line" }, h("a", { href: "/#/friends" }, icon("groups"), ` ${group.name}`),
-      h("span", { class: "muted" }, " · " + t(group.members === 1 ? "{n} member" : "{n} members", { n: group.members }))),
+    h("p", { class: "group-line" }, groups.map((g, i) => [i ? h("span", { class: "muted" }, " · ") : null,
+      h("a", { href: `/#/friends/${g.id}` }, icon("groups"), ` ${g.name}`),
+      groups.length > 1 ? null : h("span", { class: "muted" }, " · " + t(g.members === 1 ? "{n} member" : "{n} members", { n: g.members }))])),
     howItWorks(races),
     questions.open ? championshipCard(questions) : null,
     section("Bet now", "clock", toBet, placed.length ? t("You have bet on every open race.") : nothingOpen),
@@ -81,7 +83,7 @@ export async function viewHome() {
     section("Waiting for results", "races", running, null),
     section("Latest results", "trophy", latest, null),
     questions.open ? null : championshipCard(questions),
-    h("h2", {}, icon("standings"), " ", t("Your standing")), standing(group, groupBoard, board),
+    h("h2", {}, icon("standings"), " ", t("Your standing")), standing(groups, groupBoards, board),
     h("p", {}, h("a", { href: "/#/races" }, t("The season's calendar →"))),
   );
   every(30000, () => {

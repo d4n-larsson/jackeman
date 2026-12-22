@@ -159,7 +159,8 @@ export fn show_invite[D: effects](
     }));
 }
 
-# POST /api/invites/{code}/accept: joins, unless already in a group (one at a time) or the group is full.
+# POST /api/invites/{code}/accept: joins, unless already a member, in groups.max_groups groups, or the group
+# is full.
 export fn accept_invite[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
@@ -175,8 +176,8 @@ export fn accept_invite[D: effects](
     if try store.count(ctx.db, already, [store.int_v(me.id), store.int_v(t.id)]) > 0 {
         return err("conflict: you are a member already");
     }
-    if try store.count(ctx.db, mine, [store.int_v(me.id)]) > 0 {
-        return err("conflict: you are in a group already: leave it first");
+    if try store.count(ctx.db, mine, [store.int_v(me.id)]) >= groups.max_groups {
+        return err("conflict: you are in 20 groups: leave one first");
     }
     if t.members >= max_members {
         return err("conflict: the group has 100 members");

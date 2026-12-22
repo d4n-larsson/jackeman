@@ -42,7 +42,7 @@ export fn signed_in_by[D: effects](ctx: store.Ctx[uses D], headers: list[http.He
         }
         case some(token) {
             let st = sqlite.sql(
-                "select u.id, u.nickname, u.email, (select m.group_id from members m where m.user_id = u.id limit 1) as group_id from sessions s join users u on u.id = s.user_id where s.token_hash = ? and s.expires_ms > ?"
+                "select u.id, u.nickname, u.email, (select m.group_id from members m where m.user_id = u.id order by m.joined_ms, m.group_id limit 1) as group_id from sessions s join users u on u.id = s.user_id where s.token_hash = ? and s.expires_ms > ?"
             );
             let found: list[SessionUser] = try sqlite.query_as(ctx.db, st, [
                 store.text_v(crypto.sha256_hex(token)),

@@ -1058,12 +1058,12 @@ def session(tmp, svc):
     board_ok("the group's leaderboard: its members, with points from the whole season",
              anna.get(f"/api/groups/{gid}/leaderboard"), only={anna.id, U["bert"].id}, viewer=anna)
     r = U["cara"].call("POST", f"/api/invites/{code}/accept")
-    report(r.status == 409, "joining a second group: 409 (one group at a time)", r)
+    mine = {g.get("id") for g in U["cara"].get("/api/groups").json or []}
+    report(r.status == 200 and mine == {dg, gid}, "joining a second group: a member of both", (r, mine))
     r = U["cara"].call("DELETE", f"/api/groups/{dg}/members/{U['cara'].id}")
-    report(r.status == 204 and U["cara"].get("/api/races").status == 403,
-           "a member leaves a group: 204, and is in no group until joining another", r)
-    r = U["cara"].call("POST", f"/api/invites/{code}/accept")
-    report(r.status == 200 and U["cara"].get(f"/api/groups/{gid}").status == 200, "accepting an invite: a member", r)
+    report(r.status == 204 and U["cara"].get(f"/api/groups/{dg}").status == 404
+           and U["cara"].get(f"/api/groups/{gid}").status == 200 and U["cara"].get("/api/races").status == 200,
+           "a member leaves one group: 204, and stays in the other", r)
     board_ok("a member who joined later sees the same leaderboard, with their own points from earlier races",
              U["cara"].get(f"/api/groups/{gid}/leaderboard"), only={anna.id, U["bert"].id, U["cara"].id},
              viewer=U["cara"])
@@ -1105,10 +1105,17 @@ def session(tmp, svc):
         ok &= g.status == 201 and c.status == 201
     report(ok, "21 more users, each with a group of their own")
     frank = U["frank"]
-    r = frank.call("POST", f"/api/invites/{owners[0][1]}/accept")
-    report(r.status == 409, "a user in a group cannot join another: 409", r)
+    joined = [frank.call("POST", f"/api/invites/{code}/accept").status for _, code in owners[:19]]
+    report(joined == [200] * 19 and len(frank.get("/api/groups").json or []) == 20,
+           "a user joins other groups, up to 20", joined)
+    r = frank.call("POST", f"/api/invites/{owners[19][1]}/accept")
+    report(r.status == 409, "a user in 20 groups cannot join another: 409", r)
     r = frank.call("POST", "/api/groups", {"name": "Frank's Own"})
-    report(r.status == 409, "a user in a group cannot create one: 409", r)
+    report(r.status == 409, "a user in 20 groups cannot create one: 409", r)
+    left = [frank.call("DELETE", f"/api/groups/{g['id']}/members/{frank.id}").status
+            for g in frank.get("/api/groups").json or [] if g.get("id") != eg]
+    report(left == [204] * 19 and [g.get("id") for g in frank.get("/api/groups").json or []] == [eg],
+           "leaving groups one by one", left)
 
     # ---- chat
     ws_anna = WS(anna)

@@ -25,6 +25,7 @@ app.vo:about pure
 app.vo:fake_exchange pure
 app.vo:header_of pure
 app.vo:health pure
+app.vo:invite_code uses clock, serve, entropy
 app.vo:jackeman_app pure
 app.vo:own_group uses clock, serve, entropy
 app.vo:season_body pure
@@ -38,7 +39,7 @@ app.vo:test "a race's course: admins enter its figures and profile, the race pag
 app.vo:test "a removed member's socket stops getting the group's messages; their old link is dead, a new one brings them back" uses clock, serve, entropy
 app.vo:test "a skier's card: facts from the import, picks only after the start, and a photo admins upload" uses clock, serve, entropy
 app.vo:test "a state-changing request from another origin is 403, before anything else" uses clock, serve, entropy
-app.vo:test "one group per user, and everything happens in a group: create or join first" uses clock, serve, entropy
+app.vo:test "a user owns one group and joins up to 20, and everything happens in a group: create or join first" uses clock, serve, entropy
 app.vo:test "reactions: one of eight emojis once per user, with the messages, live to the board, gone with the account" uses clock, serve, entropy
 app.vo:test "safety limits: large bodies, reaction bursts, a photo's source, the start after the start, admins moderating groups" uses clock, serve, entropy
 app.vo:test "sign-in: the state must be the cookie's, the ID token is checked, then a session starts" uses clock, serve, entropy
@@ -184,6 +185,7 @@ pages.vo:style pure
 pages.vo:version pure
 pages.vo:versioned pure
 races.vo:betting_open pure
+races.vo:extras_by_race pure
 races.vo:extras_in pure
 races.vo:extras_of uses D
 races.vo:find_bet uses D
@@ -202,11 +204,13 @@ races.vo:ranks_map pure
 races.vo:season_extras uses D
 races.vo:season_races uses D
 races.vo:season_ranks uses D
+races.vo:season_row pure
 races.vo:show_race uses clock, D
 races.vo:shown_status pure
 races.vo:started pure
 races.vo:swedes_in pure
 races.vo:swedes_of pure
+races.vo:test "longshots: outside the World Cup top 15 of the race's kind or not in it; none without standings" pure
 schedule.vo:items_of pure
 schedule.vo:list_races uses clock, D
 schedule.vo:maybe_bet pure

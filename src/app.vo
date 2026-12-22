@@ -174,6 +174,15 @@ fn sign_up(ctx: store.Ctx, nickname: str, email: str) -> str uses clock, entropy
 }
 
 # The user creates a group of their own: in jackeman everyone is in one.
+# The code of a new invite link the token's user makes at path.
+fn invite_code(ctx: store.Ctx, path: str, token: str) -> str uses clock, serve, entropy {
+    let made = send(ctx, "POST", path, "", token);
+    return value_or(
+        json.text_field(value_or(json.parse_json(made.body), json.Json.null), "code"),
+        ""
+    );
+}
+
 fn own_group(ctx: store.Ctx, token: str, name: str) uses clock, serve, entropy {
     let _ = send(ctx, "POST", "/api/groups", "{\"name\": \"" + name + "\"}", token);
 }
@@ -407,11 +416,7 @@ test "a group is 404 for a user who is not a member, on every group route"
     let dan = sign_up(ctx, "Dan", "dan@example.com");
     expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Team Anna"}`, anna).status, 201);
     own_group(ctx, dan, "Team Dan");
-    let invite = send(ctx, "POST", "/api/groups/1/invites", "", anna);
-    let code = value_or(
-        json.text_field(value_or(json.parse_json(invite.body), json.Json.null), "code"),
-        ""
-    );
+    let code = invite_code(ctx, "/api/groups/1/invites", anna);
     expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 200);
     let routes = [
         "GET /api/groups/1",
@@ -444,11 +449,7 @@ test "a removed member's socket stops getting the group's messages; their old li
     let anna = sign_up(ctx, "Anna", "anna@example.com");
     let bert = sign_up(ctx, "Bert", "bert@example.com");
     expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Team Anna"}`, anna).status, 201);
-    let invite = send(ctx, "POST", "/api/groups/1/invites", "", anna);
-    let code = value_or(
-        json.text_field(value_or(json.parse_json(invite.body), json.Json.null), "code"),
-        ""
-    );
+    let code = invite_code(ctx, "/api/groups/1/invites", anna);
     expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 200);
     expect_eq(
         send(ctx, "POST", "/api/boards/group-1/messages", `{"text": "one"}`, anna).status,
@@ -463,11 +464,7 @@ test "a removed member's socket stops getting the group's messages; their old li
     expect_eq(len(websocket.held_published("user-2")), 1);
     expect_eq(len(websocket.held_published("user-1")), 2);
     expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 404);
-    let again = send(ctx, "POST", "/api/groups/1/invites", "", anna);
-    let fresh = value_or(
-        json.text_field(value_or(json.parse_json(again.body), json.Json.null), "code"),
-        ""
-    );
+    let fresh = invite_code(ctx, "/api/groups/1/invites", anna);
     expect_eq(send(ctx, "POST", "/api/invites/" + fresh + "/accept", "", bert).status, 200);
     expect_eq(send(ctx, "DELETE", "/api/messages/1", "", bert).status, 403);
     expect_eq(send(ctx, "DELETE", "/api/messages/1", "", anna).status, 204);
@@ -549,11 +546,7 @@ test "reactions: one of eight emojis once per user, with the messages, live to t
     let dan = sign_up(ctx, "Dan", "dan@example.com");
     expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Team Anna"}`, anna).status, 201);
     own_group(ctx, dan, "Team Dan");
-    let invite = send(ctx, "POST", "/api/groups/1/invites", "", anna);
-    let code = value_or(
-        json.text_field(value_or(json.parse_json(invite.body), json.Json.null), "code"),
-        ""
-    );
+    let code = invite_code(ctx, "/api/groups/1/invites", anna);
     expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 200);
     expect_eq(
         send(ctx, "POST", "/api/boards/group-1/messages", `{"text": "Heja!"}`, anna).status,
@@ -744,7 +737,7 @@ test "a skier's card: facts from the import, picks only after the start, and a p
     expect_eq(send(ctx, "GET", "/api/skiers/F1/photo", "", anna).status, 404);
 }
 
-test "one group per user, and everything happens in a group: create or join first"
+test "a user owns one group and joins up to 20, and everything happens in a group: create or join first"
     uses clock, serve, entropy {
     let ctx = store.memory(config.test_config());
     let ada = sign_up(ctx, "Ada", "admin@example.com");
@@ -771,18 +764,25 @@ test "one group per user, and everything happens in a group: create or join firs
     expect_eq(send(ctx, "GET", "/api/races", "", anna).status, 200);
     expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Another One"}`, anna).status, 409);
     expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Team Bert"}`, bert).status, 201);
-    let invite = send(ctx, "POST", "/api/groups/1/invites", "", anna);
-    let code = value_or(
-        json.text_field(value_or(json.parse_json(invite.body), json.Json.null), "code"),
-        ""
-    );
-    expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 409);
-    expect_eq(send(ctx, "DELETE", "/api/groups/2", "", bert).status, 204);
-    expect_eq(send(ctx, "GET", "/api/races", "", bert).status, 403);
+    let code = invite_code(ctx, "/api/groups/1/invites", anna);
     expect_eq(send(ctx, "POST", "/api/invites/" + code + "/accept", "", bert).status, 200);
+    expect(text.contains(send(ctx, "GET", "/api/groups", "", bert).body, `"name":"Team Anna"`));
+    expect(text.contains(send(ctx, "GET", "/api/groups", "", bert).body, `"name":"Team Bert"`));
+    expect_eq(send(ctx, "DELETE", "/api/groups/2", "", bert).status, 204);
     expect_eq(send(ctx, "GET", "/api/races", "", bert).status, 200);
     expect_eq(send(ctx, "DELETE", "/api/groups/1/members/3", "", bert).status, 204);
     expect(text.contains(send(ctx, "GET", "/api/me", "", bert).body, `"group_id":null`));
+    for i in 0..21 {
+        let owner = sign_up(ctx, "Owner" + str(i), "owner" + str(i) + "@example.com");
+        own_group(ctx, owner, "Group " + str(i));
+        let c = invite_code(ctx, "/api/groups/" + str(i + 3) + "/invites", owner);
+        var want = 200;
+        if i == 20 {
+            set want = 409;
+        }
+        expect_eq(send(ctx, "POST", "/api/invites/" + c + "/accept", "", bert).status, want);
+    }
+    expect_eq(send(ctx, "POST", "/api/groups", `{"name": "Team Bert 2"}`, bert).status, 409);
 }
 
 test "a race's course: admins enter its figures and profile, the race page shows it"

@@ -17,7 +17,7 @@ const nav = document.getElementById("nav");
 const account = document.getElementById("account");
 
 // The tabs, in the order of the journey: what to do now, the races, how it stands, friends, talk.
-// The user's group is the whole app, so it has no tab of its own: Friends is its people.
+// The user's groups are the whole app, so they have no tab of their own: Friends is their people.
 function tabs() {
   return [
     ["#/", "Home", (hash) => hash === "#/" || hash === "", "home"],
@@ -62,10 +62,10 @@ const routes = [
   [/^#\/race\/(\d+)$/, (m) => viewRace(+m[1])],
   [/^#\/standings$/, () => viewStandings()],
   [/^#\/championship$/, () => viewChampionship()],
-  [/^#\/friends$/, () => viewGroup(session.me.group_id)],
+  [/^#\/friends(?:\/(\d+))?$/, (m) => viewGroup(Number(m[1]))],
   [/^#\/groups?(\/\d+)?$/, () => location.replace("/#/friends")],
-  [/^#\/chat$/, () => viewChat(false)],
-  [/^#\/chat\/everyone$/, () => viewChat(true)],
+  [/^#\/chat(?:\/(\d+))?$/, (m) => viewChat(Number(m[1]))],
+  [/^#\/chat\/everyone$/, () => viewChat("everyone")],
   [/^#\/profile$/, () => viewProfile()],
   [/^#\/admin$/, () => viewAdmin()],
   [/^#\/admin\/race\/(\d+)$/, (m) => viewAdminRace(+m[1])],

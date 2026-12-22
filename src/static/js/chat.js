@@ -155,14 +155,19 @@ export function chatBox(board, ownerId) {
   return box;
 }
 
-// #/chat (the group's board) and #/chat/everyone (everyone's).
-export async function viewChat(everyone) {
-  const [group] = await api("GET", "/api/groups");
-  const tabs = h("div", { class: "chips", role: "group", "aria-label": t("Board") },
-    h("a", { class: "chip" + (everyone ? "" : " on"), href: "/#/chat", "aria-current": everyone ? null : "page" }, group ? group.name : t("Group")),
-    h("a", { class: "chip" + (everyone ? " on" : ""), href: "/#/chat/everyone", "aria-current": everyone ? "page" : null }, t("Everyone")));
+// #/chat (the board of the group last seen, else the first), #/chat/{id} (a group's) and #/chat/everyone.
+export async function viewChat(wanted) {
+  const groups = await api("GET", "/api/groups");
+  const remembered = Number(sessionStorage.getItem("jackeman-chat"));
+  const group = wanted === "everyone" ? null
+    : groups.find((g) => g.id === wanted) || groups.find((g) => g.id === remembered) || groups[0];
+  if (group) sessionStorage.setItem("jackeman-chat", String(group.id));
+  const chip = (href, on, text) => h("a", { class: "chip" + (on ? " on" : ""), href, "aria-current": on ? "page" : null }, text);
+  const tabs = h("div", { class: "chips scroll", role: "group", "aria-label": t("Board") },
+    groups.map((g) => chip(`/#/chat/${g.id}`, group && g.id === group.id, g.name)),
+    chip("/#/chat/everyone", !group, t("Everyone")));
   show(h("h1", {}, t("Chat")), tabs,
-    h("p", { class: "muted small" }, t(everyone ? "Everyone's board. Be nice." : "Only your group reads this.")),
-    everyone || !group ? chatBox("global", null) : chatBox(`group-${group.id}`, group.owner.user_id));
+    h("p", { class: "muted small" }, group ? t("Only the members of {group} read this.", { group: group.name }) : t("Everyone's board. Be nice.")),
+    group ? chatBox(`group-${group.id}`, group.owner.user_id) : chatBox("global", null));
 }
 

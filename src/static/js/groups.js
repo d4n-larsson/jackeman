@@ -3,20 +3,19 @@ import { api, guarded, h, locale, notice, put, rerender, session, show, t } from
 import { connect } from "./live.js";
 import { icon } from "./icons.js";
 
-// The welcome screen of a user in no group: jackeman is played in a group, so they create one or join one.
-export function viewWelcome() {
+// The form to create the user's own group (one at most); after(group) runs once it is made.
+function createForm(after) {
   const name = h("input", { name: "name", minlength: "3", maxlength: "40", required: true, placeholder: t("Group name"), "aria-label": t("Group name") });
   const create = h("form", { class: "card stack" },
     h("strong", {}, icon("plus"), " ", t("Create your group")),
     h("p", { class: "muted small" }, t("You will be its owner, and invite your friends with a link.")),
     h("div", { class: "row" }, name, h("button", { type: "submit" }, t("Create"))));
-  create.addEventListener("submit", guarded(create, async () => {
-    const g = await api("POST", "/api/groups", { name: name.value });
-    session.me.group_id = g.id;
-    connect();
-    location.hash = "#/";
-    rerender();
-  }));
+  create.addEventListener("submit", guarded(create, async () => after(await api("POST", "/api/groups", { name: name.value }))));
+  return create;
+}
+
+// The form to join a group by its invite link.
+function joinForm() {
   const link = h("input", { name: "invite", required: true, placeholder: t("Paste the invite link"), "aria-label": t("Invite link") });
   const join = h("form", { class: "card stack" },
     h("strong", {}, icon("link"), " ", t("Join a group")),
@@ -27,17 +26,42 @@ export function viewWelcome() {
     if (!code) throw new Error(t("That is not an invite link."));
     location.href = `/invite/${encodeURIComponent(code)}`;
   }));
+  return join;
+}
+
+// The groups changed: the user's first group (what lets them in) may have too.
+async function refreshMe() {
+  session.me = await api("GET", "/api/me");
+}
+
+// The welcome screen of a user in no group: jackeman is played in a group, so they create one or join one.
+export function viewWelcome() {
+  const create = createForm(async (g) => {
+    session.me.group_id = g.id;
+    connect();
+    location.hash = "#/";
+    rerender();
+  });
   show(h("h1", {}, t("Welcome, {name}", { name: session.me.nickname })),
     h("p", {}, t("jackeman is played in a group: you bet against your friends, see each other's picks once a race "
       + "has started, and chat. Create a group and invite them, or join the group you were invited to.")),
-    create, join);
+    create, joinForm());
 }
 
-// #/friends: the people of the user's group. Its standings, chat and picks have their own tabs.
-export async function viewGroup(id) {
+// #/friends and #/friends/{id}: the people of one of the user's groups (the last one seen, else the first),
+// one tap from the others, and a way into another group. Standings, chat and picks have their own tabs.
+export async function viewGroup(wanted) {
+  const groups = await api("GET", "/api/groups");
+  const known = (id) => groups.some((g) => g.id === id);
+  const remembered = Number(sessionStorage.getItem("jackeman-group"));
+  const id = known(wanted) ? wanted : known(remembered) ? remembered : groups[0].id;
+  sessionStorage.setItem("jackeman-group", String(id));
   const group = await api("GET", `/api/groups/${id}`);
   const owner = group.owner.user_id === session.me.id;
-  const parts = [h("h1", {}, t("Friends")), h("p", { class: "muted" }, t("{group} · owner {name}", { group: group.name, name: group.owner.nickname }))];
+  const parts = [h("h1", {}, t("Friends")),
+    groups.length > 1 ? h("div", { class: "chips scroll", role: "group", "aria-label": t("Your groups") }, groups.map((g) =>
+      h("a", { class: "chip" + (g.id === id ? " on" : ""), href: `/#/friends/${g.id}`, "aria-current": g.id === id ? "page" : null }, g.name))) : null,
+    h("p", { class: "muted" }, t("{group} · owner {name}", { group: group.name, name: group.owner.nickname }))];
 
   const memberList = h("div", { class: "card" });
   memberList.append(h("table", {}, h("tbody", {}, group.members.map((m) => h("tr", {},
@@ -58,12 +82,17 @@ export async function viewGroup(id) {
     leave.append(h("button", { type: "button", class: "danger", onclick: guarded(leave, async () => {
       if (!confirm(t("Leave {group}?", { group: group.name }))) return;
       await api("DELETE", `/api/groups/${id}/members/${session.me.id}`);
-      session.me.group_id = null;
-      location.hash = "#/";
+      await refreshMe();
+      location.hash = "#/friends";
       rerender();
     }) }, icon("logout"), t("Leave the group")));
     parts.push(h("h2", {}, icon("logout"), " ", t("Leave")), leave);
   }
+  const ownsOne = groups.some((g) => g.my_role === "owner");
+  parts.push(h("h2", {}, icon("plus"), " ", t("Another group")),
+    h("p", { class: "muted small" }, t(ownsOne ? "You can be in up to 20 groups. Join another with its invite link."
+      : "You can be in up to 20 groups and own one of them. Join another with its invite link, or create your own.")),
+    joinForm(), ownsOne ? null : createForm((g) => { location.hash = `#/friends/${g.id}`; }));
   show(parts);
 }
 
@@ -98,8 +127,8 @@ export async function ownerTools(group) {
   del.append(h("button", { type: "button", class: "danger", onclick: guarded(del, async () => {
     if (!confirm(t("Delete {group} with its chat? This cannot be undone.", { group: group.name }))) return;
     await api("DELETE", `/api/groups/${id}`);
-    session.me.group_id = null;
-    location.hash = "#/";
+    await refreshMe();
+    location.hash = "#/friends";
     rerender();
   }) }, icon("trash"), t("Delete the group")));
   box.append(h("h2", {}, icon("link"), " ", t("Invites")), invites, h("h2", {}, icon("edit"), " ", t("Settings")), rename, del);
@@ -119,16 +148,13 @@ export async function viewInvite(code) {
   const box = h("div", { class: "card stack" },
     h("p", {}, t("{name} invites you to the group", { name: inv.group.owner.nickname }), " ", h("strong", {}, inv.group.name), "."),
     h("p", { class: "muted small" }, t("The invite is valid until {date}.", { date: new Date(inv.expires_ms).toLocaleString(locale) })));
-  if (session.me.group_id === inv.group.id) {
-    box.append(h("p", {}, t("You are in this group already.")), h("a", { class: "button", href: "/#/" }, t("Open it")));
-  } else if (session.me.group_id) {
-    box.append(notice(t("You are in another group. A user is in one group at a time: leave yours first (an owner deletes it), then open this link again.")),
-      h("a", { class: "button", href: "/#/friends" }, t("Your group")));
+  const mine = await api("GET", "/api/groups");
+  if (mine.some((g) => g.id === inv.group.id)) {
+    box.append(h("p", {}, t("You are in this group already.")), h("a", { class: "button", href: `/#/friends/${inv.group.id}` }, t("Open it")));
   } else {
     box.append(h("button", { type: "button", onclick: guarded(box, async () => {
       await api("POST", `/api/invites/${encodeURIComponent(code)}/accept`);
-      session.me.group_id = inv.group.id;
-      location.href = "/#/";
+      location.href = session.me.group_id ? `/#/friends/${inv.group.id}` : "/#/";
     }) }, icon("plus"), t("Join the group")));
   }
   show(h("h1", {}, t("Join a group")), box);

@@ -1,4 +1,4 @@
-# Groups: one per owner, members, invite links, a leaderboard and the members' bets. To anyone who is
+# Groups: one per owner, up to 20 per member, members, invite links, a leaderboard and the members' bets. To anyone who is
 # not a member a group does not exist: every route answers 404.
 import api;
 import board;
@@ -84,6 +84,8 @@ record IdRow {
     id: int;
 }
 
+# The most groups a user is a member of.
+export const max_groups = 20;
 const team_select = "select t.id, t.name, t.owner_id, u.nickname as owner_nickname from teams t join users u on u.id = t.owner_id";
 const team_of_member = team_select + " join members m on m.group_id = t.id and m.user_id = ? where t.id = ?";
 
@@ -250,7 +252,7 @@ fn role_of(owner_id: int, user_id: int) -> str {
     return "member";
 }
 
-# POST /api/groups: a user is in one group at a time, so only someone in no group creates one.
+# POST /api/groups: a user owns one group at most, and is a member of 20 at most.
 export fn create_group[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
@@ -259,8 +261,12 @@ export fn create_group[D: effects](
     let me = try session.signed_in(ctx, r);
     let input: NameIn = try api.parse_body(r.body);
     let name = try group_name(input.name);
-    if try groups_of_user(ctx, me.id) > 0 {
-        return err("conflict: you are in a group already: leave it first");
+    let owned = sqlite.sql("select count(*) as n from teams where owner_id = ?");
+    if try store.count(ctx.db, owned, [store.int_v(me.id)]) > 0 {
+        return err("conflict: you own a group already");
+    }
+    if try groups_of_user(ctx, me.id) >= max_groups {
+        return err("conflict: you are in 20 groups: leave one first");
     }
     if try name_taken(ctx, name, 0) {
         return err("conflict: that group name is taken");

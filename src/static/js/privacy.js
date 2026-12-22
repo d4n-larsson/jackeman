@@ -28,7 +28,7 @@ export async function viewPrivacy() {
     list(
       t("From your Google account, when you sign in: its id, your email address and your name. jackeman never sees your Google password."),
       t("Your nickname: made from your name at first, and yours to change once a day."),
-      t("What you do in the game: your bets, the group you are in and when you joined, the invite links you make (valid for 7 days), your chat messages and your reactions."),
+      t("What you do in the game: your bets, the groups you are in and when you joined, the invite links you make (valid for 7 days), your chat messages and your reactions."),
       t("To keep you signed in: a random key in a cookie for 30 days, or until you sign out. The server keeps only a fingerprint (hash) of it."),
     ),
 
@@ -38,7 +38,7 @@ export async function viewPrivacy() {
     h("h2", {}, t("Who sees what")),
     list(
       t("Everyone who uses jackeman: your nickname, your points and your place in the standings, and what you write on the board for everyone."),
-      t("The people in your group: your group's chat and reactions, and your bets on a race once it has started (never before)."),
+      t("The people in your groups: each group's chat and reactions, and your bets on a race once it has started (never before)."),
       t("Only you, and the person who runs jackeman: your email address and your name from Google."),
     ),
     p(t("Nothing is sold or given to anyone else. Google takes part only when you sign in, under Google's own privacy policy.")),
@@ -47,7 +47,7 @@ export async function viewPrivacy() {
     p(t("jackeman uses your data only to run the game you signed up for: to know it is you, to score your bets, and to show the standings and the chat to the people they are for.")),
 
     h("h2", {}, t("How long, and how to remove it")),
-    p(t("Your data stays until you delete your account, on your profile page. That removes your account, your email address and name, your bets, your group membership, your reactions and the group you own with its chat. Your messages on other boards stay, shown as from a deleted user; ask if you want them removed too. jackeman keeps a backup copy of its data for 14 days, so deleted data is gone from the backups after 14 days at most.")),
+    p(t("Your data stays until you delete your account, on your profile page. That removes your account, your email address and name, your bets, your group memberships, your reactions and the group you own with its chat. Your messages on other boards stay, shown as from a deleted user; ask if you want them removed too. jackeman keeps a backup copy of its data for 14 days, so deleted data is gone from the backups after 14 days at most.")),
 
     h("h2", {}, t("Your rights")),
     p(t("You may see the data jackeman has about you, have it corrected, and have it deleted. If you think jackeman handles your data wrongly, you can complain to the Swedish Authority for Privacy Protection (IMY, imy.se).")),

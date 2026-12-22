@@ -8,7 +8,8 @@ You are building `jackeman` in the vo programming language. Read the language re
 There is no money: the prize is a place on a leaderboard. People sign in with their Google account, see
 the upcoming races and who starts in them, and pick first, second and third before the start. When the
 results are in, every bet is scored. There is one global leaderboard, and any user can create one group of
-their own, invite people to it and compete on a leaderboard only the group sees. There is a chat for
+their own, invite people to it and compete on a leaderboard only the group sees, and join other people's
+groups. There is a chat for
 everyone and a private one in each group.
 
 The service serves both the JSON API described here and the web pages people use. Race data (races,
@@ -300,10 +301,12 @@ picks it on their profile (kept in the browser). The English text is the key of 
   countdown to the close; after it the user's answers beside what the results say, and the points once
   settled.
 - **Leaderboard**: the global one, the user's row marked.
-- **Friends**: the people of the user's group (the group is the whole app, so it has no page of its own):
-  members, and for the owner the invites, member management, rename and delete; a member can leave. The
-  group's leaderboard, chat and the members' picks live on Standings, Chat and each race's page.
-- **Chat**: the global board.
+- **Friends** (`#/friends/{id}`): the people of one of the user's groups (the groups are the whole app, so
+  they have no page of their own), the others one tap away: members, and for the owner the invites,
+  member management, rename and delete; a member can leave. Below, joining another group by its invite
+  link, and creating one for a user who owns none. The groups' leaderboards, chats and the members' picks
+  live on Standings, Chat and each race's page.
+- **Chat**: each of the user's groups' boards (`#/chat/{id}`) and the global board (`#/chat/everyone`).
 - **Profile**: nickname, sign out, delete the account (asks to confirm).
 - **Admin** (admins only): races with their status, editing a race and its entries, entering results,
   cancelling, and an import box for the JSON above.
