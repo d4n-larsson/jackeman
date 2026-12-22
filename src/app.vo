@@ -4,13 +4,13 @@ import api;
 import auth;
 import bets;
 import board;
+import calendar;
 import championship;
 import chat;
 import config;
 import groups;
 import guards;
 import invites;
-import pages;
 import races;
 import schedule;
 import seasons;
@@ -111,17 +111,8 @@ export fn jackeman_app[D: effects, X: effects](
         web.on_upload("PUT", "/api/admin/skiers/{fis_code}/photo", 16000000, skiers.upload_photo),
         web.on_request("DELETE", "/api/admin/skiers/{fis_code}/photo", skiers.delete_photo),
         web.on_request("GET", "/ws", chat.open_socket),
-        web.on_request("GET", "/", pages.index),
-        web.on_request("GET", "/invite/{code}", pages.index),
-        web.on_request("GET", "/privacy", pages.index),
         web.on_request("GET", "/api/about", about),
-        web.on_request("GET", "/static/{v}/js/{name}", pages.script),
-        web.on_request("GET", "/static/{v}/app.css", pages.style),
-        web.on_request("GET", "/static/fonts/familjen-grotesk.woff2", pages.font),
-        web.on_request("GET", "/favicon.svg", pages.icon),
-        web.on_request("GET", "/api/logo", pages.logo),
-        web.on_request("GET", "/manifest.webmanifest", pages.manifest),
-        web.on_request("GET", "/icons/{name}", pages.home_icon)
+        web.on_request("GET", "/api/logo", calendar.logo)
     ];
     let guard = new web.Step[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
         prefix: "/",
@@ -233,23 +224,6 @@ fn season_of_nations(start: int, nations: list[str]) -> str {
 
 fn header_of(r: http.Response, name: str) -> str {
     return option.or_else(http.header_in(r.headers, name), "");
-}
-
-test "the page names its script and style under their version; that version is kept for a year, another is not"
-    uses clock, serve, entropy {
-    let ctx = store.memory(config.test_config());
-    let app: web.App[store.Ctx, uses clock, serve, entropy] = jackeman_app(fake_exchange);
-    let v = pages.version();
-    let page = web.handle_request(app, ctx, web.request("GET", "/", ""));
-    expect(text.contains(page.body, "/static/" + v + "/app.css"));
-    let script = web.handle_request(app, ctx, web.request("GET", "/static/" + v + "/js/ui.js", ""));
-    expect_eq(script.status, 200);
-    expect_eq(header_of(script, "Cache-Control"), "public, max-age=31536000, immutable");
-    let style = web.handle_request(app, ctx, web.request("GET", "/static/" + v + "/app.css", ""));
-    expect_eq(header_of(style, "Cache-Control"), "public, max-age=31536000, immutable");
-    let old = web.handle_request(app, ctx, web.request("GET", "/static/0123456789ab/js/ui.js", ""));
-    expect_eq(old.status, 200);
-    expect(header_of(old, "Cache-Control") != "public, max-age=31536000, immutable");
 }
 
 test "sign-in: the state must be the cookie's, the ID token is checked, then a session starts"

@@ -25,3 +25,5 @@ jobs:
       - run: python3 docs/check-sv.py
       - run: python3 docs/acceptance/check.py
       - run: docker build -t jackeman .
+      - run: docker build -f client/Dockerfile -t jackeman-client .
+      - run: docker run --rm -e JACKEMAN_BASE_URL=https://example.test jackeman-client nginx -t

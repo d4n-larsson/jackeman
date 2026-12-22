@@ -1,4 +1,4 @@
-# Checks that every text the pages translate has a Swedish entry in src/static/js/sv.js, and that sv.js has
+# Checks that every text the pages translate has a Swedish entry in client/static/js/sv.js, and that sv.js has
 # no entry nothing uses. The texts: the string literals in t(...) calls, the server's error messages (an
 # err("...") literal outside the tests, without its "code: "; the season import's are left out, as they
 # reach the page with the place in the JSON in front), and the keys translated through a variable, listed
@@ -10,7 +10,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-JS = ROOT / "src/static/js"
+JS = ROOT / "client/static/js"
 
 # Texts passed to t() through a variable: tab names, section titles, labels of data values and so on.
 INDIRECT = [

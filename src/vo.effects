@@ -46,7 +46,6 @@ app.vo:test "sign-in: the state must be the cookie's, the ID token is checked, t
 app.vo:test "the betting close: a bet one millisecond before the start is taken, at the start it is 409" uses clock, serve, entropy
 app.vo:test "the extra questions: the best Swede with the bet, the championship answers until the first start, both in the points" uses clock, serve, entropy
 app.vo:test "the import's standings give a race's entries their World Cup rank, by FIS code" uses clock, serve, entropy
-app.vo:test "the page names its script and style under their version; that version is kept for a year, another is not" uses clock, serve, entropy
 app.vo:test "the rate limit counts messages across boards: the 11th within a minute is 429" uses clock, serve, entropy
 app.vo:upload uses clock, serve, entropy
 auth.vo:callback uses clock, entropy, D, X
@@ -74,6 +73,7 @@ board.vo:board_of pure
 board.vo:leaderboard uses clock, D
 board.vo:season_totals uses D
 calendar.vo:current_season uses clock, D
+calendar.vo:logo uses clock, D
 calendar.vo:season_of uses clock, D
 championship.vo:ahead pure
 championship.vo:answer uses clock, D
@@ -117,7 +117,6 @@ config.vo:required pure
 config.vo:test "settings: required values, the origin rule and the defaults" pure
 config.vo:test_config pure
 config.vo:values_of pure
-config.vo:ws_origin pure
 courses.vo:check pure
 courses.vo:load uses D
 courses.vo:remove_course uses D
@@ -184,19 +183,6 @@ oidc.vo:sign_in_url pure
 oidc.vo:test "the sign-in URL and the token form carry what Google needs" pure
 oidc.vo:token_form pure
 oidc.vo:verified pure
-pages.vo:csp pure
-pages.vo:font pure
-pages.vo:home_icon pure
-pages.vo:icon pure
-pages.vo:index pure
-pages.vo:logo uses clock, D
-pages.vo:manifest pure
-pages.vo:module_named pure
-pages.vo:script pure
-pages.vo:shell pure
-pages.vo:style pure
-pages.vo:version pure
-pages.vo:versioned pure
 races.vo:betting_open pure
 races.vo:extras_by_race pure
 races.vo:extras_in pure

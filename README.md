@@ -8,9 +8,10 @@ season's FIS World Cup results and standings, which the server reads from fis-sk
 
 The app is in Swedish by default, with English one choice away on the profile page.
 
-It is written in vo and runs as one static executable: the server, the SQLite
-database and the pages (HTML, CSS, JavaScript and the font, embedded in the binary) with nothing loaded
-from another site.
+It is written in vo and runs as one static executable, the server with its SQLite database. The pages
+(HTML, CSS, JavaScript and the font in `client/static`) run in their own container, nginx (`client/`); Caddy
+sends `/api`, `/auth` and `/ws` to jackeman and everything else to the pages. Nothing is loaded from
+another site.
 
 ## Running it
 
@@ -122,7 +123,8 @@ docker compose up -d
 ```
 
 Without Docker: `vo run src/main.vo -- serve` serves on 127.0.0.1:18500, with the settings in the
-`JACKEMAN_*` environment variables and the database in `data/`.
+`JACKEMAN_*` environment variables and the database in `data/`: the API only, without the pages. For the
+site, start the Compose stack.
 
 ## Working on it
 
@@ -138,10 +140,10 @@ Where things are:
 
 - `src/*.vo`: the server. `app.vo` has the routes, `chat.vo` the chat, reactions and live events.
 - `src/migrations/`: the database tables (`podium/`, the name the database knows them by) and the seeded race data (`data/`).
-- `src/static/`: the pages. One stylesheet (`app.css`, the "Vinterljus" theme with its snowfall), one
+- `client/static/`: the pages. One stylesheet (`app.css`, the "Vinterljus" theme with its snowfall), one
   script per view in `js/`, the Swedish texts in `js/sv.js`.
 - `import/`: the scripts and sources that built the seeded skiers, photos and courses.
-- `src/backup.vo`: the daily backups; `src/static/js/privacy.js`: the privacy page, which must stay true
+- `src/backup.vo`: the daily backups; `client/static/js/privacy.js`: the privacy page, which must stay true
   of what jackeman stores.
 - `docs/SPEC.md`: what jackeman does; `docs/acceptance.md`: what the acceptance check showed.
 
@@ -154,5 +156,5 @@ Every text on the pages is written in English as `t("...")`; its Swedish version
 ## Licences
 
 The pages use the Familjen Grotesk typeface by Familjen STHLM, under the SIL Open Font License 1.1
-(`src/static/fonts/OFL.txt`). The skiers' photos carry their own credits and licences
+(`client/static/fonts/OFL.txt`). The skiers' photos carry their own credits and licences
 (`import/photo-credits.json`).

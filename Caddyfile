@@ -27,5 +27,12 @@
 		max_size 17MB
 	}
 
-	reverse_proxy 127.0.0.1:18500
+	# The API, sign-in and the chat's socket are jackeman's; the pages are the client's (nginx).
+	@jackeman path /api/* /auth/* /ws
+	handle @jackeman {
+		reverse_proxy 127.0.0.1:18500
+	}
+	handle {
+		reverse_proxy client:8080
+	}
 }

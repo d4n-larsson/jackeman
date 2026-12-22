@@ -552,31 +552,9 @@ def session(tmp, svc):
     r = request("GET", "/api/races")
     report(r.status == 401, "GET /api/races without a session: 401", r)
 
-    # ---- the pages
+    # ---- no pages: they are the client's (nginx, client/), and Caddy sends them there
     r = request("GET", "/")
-    page_csp = r.header("Content-Security-Policy") or ""
-    ok = r.status == 200 and "text/html" in (r.header("Content-Type") or "")
-    report(ok, "GET /: an HTML page", r)
-    directives = {d.strip().split(" ")[0]: d.strip() for d in page_csp.split(";") if d.strip()}
-    script = directives.get("script-src") or directives.get("default-src", "")
-    connect = directives.get("connect-src") or directives.get("default-src", "")
-    report("'self'" in script and "unsafe-inline" not in script and "*" not in script.split()[1:]
-           and "unsafe-inline" not in directives.get("default-src", ""),
-           "the page's CSP: scripts only from the service's own origin, no inline script", page_csp or "(no CSP)")
-    report(("'self'" in connect or "ws://127.0.0.1:18500" in connect) and "*" not in connect.split()[1:],
-           "the page's CSP allows the WebSocket and nothing else outside", page_csp or "(no CSP)")
-    html = r.body.decode("utf-8", "replace")
-    inline = [m for m in re.finditer(r"<script\b([^>]*)>(.*?)</script>", html, re.S | re.I)
-              if "src=" not in m.group(1).lower() and m.group(2).strip()]
-    handlers = re.findall(r"\son[a-z]+\s*=", html, re.I)
-    report(not inline and not handlers, "the page has no inline script or event handler attributes",
-           (inline[0].group(0)[:300] if inline else "") + " ".join(handlers[:5]))
-    outside = [u for u in re.findall(r"""(?:src|href)\s*=\s*["']([^"']+)""", html, re.I)
-               if re.match(r"(?:https?:)?//", u) and not u.startswith(BASE)]
-    report(not outside, "the page loads nothing from another origin", outside)
-    assets = [u for u in re.findall(r"""<script[^>]*\ssrc\s*=\s*["']([^"']+)""", html, re.I)]
-    bad = [(u, request("GET", urllib.parse.urljoin("/", u)).status) for u in assets]
-    report(assets and all(s == 200 for _, s in bad), "the page's scripts are served", bad or "no <script src>")
+    report(r.status == 404, "GET /: 404, jackeman serves no pages", r)
     r = request("GET", "/no/such/page/here.xyz")
     report(r.status == 404, "a path that is no page: 404", r)
 
@@ -1034,9 +1012,6 @@ def session(tmp, svc):
     report(r.status == 200 and (r.json or {}).get("group", {}).get("name") == "Team Anna"
            and (r.json or {}).get("group", {}).get("owner", {}).get("nickname") == anna.nickname,
            "GET /api/invites/{code}: the group and its owner", r)
-    r = request("GET", f"/invite/{code}")
-    report(r.status == 200 and "text/html" in (r.header("Content-Type") or "") and r.header("Content-Security-Policy"),
-           "the invite page /invite/{code}: HTML with a CSP", r)
     r = U["bert"].call("POST", f"/api/invites/{code}/accept")
     report(r.status == 409, "accepting when already a member: 409", r)
     outsider = U["dan"]

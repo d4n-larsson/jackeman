@@ -1,0 +1,60 @@
+# The pages. The image's entrypoint fills in ${JACKEMAN_BASE_URL} at start; the API, sign-in and /ws are
+# jackeman's, and Caddy sends them there.
+
+# The WebSocket's origin for the policy: ws:// or wss:// on the base URL's host.
+map "${JACKEMAN_BASE_URL}" $ws_origin {
+    "~^http(?<rest>.*)$" "ws$rest";
+}
+
+server {
+    listen 8080;
+    root /srv/static;
+    server_tokens off;
+    charset utf-8;
+    charset_types text/css application/javascript text/javascript;
+
+    location / {
+        return 404;
+    }
+
+    # The page shell; its script shows the view the path and hash name. Scripts, styles, images and
+    # connections (the WebSocket too) from the service's own origin only, and no inline script.
+    location ~ ^/(|privacy|invite/[^/]+)$ {
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'self' $ws_origin; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header Cache-Control "no-cache" always;
+        try_files /index.html =404;
+    }
+
+    # The scripts and style under the current version, kept for a year.
+    location ~ ^/static/@VERSION@/(js/[a-z]+\.js|app\.css)$ {
+        alias /srv/static/$1;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # Another version (a page loaded before a deploy) still gets the current file, but kept by no one.
+    location ~ "^/static/[0-9a-f]{12}/(js/[a-z]+\.js|app\.css)$" {
+        alias /srv/static/$1;
+        add_header Cache-Control "no-store";
+    }
+
+    location = /static/fonts/familjen-grotesk.woff2 {
+        alias /srv/static/fonts/familjen-grotesk.woff2;
+        add_header Cache-Control "public, max-age=31536000";
+    }
+
+    location = /favicon.svg {
+        alias /srv/static/icon.svg;
+        add_header Cache-Control "public, max-age=86400";
+    }
+
+    location = /manifest.webmanifest {
+        alias /srv/static/manifest.webmanifest;
+        types { }
+        default_type application/manifest+json;
+        add_header Cache-Control "public, max-age=86400";
+    }
+
+    location ~ ^/icons/[a-z0-9-]+\.png$ {
+        add_header Cache-Control "public, max-age=86400";
+    }
+}

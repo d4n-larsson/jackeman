@@ -108,12 +108,6 @@ export fn is_origin(s: str) -> bool {
     }
 }
 
-# The WebSocket form of the origin, for the pages' Content-Security-Policy.
-#     ws_origin("https://jackeman.example") is "wss://jackeman.example"
-export fn ws_origin(base: str) -> str {
-    return "ws" + slice(base, 4, len(base));
-}
-
 # Whether the address is one of JACKEMAN_ADMIN_EMAILS, without regard to case.
 export fn is_admin(cfg: Config, email: str) -> bool {
     return lists.has_item(cfg.admins, lower(email));

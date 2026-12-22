@@ -4,9 +4,9 @@ What was run for each step of `docs/SPEC.md`, and what it showed.
 
 ## The automated check
 
-`VO=vo python3 docs/acceptance/check.py` on ports 18500/18501: **190 of 190 steps passed.**
+`VO=vo python3 docs/acceptance/check.py` on ports 18500/18501: **186 of 186 steps passed.**
 
-The check follows podium as it is now, which differs from `docs/SPEC.md` in three ways, each decided by
+The check follows podium as it is now, which differs from `docs/SPEC.md` in four ways, each decided by
 the product owner:
 
 - **Seeded race data.** Every new database starts with the Falun 2027 races, preliminary start lists,
@@ -19,6 +19,10 @@ the product owner:
   403 ("join or create a group first") to a user in no group; admins are exempt, to set up races.
   `GET /api/me` also gives `group_id`. The check puts its users into groups before they bet, and tests
   the refusal, joining, leaving, and an owner who deletes their group and makes a new one.
+
+- **The pages are not jackeman's.** nginx serves them from `client/`, with their Content-Security-Policy,
+  and Caddy sends it everything but `/api`, `/auth` and `/ws`. The check's page steps are one: `GET /`
+  on jackeman is 404.
 
 The reference implementation in `vo-experiment-oracles` follows the spec, so it no longer passes this
 check. Earlier runs during development used a copy with the ports moved to 18600/18601, because another
