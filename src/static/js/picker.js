@@ -135,7 +135,7 @@ export function picker(race, entries, onDone) {
     await onDone(t("Bet withdrawn."));
   }) }, t("Withdraw")) : null;
 
-  box.append(
+  put(box,
     h("strong", {}, t(race.my_bet ? "Your podium" : "Pick your podium")),
     h("p", { class: "muted small" }, t("Tap skiers to fill the podium; tap a place to change it. "
       + "Exact place: 5 points. On the podium, other place: 2. All three exact: 5 more.")
