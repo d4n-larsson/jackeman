@@ -104,13 +104,25 @@ export async function ownerTools(group) {
     const list = await api("GET", `/api/groups/${id}/invites`);
     put(invites,
       h("p", { class: "small muted" }, t("An invite link works for anyone signed in, for 7 days.")),
-      list.map((inv) => h("div", { class: "row spread" },
-        h("input", { value: inv.url, readonly: true, "aria-label": t("Invite link"), onfocus: (ev) => ev.target.select() }),
-        h("span", { class: "muted small" }, t("until {date}", { date: new Date(inv.expires_ms).toLocaleDateString(locale) })),
-        h("button", { type: "button", class: "link", onclick: guarded(invites, async () => {
-          await api("DELETE", `/api/invites/${encodeURIComponent(inv.code)}`);
-          await drawInvites();
-        }) }, t("revoke")))),
+      list.map((inv) => {
+        const url = h("input", { class: "invite-url", value: inv.url, readonly: true, "aria-label": t("Invite link"), onfocus: (ev) => ev.target.select() });
+        // Copied to the clipboard; where the browser refuses, the link is selected to copy by hand.
+        const copy = h("button", { type: "button", class: "quiet", onclick: async () => {
+          try {
+            await navigator.clipboard.writeText(inv.url);
+            copy.replaceChildren(icon("check"), t("Copied"));
+            setTimeout(() => copy.replaceChildren(icon("copy"), t("Copy")), 2000);
+          } catch (e) {
+            url.focus();
+          }
+        } }, icon("copy"), t("Copy"));
+        return h("div", { class: "row spread" }, url, copy,
+          h("span", { class: "muted small" }, t("until {date}", { date: new Date(inv.expires_ms).toLocaleDateString(locale) })),
+          h("button", { type: "button", class: "link", onclick: guarded(invites, async () => {
+            await api("DELETE", `/api/invites/${encodeURIComponent(inv.code)}`);
+            await drawInvites();
+          }) }, t("revoke")));
+      }),
       h("button", { type: "button", onclick: guarded(invites, async () => {
         await api("POST", `/api/groups/${id}/invites`);
         await drawInvites();

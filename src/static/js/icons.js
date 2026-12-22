@@ -27,6 +27,7 @@ const ICONS = {
   plus: ["M12 5v14", "M5 12h14"],
   search: [["circle", 11, 11, 6.5], "M16 16l4.5 4.5"],
   chevron: ["M6.5 9.5 12 15l5.5-5.5"],
+  copy: ["M9 9h11v11H9z", "M15 9V4H4v11h5"],
   edit: ["M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4"],
   mountain: ["M2.5 19.5 9 8.5l4 6 3-4 5.5 9z", "M9 8.5l2 3.2"],
   calendar: ["M4 6h16v14H4z", "M4 10.5h16", "M8.5 3.5v5", "M15.5 3.5v5"],

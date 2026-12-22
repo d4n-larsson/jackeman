@@ -494,6 +494,8 @@ export const sv = {
   "no such icon": "ikonen finns inte",
   "no logo": "ingen logotyp",
   "The event's logo": "Evenemangets logotyp",
+  "Copy": "Kopiera",
+  "Copied": "Kopierad",
   "World Cup": "Världscupen",
   "The World Cup: results and standings →": "Världscupen: resultat och ställning →",
   "Overall": "Totalt",

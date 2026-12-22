@@ -471,6 +471,8 @@ label > input, label > select { display: block; width: 100%; margin-top: 6px; co
 .dropdown { position: relative; display: inline-flex; max-width: 100%; vertical-align: middle; }
 label > .dropdown { display: flex; width: fit-content; margin-top: 6px; }
 .grid2 label > .dropdown { width: 100%; }
+/* An invite link takes the row's free width, its copy button and date beside it. */
+.invite-url { flex: 1 1 20rem; min-width: 0; }
 .dropdown select { -webkit-appearance: none; appearance: none; width: 100%; min-width: 10rem; padding-right: 40px; cursor: pointer; color: var(--text); font-weight: 400; }
 .dropdown .icon { position: absolute; right: 12px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .dropdown select:focus + .icon { color: var(--accent); }
