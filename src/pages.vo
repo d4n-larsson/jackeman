@@ -204,8 +204,9 @@ export fn manifest[D: effects](
     return ok(web.with_response_header(reply, "Cache-Control", "public, max-age=86400"));
 }
 
-# GET /icons/{name}: the home-screen icons, made from icon.svg and icons/full.svg (full bleed, the flake
-# inside the middle 80% that a round mask keeps), cached for a day.
+# GET /icons/{name}: the home-screen icons, a white flake on deep blue: from icons/full.svg (iPhone and the
+# standard ones) and icons/maskable.svg (Android's crop, the flake well inside the middle 80% it keeps);
+# cached for a day.
 export fn home_icon[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
