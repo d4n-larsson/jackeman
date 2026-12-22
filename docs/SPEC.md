@@ -301,8 +301,9 @@ picks it on their profile (kept in the browser). The English text is the key of 
 
 Pages are answered at `/` (the start page), `/invite/{code}` and any other path the pages use outside
 `/api/`, `/auth/` and `/ws`; a path that is no page is 404. Every answer that is a page carries a `Content-Security-Policy` that allows only the service's own origin
-for scripts, styles, images and connections (`connect-src` must include the WebSocket), and no inline
-script.
+for scripts, styles, images, fonts, the manifest and connections (`connect-src` must include the WebSocket),
+and no inline script. The app's icon is `/favicon.svg`; `/manifest.webmanifest` and `/icons/` give phones
+what they need to put jackeman on the home screen.
 
 ## Tests
 

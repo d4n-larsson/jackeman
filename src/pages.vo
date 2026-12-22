@@ -3,6 +3,7 @@
 # The shell names its script and style under a version, the hash of their contents, so browsers keep
 # them for a year and a deploy that changes them changes their addresses.
 import config;
+import std.bytes;
 import std.crypto;
 import std.http;
 import std.text;
@@ -33,9 +34,9 @@ const app_css = embed("static/app.css");
 
 # The policy of the pages: scripts, styles, images and connections (the WebSocket too) from the
 # service's own origin only.
-#     csp("http://h") is "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' ws://h; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+#     csp("http://h") is "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'self' ws://h; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 export fn csp(base: str) -> str {
-    return "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' " + config.ws_origin(base) + "; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    return "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'self' " + config.ws_origin(base) + "; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 }
 
 # The version of the page's scripts and style: the start of the hash of them all.
@@ -181,13 +182,54 @@ export fn font[D: effects](
     return ok(web.with_response_header(reply, "Cache-Control", "public, max-age=31536000"));
 }
 
-# GET /favicon.svg: the app's icon (a podium under a snowflake), cached for a day.
+# GET /favicon.svg: the app's icon, a snowflake (dark blue, light blue on a dark tab bar), cached for a day.
 export fn icon[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
 ) -> result[http.Response] {
     let reply = web.text_reply(200, "image/svg+xml", embed("static/icon.svg"));
+    return ok(web.with_response_header(reply, "Cache-Control", "public, max-age=86400"));
+}
+
+# GET /manifest.webmanifest: what a phone needs to put jackeman on its home screen.
+export fn manifest[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] {
+    let reply = web.text_reply(200, "application/manifest+json", embed(
+        "static/manifest.webmanifest"
+    ));
+    return ok(web.with_response_header(reply, "Cache-Control", "public, max-age=86400"));
+}
+
+# GET /icons/{name}: the home-screen icons, made from icon.svg and icons/full.svg (full bleed, the flake
+# inside the middle 80% that a round mask keeps), cached for a day.
+export fn home_icon[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] {
+    var png = bytes.from_text("");
+    match get_or(vars, "name", "") {
+        case "apple-touch-icon.png" {
+            set png = embed_bytes("static/icons/apple-touch-icon.png");
+        }
+        case "icon-192.png" {
+            set png = embed_bytes("static/icons/icon-192.png");
+        }
+        case "icon-512.png" {
+            set png = embed_bytes("static/icons/icon-512.png");
+        }
+        case "maskable-512.png" {
+            set png = embed_bytes("static/icons/maskable-512.png");
+        }
+        else {
+            return err("not_found: no such icon");
+        }
+    }
+    let reply = web.bytes_reply(200, "image/png", png);
     return ok(web.with_response_header(reply, "Cache-Control", "public, max-age=86400"));
 }
 

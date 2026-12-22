@@ -485,5 +485,6 @@ export const sv = {
   "the best Swede must be a Swede of this race": "bästa svensk måste vara en svensk i det här loppet",
   "the championship questions are closed": "VM-frågorna är stängda",
   "{n} of 3 answered · closes in {time}": "{n} av 3 besvarade · stänger om {time}",
-  "{n} points from these questions.": "{n} poäng från de här frågorna."
+  "{n} points from these questions.": "{n} poäng från de här frågorna.",
+  "no such icon": "ikonen finns inte"
 };
