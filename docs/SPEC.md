@@ -127,8 +127,10 @@ Swede.
 **Upsets.** In an individual race with World Cup standings of its kind (sprint or distance) imported, an
 entry outside the top 15 of those standings, or not in them, is a longshot. Each pick of a longshot whose
 rank is 1, 2 or 3 scores **3 points** more, whatever the place it was picked for. The current standings
-count: a later import of the standings changes the upsets of races already scored. Relays and team
-sprints have no longshots.
+count: a later import of the standings changes the upsets of races already scored. Until the season's first
+race starts, the live World Cup standings (below) replace the imported ones every half hour, matched to
+FIS codes through the results pages; from that start on they stay as they were, so no bonus changes after
+its race. Relays and team sprints have no longshots.
 
 **The best Swede.** An individual race (not a relay or team sprint) with at least two entries of nation
 `SWE` asks which of them finishes best. The pick is optional and part of the bet (placed, changed and
@@ -306,8 +308,8 @@ picks it on their profile (kept in the browser). The English text is the key of 
   women: the overall, distance and sprint standings (the top 30, all on request, Swedes marked) and each
   race's top ten, newest first. The server's background job reads them from fis-ski.com every half hour
   (FIS has no open API, so its pages are read): the events with results that are not done, the official
-  results of their races once, and both standings. They do not change the game's own standings, which
-  come from the import.
+  results of their races once, and both standings. Until the season's first race starts they are also the
+  game's standings for the longshots (see Upsets).
 - **Friends** (`#/friends/{id}`): the people of one of the user's groups (the groups are the whole app, so
   they have no page of their own), the others one tap away: members, and for the owner the invites,
   member management, rename and delete; a member can leave. Below, joining another group by its invite

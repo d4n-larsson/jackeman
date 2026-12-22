@@ -124,7 +124,9 @@ courses.vo:remove_course uses D
 courses.vo:save uses D
 fis.vo:fetch uses net
 fis.vo:field pure
+fis.vo:iso_day pure
 fis.vo:parse_calendar pure
+fis.vo:parse_codes pure
 fis.vo:parse_event pure
 fis.vo:parse_race pure
 fis.vo:parse_standings pure
@@ -309,6 +311,7 @@ store.vo:test "the race data seeds Falun 2027 once, and leaves a race that has e
 store.vo:text_v pure
 worldcup.vo:event_url pure
 worldcup.vo:fake_fis pure
+worldcup.vo:for_longshots uses clock, D
 worldcup.vo:known uses D
 worldcup.vo:read_event uses D, N
 worldcup.vo:refresh uses clock, D, N
@@ -318,5 +321,5 @@ worldcup.vo:season_code pure
 worldcup.vo:show uses clock, D
 worldcup.vo:standings_of uses D
 worldcup.vo:standings_url pure
-worldcup.vo:test "the World Cup from FIS's pages: official races once, qualifications left out, standings with the unranked" uses clock
+worldcup.vo:test "the World Cup from FIS's pages: official races once, qualifications left out, standings with the unranked; the game's standings follow until the first start" uses clock
 worldcup.vo:world_cup uses D

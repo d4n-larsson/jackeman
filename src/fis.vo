@@ -26,8 +26,10 @@ export record Race {
     top: list[Placing];
 }
 
-# One skier in the cup standings: the overall, distance and sprint ranks (none when not ranked) and points.
+# One skier in the cup standings: FIS's competitor id (its results pages give the FIS code of it), the
+# overall, distance and sprint ranks (none when not ranked) and points.
 export record Standing {
+    competitor_id: int;
     name: str;
     nation: str;
     overall: option.Option[int];
@@ -160,11 +162,45 @@ export fn parse_race(race_id: int, page: str) -> Race {
     };
 }
 
+# A skier's FIS competitor id and FIS code, as a results page gives both.
+export record Code {
+    competitor_id: int;
+    fis_code: str;
+}
+
+# The competitor ids and FIS codes of everyone on a results page (a team's members have no FIS code there).
+export fn parse_codes(page: str) -> list[Code] {
+    let out = new list[Code];
+    for row in rows_of(page, `<a class="table-row`) {
+        let id = value_or(parse_int(field(row, regex.regex(`competitorid=(\d+)`))), 0);
+        let code = field(row, regex.regex(`justify-right gray">(\d+)<`));
+        if id > 0 and code != "" {
+            push(out, new Code { competitor_id: id, fis_code: code });
+        }
+    }
+    return out;
+}
+
+# The day in a standings' "After ..." line, as an ISO date; "" when it has none.
+#     iso_day("After Men's Sprint Davos (SUI) 13-12-2026 (11/41)") is "2026-12-13"
+#     iso_day("") is ""
+export fn iso_day(as_of: str) -> str {
+    match regex.first_match(as_of, regex.regex(`(\d\d)-(\d\d)-(\d\d\d\d)`)) {
+        case some(m) {
+            return m.groups[3] + "-" + m.groups[2] + "-" + m.groups[1];
+        }
+        case none {
+            return "";
+        }
+    }
+}
+
 # A cup standings page: each skier's overall, distance and sprint rank and points.
 export fn parse_standings(page: str) -> Standings {
     let rows = new list[Standing];
     for row in rows_of(page, `<a class="table-row  reset-padding"`) {
         var s = new Standing {
+            competitor_id: value_or(parse_int(field(row, regex.regex(`competitorid=(\d+)`))), 0),
             name: field(row, regex.regex(`align-xs-top">([^<]*)<`)),
             nation: field(row, regex.regex(`country__name-short">([^<]*)<`)),
             overall: option.Option.none,

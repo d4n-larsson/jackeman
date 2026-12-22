@@ -5,6 +5,7 @@ import calendar;
 import config;
 import fis;
 import session;
+import standings;
 import std.http;
 import std.option;
 import std.sqlite;
@@ -86,12 +87,13 @@ fn save_standings[D: effects](
     let clear = sqlite.sql("delete from wc_standings where season = ? and gender = ?");
     let _ = try sqlite.exec(ctx.db, clear, [store.text_v(season), store.text_v(gender)]);
     let ins = sqlite.sql(
-        "insert into wc_standings (season, gender, name, nation, overall, overall_points, distance, distance_points, sprint, sprint_points, as_of) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        "insert into wc_standings (season, gender, competitor_id, name, nation, overall, overall_points, distance, distance_points, sprint, sprint_points, as_of) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
     for x in s.rows {
         let _ = try sqlite.exec(ctx.db, ins, [
             store.text_v(season),
             store.text_v(gender),
+            store.int_v(x.competitor_id),
             store.text_v(x.name),
             store.text_v(x.nation),
             store.opt_int_v(x.overall),
@@ -152,7 +154,69 @@ export fn refresh[D: effects, N: effects](
             try sqlite.atomically(ctx.db, fn() => save_standings(ctx, season, gender, s));
         }
     }
-    return ok();
+    return for_longshots(ctx, season);
+}
+
+record FirstStart {
+    first_ms: option.Option[int];
+}
+
+# The live standings as the game's (standings.vo: the longshots, and the ranks beside a race's entries),
+# by FIS code, until the season's first race starts; from then on they stay as they were then, so no
+# bet's bonus changes after its race. Left as they are while a skier in a top 15 has no FIS code yet:
+# that skier would count as a longshot.
+fn for_longshots[D: effects](ctx: store.Ctx[uses D], season: str) -> result[void] uses clock, D {
+    let season_v = [store.text_v(season)];
+    let first: list[FirstStart] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql("select min(start_ms) as first_ms from races where season = ?"),
+        season_v
+    );
+    if len(first) == 0 or option.or_else(first[0].first_ms, 0) <= store.now(ctx) {
+        return ok();
+    }
+    let missing = try store.count(
+        ctx.db,
+        sqlite.sql(
+            "select count(*) as n from wc_standings s left join wc_codes c on c.competitor_id = s.competitor_id where s.season = ? and c.fis_code is null and (s.sprint <= 15 or s.distance <= 15)"
+        ),
+        season_v
+    );
+    let sprint: list[standings.StandingIn] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql(
+            "select c.fis_code, s.sprint as rank, s.sprint_points as points from wc_standings s join wc_codes c on c.competitor_id = s.competitor_id where s.season = ? and s.sprint is not null"
+        ),
+        season_v
+    );
+    let distance: list[standings.StandingIn] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql(
+            "select c.fis_code, s.distance as rank, s.distance_points as points from wc_standings s join wc_codes c on c.competitor_id = s.competitor_id where s.season = ? and s.distance is not null"
+        ),
+        season_v
+    );
+    if missing > 0 or len(sprint) + len(distance) == 0 {
+        return ok();
+    }
+    let days: list[AsOfRow] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql("select distinct as_of from wc_standings where season = ?"),
+        season_v
+    );
+    var day = "";
+    for d in days {
+        if fis.iso_day(d.as_of) > day {
+            set day = fis.iso_day(d.as_of);
+        }
+    }
+    let live = new standings.StandingsIn {
+        as_of: day,
+        sprint: option.Option.some(sprint),
+        distance: option.Option.some(distance)
+    };
+    try standings.check(live);
+    return sqlite.atomically(ctx.db, fn() => standings.save(ctx, season, live));
 }
 
 # The official results of an event's races not kept yet, each kept once it has a top. The event is done,
@@ -172,6 +236,15 @@ fn read_event[D: effects, N: effects](
                 db_url + "general/results.html?sectorcode=CC&raceid=" + str(race_id)
             );
             let race = fis.parse_race(race_id, page);
+            for c in fis.parse_codes(page) {
+                let code = sqlite.sql(
+                    "insert or replace into wc_codes (competitor_id, fis_code) values (?, ?)"
+                );
+                let _ = try sqlite.exec(ctx.db, code, [
+                    store.int_v(c.competitor_id),
+                    store.text_v(c.fis_code)
+                ]);
+            }
             set done = done and len(race.top) > 0;
             if len(race.top) > 0 {
                 try sqlite.atomically(ctx.db, fn() => save_race(ctx, season, race));
@@ -194,7 +267,7 @@ fn standings_of[D: effects](
     let rows: list[fis.Standing] = try sqlite.query_as(
         ctx.db,
         sqlite.sql(
-            "select name, nation, overall, overall_points, distance, distance_points, sprint, sprint_points from wc_standings where season = ? and gender = ? order by rowid"
+            "select competitor_id, name, nation, overall, overall_points, distance, distance_points, sprint, sprint_points from wc_standings where season = ? and gender = ? order by rowid"
         ),
         params
     );
@@ -286,7 +359,7 @@ fn fake_fis(url: str) -> result[str] {
         return ok(
             `<h1 class="heading heading_l2">Ruka (FIN)</h1><div class="event-header__kind"> Women's 10km Interval Start Classic </div>
 <div data-iso-date="2026-11-27T11:30:00+02:00">
-<a class="table-row" href="x"><div class="g-xs-2 justify-right pr-1 bold">
+<a class="table-row" href="x?competitorid=190104"><div class="g-xs-2 justify-right pr-1 bold">
   1  </div><div class="pr-1 g-lg-2 justify-right gray">3505990</div><div class="justify-left athlete-name">ANDERSSON Ebba   </div>
 <span class="country__name-short">SWE</span><div class="g-md-2 justify-right blue bold hidden-sm hidden-xs"> 25:19.4 </div>
 <a class="table-row" href="x"><div class="g-xs-2 justify-right pr-1 bold"> </div><div class="justify-left athlete-name">DNF Skier</div>`
@@ -295,7 +368,7 @@ fn fake_fis(url: str) -> result[str] {
     if text.contains(url, "cup-standings") and text.contains(url, "gendercode=W") {
         return ok(
             `<span class="note note_text">After Women's Sprint Davos (SUI) 13-12-2026 (11/41)</span>
-<a class="table-row  reset-padding" href="x"><div class="justify-left bold align-xs-top">
+<a class="table-row  reset-padding" href="x?competitorid=190104"><div class="justify-left bold align-xs-top">
     SVAHN Linn
   </div><span class="country__name-short">SWE</span>
 <div class="g-xs-9 hidden-sm-up justify-left">ALL</div><div class="g-xs-5 g-sm-4 g-md-5 g-lg-8 justify-right bold">1</div><div class="pl-xs-1 pl-sm-1 g-xs-10 g-sm-7 g-md-9 g-lg-8 justify-right bold">839</div>
@@ -306,7 +379,7 @@ fn fake_fis(url: str) -> result[str] {
     return ok("");
 }
 
-test "the World Cup from FIS's pages: official races once, qualifications left out, standings with the unranked"
+test "the World Cup from FIS's pages: official races once, qualifications left out, standings with the unranked; the game's standings follow until the first start"
     uses clock {
     let ctx = store.memory(config.test_config());
     let st = sqlite.sql(
@@ -335,6 +408,7 @@ test "the World Cup from FIS's pages: official races once, qualifications left o
     expect_eq(wc.women.as_of, "After Women's Sprint Davos (SUI) 13-12-2026 (11/41)");
     expect_eq(wc.women.rows, [
         new fis.Standing {
+            competitor_id: 190104,
             name: "SVAHN Linn",
             nation: "SWE",
             overall: option.Option.some(1),
@@ -345,6 +419,25 @@ test "the World Cup from FIS's pages: official races once, qualifications left o
             sprint_points: 0
         }
     ]);
+    let game = value_or(standings.ranks_for(ctx, "2026-27", "distance"), new standings.Ranks {
+        as_of: "",
+        ranks: new map[str, int]
+    });
+    expect_eq(game.as_of, "2026-12-13");
+    expect_eq(keys(game.ranks), ["3505990"]);
+    expect_eq(standings.rank_of(game, option.Option.some("3505990")), option.Option.some(1));
+    let all_ranks = sqlite.sql("select count(*) as n from standings");
+    let clear = sqlite.sql("delete from standings");
+    expect_eq(sqlite.exec(ctx.db, clear, []), ok(new sqlite.Changes { changed: 1, last_id: 0 }));
+    let started = new store.Ctx { db: ctx.db, cfg: ctx.cfg, fixed_now: 99999999999 };
+    expect_eq(for_longshots(started, "2026-27"), ok());
+    expect_eq(store.count(ctx.db, all_ranks, []), ok(0));
+    let uncoded = sqlite.sql(
+        "insert into wc_standings (season, gender, competitor_id, name, nation, overall, overall_points, distance, distance_points, sprint, sprint_points, as_of) values ('2026-27', 'M', 7, 'X', 'NOR', 2, 9, 2, 9, null, 0, '')"
+    );
+    expect_eq(sqlite.exec(ctx.db, uncoded, []), ok(new sqlite.Changes { changed: 1, last_id: 2 }));
+    expect_eq(for_longshots(ctx, "2026-27"), ok());
+    expect_eq(store.count(ctx.db, all_ranks, []), ok(0));
     expect_eq(len(wc.men.rows), 0);
     expect_eq(fis.parse_event(value_or(fake_fis("eventid=1"), "")).done, false);
 }
