@@ -131,14 +131,23 @@ function trail(races, next) {
   ];
 }
 
+// The newest headlines from Swedish ski news sites, each opening the article on its site.
+function news(items) {
+  if (!items.length) return null;
+  return [h("h2", {}, t("News")),
+    h("div", { class: "card rows" }, items.map((n) => h("a", { class: "news-row", href: n.url, target: "_blank", rel: "noopener" },
+      h("strong", {}, n.title), h("span", { class: "muted small" }, `${n.source} · ${fmtLocal(n.published_ms)} ↗`))))];
+}
+
 export async function viewHome() {
   const groupsP = api("GET", "/api/groups");
   const boardP = groupsP.then((gs) => {
     const g = bestGroup(gs);
     return g ? api("GET", `/api/groups/${g.id}/leaderboard`) : null;
   });
-  const [races, groups, questions, gboard] = await Promise.all([
+  const [races, groups, questions, gboard, headlines] = await Promise.all([
     api("GET", "/api/races"), groupsP, api("GET", "/api/championship"), boardP,
+    api("GET", "/api/news").catch(() => []),
   ]);
   const group = bestGroup(groups);
   const now = Date.now();
@@ -166,6 +175,7 @@ export async function viewHome() {
     section("Waiting for results", running, null),
     trail(races, next),
     section("Latest results", latest, null),
+    news(headlines),
     questions.open ? null : championshipCard(questions),
     h("p", {}, h("a", { href: "/#/races" }, t("The season's calendar →"))),
     h("p", {}, h("a", { href: "/#/worldcup" }, t("The World Cup: results and standings →"))),

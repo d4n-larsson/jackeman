@@ -167,11 +167,23 @@ invites.vo:revoke_invite uses clock, D
 invites.vo:show_invite uses clock, D
 invites.vo:team_of uses D
 invites.vo:valid_invite uses clock, D
-main.vo:background uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("www.fis-ski.com"), clock, D
-main.vo:main uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com", "www.fis-ski.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+main.vo:background uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("www.fis-ski.com", "www.langd.se", "www.svt.se"), clock, D
+main.vo:main uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com", "www.fis-ski.com", "www.langd.se", "www.svt.se"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
 main.vo:read_settings uses env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL")
 main.vo:report uses console
-main.vo:serve uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com", "www.fis-ski.com"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+main.vo:serve uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com", "www.fis-ski.com", "www.langd.se", "www.svt.se"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+news.vo:element_text pure
+news.vo:fake_feed pure
+news.vo:feeds pure
+news.vo:fetch uses net
+news.vo:first pure
+news.vo:latest uses D
+news.vo:parse_feed pure
+news.vo:refresh uses D, N
+news.vo:rss_ms pure
+news.vo:save uses D
+news.vo:show uses D
+news.vo:test "headlines from the feeds, newest first, each once; a link off the feed's site or an item without a date left out" pure
 oidc.vo:audience_ok pure
 oidc.vo:check_claims pure
 oidc.vo:good_claims pure

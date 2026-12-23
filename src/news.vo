@@ -1,0 +1,252 @@
+# News about cross-country skiing from Swedish sites' RSS feeds. The server's background job reads them every
+# half hour (refresh) and keeps the newest headlines; GET /api/news answers from there. Only a headline, its
+# site, its time and its link are kept: the article is read on the site.
+# ponytail: RSS read with patterns, not an XML parser; a feed that changes its form gives no items until
+# the patterns follow.
+import config;
+import session;
+import std.http;
+import std.option;
+import std.regex;
+import std.sqlite;
+import std.text;
+import std.time;
+import std.web;
+import store;
+
+# A feed: the site's name as shown, the feed's address, and the start every link of it must have.
+record Feed {
+    source: str;
+    url: str;
+    site: str;
+}
+
+# One headline.
+export record Item {
+    source: str;
+    title: str;
+    url: str;
+    published_ms: int;
+}
+
+# How many headlines the database keeps, and how many GET /api/news gives.
+const kept = 60;
+const shown = 8;
+
+fn feeds() -> list[Feed] {
+    return [
+        new Feed {
+            source: "Längd.se",
+            url: "https://www.langd.se/category/traditionell-langdakning/feed/",
+            site: "https://www.langd.se/"
+        },
+        new Feed {
+            source: "SVT Sport",
+            url: "https://www.svt.se/sport/langdskidor/rss.xml",
+            site: "https://www.svt.se/"
+        }
+    ];
+}
+
+# A feed (the tests give their own).
+export fn fetch(url: str) -> result[str] uses net {
+    let headers = [new http.Header { name: "User-Agent", value: "jackeman (news headlines)" }];
+    let resp = try http.send("GET", url, headers, "", 30000);
+    if resp.status != 200 {
+        return err(url + " answered " + str(resp.status));
+    }
+    return ok(resp.body);
+}
+
+# The text of an element: a CDATA section as it is, anything else with its entities decoded; trimmed.
+#     element_text("<![CDATA[Svahn & Sundling]]>") is "Svahn & Sundling"
+#     element_text("Svahn &amp; Sundling &#8211; VM") is "Svahn & Sundling – VM"
+fn element_text(raw: str) -> str {
+    let s = trim(raw);
+    if text.starts_with(s, "<![CDATA[") and text.ends_with(s, "]]>") {
+        return trim(slice(s, 9, len(s) - 3));
+    }
+    return trim(text.html_unescape(s));
+}
+
+fn first(s: str, re: regex.Regex) -> str {
+    match regex.first_match(s, re) {
+        case some(m) {
+            return element_text(m.groups[1]);
+        }
+        case none {
+            return "";
+        }
+    }
+}
+
+# An RSS date (RFC 822: "Wed, 23 Dec 2026 08:08:29 +0100" or with GMT) in ms; none when it is not one.
+#     rss_ms("Wed, 23 Dec 2026 08:08:29 +0100") is option.Option.some(1798009709000)
+#     rss_ms("Wed, 23 Dec 2026 07:08:29 GMT") is option.Option.some(1798009709000)
+export fn rss_ms(s: str) -> option.Option[int] {
+    match regex.first_match(s, regex.regex(
+        `(\d{1,2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}:\d{2}:\d{2}) (?:([+-]\d{2})(\d{2})|GMT|UT|UTC|Z)`
+    )) {
+        case some(m) {
+            let month = find("JanFebMarAprMayJunJulAugSepOctNovDec", m.groups[2]);
+            if month < 0 or month % 3 != 0 {
+                return option.Option.none;
+            }
+            var offset = "Z";
+            if m.took_part[5] {
+                set offset = m.groups[5] + ":" + m.groups[6];
+            }
+            let iso = m.groups[3] + "-" + text.pad_left(str(month / 3 + 1), 2, "0") + "-" + text.pad_left(m.groups[1], 2, "0") + "T" + m.groups[4] + offset;
+            match time.parse_time(iso) {
+                case ok(ms) {
+                    return option.Option.some(ms);
+                }
+                case err(_) {
+                    return option.Option.none;
+                }
+            }
+        }
+        case none {
+            return option.Option.none;
+        }
+    }
+}
+
+# A feed's items: those with a title, a link on the feed's own site and a date.
+export fn parse_feed(source: str, site: str, page: str) -> list[Item] {
+    let out = new list[Item];
+    let parts = split(page, "<item>");
+    for part in slice(parts, 1, len(parts)) {
+        let title = first(part, regex.regex(`<title>([\s\S]*?)</title>`));
+        let url = first(part, regex.regex(`<link>([\s\S]*?)</link>`));
+        match rss_ms(first(part, regex.regex(`<pubDate>([\s\S]*?)</pubDate>`))) {
+            case some(ms) {
+                if title != "" and text.starts_with(url, site) {
+                    push(out, new Item {
+                        source: source,
+                        title: title,
+                        url: url,
+                        published_ms: ms
+                    });
+                }
+            }
+            case none {
+            }
+        }
+    }
+    return out;
+}
+
+fn save[D: effects](ctx: store.Ctx[uses D], items: list[Item]) -> result[void] uses D {
+    let st = sqlite.sql(
+        "insert into news (url, source, title, published_ms) values (?, ?, ?, ?) on conflict (url) do update set title = excluded.title, published_ms = excluded.published_ms"
+    );
+    for item in items {
+        let _ = try sqlite.exec(ctx.db, st, [
+            store.text_v(item.url),
+            store.text_v(item.source),
+            store.text_v(item.title),
+            store.int_v(item.published_ms)
+        ]);
+    }
+    let prune = sqlite.sql(
+        "delete from news where url not in (select url from news order by published_ms desc limit ?)"
+    );
+    let _ = try sqlite.exec(ctx.db, prune, [store.int_v(kept)]);
+    return ok();
+}
+
+# Reads every feed and keeps what is new. A feed that fails is left for the next round; the others count.
+export fn refresh[D: effects, N: effects](
+    ctx: store.Ctx[uses D],
+    get: fn(str) -> result[str] uses N
+) -> result[void] uses D, N {
+    var failed = new list[str];
+    for f in feeds() {
+        match get(f.url) {
+            case ok(page) {
+                let items = parse_feed(f.source, f.site, page);
+                try sqlite.atomically(ctx.db, fn() => save(ctx, items));
+            }
+            case err(e) {
+                push(failed, e);
+            }
+        }
+    }
+    if len(failed) > 0 {
+        return err(join(failed, "; "));
+    }
+    return ok();
+}
+
+# The newest headlines, newest first.
+export fn latest[D: effects](ctx: store.Ctx[uses D]) -> result[list[Item]] uses D {
+    let st = sqlite.sql(
+        "select source, title, url, published_ms from news order by published_ms desc limit ?"
+    );
+    return sqlite.query_as(ctx.db, st, [store.int_v(shown)]);
+}
+
+# GET /api/news: the newest headlines from the feeds, as last read.
+export fn show[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses D {
+    let _ = try session.signed_in(ctx, r);
+    return ok(web.json_reply(200, try latest(ctx)));
+}
+
+# The two feeds cut down, as the sites wrote them in December 2026, and one link to another site.
+fn fake_feed(url: str) -> result[str] {
+    if text.contains(url, "langd.se") {
+        return ok(
+            `<rss><channel><title>Traditionell längdåkning Archives - Langd.se</title><link>https://www.langd.se/</link>
+	<item>
+		<title>Sveriges trupp till Tour de Ski &#8211; herrtalangen saknas</title>
+		<link>https://www.langd.se/traditionell-langdakning/sveriges-trupp/</link>
+		<pubDate>Tue, 22 Dec 2026 12:10:02 +0000</pubDate>
+	</item>
+	<item>
+		<title>Elsewhere</title>
+		<link>javascript:alert(1)</link>
+		<pubDate>Tue, 22 Dec 2026 12:00:00 +0000</pubDate>
+	</item></channel></rss>`
+        );
+    }
+    if text.contains(url, "svt.se") {
+        return ok(`<rss version="2.0"><channel><title>Längdskidor | SVT Sport</title>
+<item>
+ <title><![CDATA[Så firar de svenska längdstjärnorna jul]]></title>
+ <link>https://www.svt.se/sport/langdskidor/sa-firar</link>
+ <pubDate>Wed, 23 Dec 2026 08:08:29 +0100</pubDate>
+</item>
+<item>
+ <title>Ingen datum</title>
+ <link>https://www.svt.se/sport/langdskidor/ingen</link>
+</item></channel></rss>`);
+    }
+    return err(url + " answered 503");
+}
+
+test "headlines from the feeds, newest first, each once; a link off the feed's site or an item without a date left out" {
+    let ctx = store.memory(config.test_config());
+    expect_eq(refresh(ctx, fake_feed), ok());
+    expect_eq(refresh(ctx, fake_feed), ok());
+    expect_eq(latest(ctx), ok([
+        new Item {
+            source: "SVT Sport",
+            title: "Så firar de svenska längdstjärnorna jul",
+            url: "https://www.svt.se/sport/langdskidor/sa-firar",
+            published_ms: 1798009709000
+        },
+        new Item {
+            source: "Längd.se",
+            title: "Sveriges trupp till Tour de Ski – herrtalangen saknas",
+            url: "https://www.langd.se/traditionell-langdakning/sveriges-trupp/",
+            published_ms: 1797941402000
+        }
+    ]));
+    expect(rss_ms("23 Dec 2026") == option.Option.none);
+    expect(rss_ms("Wed, 23 Foo 2026 08:08:29 +0100") == option.Option.none);
+}

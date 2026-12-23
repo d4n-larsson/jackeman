@@ -4,7 +4,8 @@ Bet on the podium of every cross-country race of a season with your friends; thi
 No money, only glory: pick first, second and third before the start, score 5 points for an exact place
 and 2 for a skier on the podium in another place, and climb your group's standings. Each group has its
 own chat, with emoji reactions, and there is one board for everyone. The World Cup page shows the
-season's FIS World Cup results and standings, which the server reads from fis-ski.com every half hour.
+season's FIS World Cup results and standings, which the server reads from fis-ski.com every half hour, and
+Home lists the newest ski headlines from Längd.se and SVT Sport, read from their feeds, each linking to the article.
 
 The app is in Swedish by default, with English one choice away on the profile page.
 

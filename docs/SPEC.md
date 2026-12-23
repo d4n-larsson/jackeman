@@ -222,6 +222,7 @@ the current season. `my_bet` and `my_points` are null when there is no bet or no
 | `DELETE /api/races/{id}/bet` | 204; 409 when betting is closed |
 | `GET /api/championship?season=2026-27` | `{closes_ms, open, settled, skiers: [{fis_code, name, nation}], nations, mine: {golds, swe_medals, nation}, outcome: {golds, swe_medals, nations}, my_points}`: the choices, the user's answers (each null when not given), what the finished races say so far, and `my_points` once settled (else null) |
 | `GET /api/worldcup?season=2026-27` | `{races: [{race_id, place, title, start, top: [{rank, name, nation, fis_code, time}]}], men: {as_of, rows}, women: {as_of, rows}}`: the FIS World Cup as last read from fis-ski.com, races newest first with their top ten (a team race's top is its teams), and each skier's `overall`, `distance` and `sprint` rank (null when not ranked) and points |
+| `GET /api/news` | `[{source, title, url, published_ms}]`: the 8 newest headlines from the news feeds (below), newest first |
 | `GET /api/logo?season=2026-27` | the season's event logo as `image/svg+xml`, without a session; 404 when it has none |
 | `PUT /api/championship?season=2026-27` `{golds, swe_medals, nation}` | the user's answers, each null or one of the choices (`swe_medals` 0 to 3 a race); 409 once the first race has started; answers as the GET |
 | `GET /api/leaderboard?season=2026-27` | `{rows: [{rank, user_id, nickname, points, exact, podium, bonus, bets}], me}`: the first 100 rows, and `me` as a row (null when not on the board) |
@@ -314,6 +315,12 @@ picks it on their profile (kept in the browser). The English text is the key of 
   (FIS has no open API, so its pages are read): the events with results that are not done, the official
   results of their races once, and both standings. Until the season's first race starts they are also the
   game's standings for the longshots (see Upsets).
+- **News** (on the home page): the newest headlines about cross-country skiing from Swedish sites' RSS
+  feeds, Längd.se's "Traditionell längdåkning" and SVT Sport's "Längdskidor", each with its site and time
+  and opening the article on its site. The server's background job reads the feeds every half hour and
+  keeps the 60 newest headlines, only those whose link is on the feed's own site; a feed that fails is
+  retried half an hour later and the others still count. Only the headline, its site, time and link are
+  kept, nothing else of the article.
 - **Friends** (`#/friends/{id}`): the people of one of the user's groups (the groups are the whole app, so
   they have no page of their own), the others one tap away: members, and for the owner the invites,
   member management, rename and delete; a member can leave. Below, joining another group by its invite
@@ -379,7 +386,7 @@ Write `docs/acceptance.md` as you go: for each step above, what you ran (or clic
 
 ## Not in scope
 
-Money or anything of value; email; push notifications; reading race data from FIS or anywhere else (the World Cup page aside);
+Money or anything of value; email; push notifications; reading race data from FIS or anywhere else (the World Cup page aside); news beyond the feeds' headlines;
 languages other than Swedish and English; more than one group owned per user; public groups or a group directory;
 editing messages; reactions other than the eight; images or links rendered in messages; sign-in other than Google; more
 than one `jackeman` process sharing the database; horizontal scaling.

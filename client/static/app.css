@@ -635,6 +635,13 @@ h2 .count {
   .race-row strong { flex-basis: 100%; }
 }
 
+/* A headline: its text, then its site and time; the whole line opens the article. */
+.news-row { display: block; padding: 12px 0; color: inherit; text-decoration: none; }
+.news-row + .news-row { border-top: 1px solid var(--line); }
+.news-row strong { display: block; font-weight: 600; }
+.news-row:hover strong { color: var(--accent); }
+.news-row span { display: block; margin-top: 2px; }
+
 /* The season as a trail: a line through one station a race, walked as far as the races finished. */
 .trail {
   list-style: none; margin: 8px 0 0; padding: 0; position: relative;

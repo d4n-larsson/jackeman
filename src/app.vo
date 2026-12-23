@@ -11,6 +11,7 @@ import config;
 import groups;
 import guards;
 import invites;
+import news;
 import races;
 import schedule;
 import seasons;
@@ -92,6 +93,7 @@ export fn jackeman_app[D: effects, X: effects](
             web.on_request("GET", "/api/championship", championship.show),
             web.on_request("PUT", "/api/championship", championship.answer),
             web.on_request("GET", "/api/worldcup", worldcup.show),
+            web.on_request("GET", "/api/news", news.show),
             web.on_request("GET", "/api/skiers/{fis_code}", skiers.show_skier),
             web.on_request("GET", "/api/skiers/{fis_code}/photo", skiers.show_photo),
             web.on_upload(

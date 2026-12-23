@@ -196,6 +196,7 @@ export const sv = {
   "New Zealand": "Nya Zeeland",
   "Next month": "Nästa månad",
   "Next start": "Nästa start",
+  "News": "Nyheter",
   "You lead {group}": "Du leder {group}",
   "Number {rank} in {group}": "Nummer {rank} i {group}",
   "{n} points ahead of {name}": "{n} poäng före {name}",
