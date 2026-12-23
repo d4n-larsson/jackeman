@@ -11,6 +11,7 @@ import { viewChampionship } from "./championship.js";
 import { viewGroup, viewInvite, viewWelcome } from "./groups.js";
 import { viewProfile } from "./profile.js";
 import { viewPrivacy } from "./privacy.js";
+import { viewRules } from "./rules.js";
 import { viewAdmin, viewAdminRace } from "./admin.js";
 import { icon } from "./icons.js";
 
@@ -68,6 +69,7 @@ const routes = [
   [/^#\/standings$/, () => viewStandings()],
   [/^#\/worldcup$/, () => viewWorldCup()],
   [/^#\/championship$/, () => viewChampionship()],
+  [/^#\/rules$/, () => viewRules()],
   [/^#\/friends(?:\/(\d+))?$/, (m) => viewGroup(Number(m[1]))],
   [/^#\/groups?(\/\d+)?$/, () => location.replace("/#/friends")],
   [/^#\/chat(?:\/(\d+))?$/, (m) => viewChat(Number(m[1]))],

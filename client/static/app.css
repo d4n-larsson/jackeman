@@ -557,6 +557,11 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .prose li + li { margin-top: 8px; }
 .prose h2 { margin-top: 36px; }
 
+/* The rules: what scores what as two-column tables, the points large on the right. */
+.rules-points { margin: 12px 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-s); border-collapse: separate; border-spacing: 0; overflow: hidden; }
+.rules-points td { padding: 12px 16px; line-height: 1.45; }
+.rules-points td.num { width: 4em; font-size: 1.35rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+
 .group-line { margin: -10px 0 12px; }
 .group-line a { font-weight: 600; text-decoration: none; }
 .group-line a .icon { margin-right: 2px; }

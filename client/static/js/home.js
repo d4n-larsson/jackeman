@@ -30,7 +30,8 @@ function howItWorks(races) {
       h("li", {}, t("Pick first, second and third for a race. You can change your picks until the start.")),
       h("li", {}, t("Exact place: 5 points. On the podium, other place: 2 points. Up to 15 a race.")),
       h("li", {}, t("Extra points: pick the best Swede in a race (3), and answer the championship questions before the first start (up to 30).")),
-      h("li", {}, t("Climb your group's standings. After a race's start you see each other's picks."))));
+      h("li", {}, t("Climb your group's standings. After a race's start you see each other's picks."))),
+    h("p", {}, h("a", { href: "/#/rules" }, t("All the rules →"))));
   card.append(h("button", { type: "button", class: "quiet", onclick: () => {
     localStorage.setItem("jackeman-howto", "1");
     card.remove();
@@ -177,6 +178,7 @@ export async function viewHome() {
     section("Latest results", latest, null),
     news(headlines),
     questions.open ? null : championshipCard(questions),
+    h("p", {}, h("a", { href: "/#/rules" }, t("All the rules →"))),
     h("p", {}, h("a", { href: "/#/races" }, t("The season's calendar →"))),
     h("p", {}, h("a", { href: "/#/worldcup" }, t("The World Cup: results and standings →"))),
   );
