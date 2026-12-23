@@ -1,6 +1,6 @@
 // Admin, in three tabs: races (editing a race, its entries and results, cancelling, the import), users and
 // groups in numbers, and the news headlines Home shows.
-import { api, dropdown, fmtLocal, guarded, h, label, locale, raceKind, rerender, show, t } from "./ui.js";
+import { api, dropdown, fmtLocal, guarded, h, label, locale, notice, raceKind, rerender, show, t } from "./ui.js";
 import { nation } from "./flags.js";
 import { avatar, paint } from "./skier.js";
 import { icon } from "./icons.js";
@@ -151,6 +151,23 @@ export async function viewAdminRace(id) {
     h("p", { class: "muted small" }, t("A rank from 1 for every entry, or dnf, dns or dsq. Equal ranks share a place.")),
     h("table", {}, h("tbody", {}, inputs.map(([e, input]) => h("tr", {}, h("td", {}, input), h("td", {}, e.name), h("td", {}, nation(e.nation)))))),
     h("button", { type: "submit" }, t("Save results")));
+  // The results as fis-ski.com has them, put in the form for the admin to check before saving.
+  const fisId = h("input", { inputmode: "numeric", size: "8", placeholder: t("found by itself"), "aria-label": t("FIS race id") });
+  const fisOut = h("div", {});
+  const fis = h("div", { class: "stack" },
+    h("div", { class: "row" }, h("button", { type: "button", class: "quiet", onclick: guarded(fisOut, async () => {
+      const q = fisId.value.trim() ? `?fis_race_id=${encodeURIComponent(fisId.value.trim())}` : "";
+      const got = await api("GET", `/api/admin/races/${id}/fis${q}`);
+      const byEntry = new Map(got.results.map((x) => [x.entry_id, x.rank]));
+      for (const [e, input] of inputs) input.value = byEntry.get(e.id) || "";
+      fisId.value = got.fis_race_id;
+      fisOut.replaceChildren(...[
+        notice(t("{n} of {all} ranks filled in from FIS race {id}. Check them, then save.", { n: got.results.length, all: inputs.length, id: got.fis_race_id })),
+        got.missing.length ? notice(t("Not in FIS's results, so left empty: {names}", { names: got.missing.join(", ") }), "error") : null,
+        got.not_entered.length ? notice(t("In FIS's top ten but not an entry here, so no bet could pick them: {names}", { names: got.not_entered.join(", ") }), "error") : null].filter(Boolean));
+    }) }, t("Fetch from FIS")), h("label", { class: "muted small" }, t("FIS race id"), " ", fisId)),
+    fisOut);
+  results.querySelector("table").before(fis);
   results.addEventListener("submit", guarded(results, async () => {
     const body = inputs.map(([e, input]) => {
       const v = input.value.trim().toLowerCase();

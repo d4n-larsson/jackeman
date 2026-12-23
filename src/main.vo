@@ -58,7 +58,8 @@ fn serve() -> result[void]
     try seed.load_file();
     let site: web.App[store.Ctx[uses file.read, file.write], uses file.read, file.write, net, clock, serve, entropy] = app.jackeman_app(
         cfg.base,
-        oidc.google_exchange
+        oidc.google_exchange,
+        fis.fetch
     );
     return web.serve_app_held_background(
         "18500",

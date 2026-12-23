@@ -599,5 +599,13 @@ export const sv = {
   "this account signs in with Google": "det här kontot loggar in med Google",
   "too many failed sign-ins: try again in 15 minutes": "för många misslyckade inloggningar: försök igen om 15 minuter",
   "wrong username or password": "fel användarnamn eller lösenord",
-  "If you made an account with a username instead: the username and a fingerprint (hash) of your password, never the password itself. A failed sign-in is noted with the username tried, and forgotten within an hour.": "Om du i stället skapade ett konto med användarnamn: användarnamnet och ett fingeravtryck (hash) av ditt lösenord, aldrig själva lösenordet. En misslyckad inloggning noteras med användarnamnet som prövades och glöms inom en timme."
+  "If you made an account with a username instead: the username and a fingerprint (hash) of your password, never the password itself. A failed sign-in is noted with the username tried, and forgotten within an hour.": "Om du i stället skapade ett konto med användarnamn: användarnamnet och ett fingeravtryck (hash) av ditt lösenord, aldrig själva lösenordet. En misslyckad inloggning noteras med användarnamnet som prövades och glöms inom en timme.",
+  "found by itself": "hittas automatiskt",
+  "FIS race id": "FIS lopp-id",
+  "Fetch from FIS": "Hämta från FIS",
+  "{n} of {all} ranks filled in from FIS race {id}. Check them, then save.": "{n} av {all} placeringar ifyllda från FIS-lopp {id}. Kontrollera dem och spara sedan.",
+  "Not in FIS's results, so left empty: {names}": "Finns inte i FIS resultat, så de är tomma: {names}",
+  "In FIS's top ten but not an entry here, so no bet could pick them: {names}": "Topp tio hos FIS men inte med i startlistan här, så ingen kunde tippa dem: {names}",
+  "no race at FIS matches this one: give its FIS race id": "inget lopp hos FIS matchar det här: ange dess FIS lopp-id",
+  "FIS has no results for this race yet": "FIS har inga resultat för det här loppet än"
 };

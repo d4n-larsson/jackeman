@@ -130,6 +130,21 @@ fis.vo:parse_standings pure
 fis.vo:rank_of pure
 fis.vo:rows_of pure
 fis.vo:test "a team race's top: the teams, not their members" pure
+fisresults.vo:entered pure
+fisresults.vo:events_at pure
+fisresults.vo:fake_fis pure
+fisresults.vo:find_race uses N
+fisresults.vo:gateway pure
+fisresults.vo:is_ok pure
+fisresults.vo:kind_matches pure
+fisresults.vo:linked uses D, N
+fisresults.vo:parse_finishers pure
+fisresults.vo:propose pure
+fisresults.vo:race_on pure
+fisresults.vo:result_row pure
+fisresults.vo:show uses D, N
+fisresults.vo:status_of pure
+fisresults.vo:test "a FIS result list as a race's results: ranks by FIS code, those who did not start, teams by nation, and who is missing" pure
 groups.vo:add_member uses clock, D
 groups.vo:create_group uses clock, D
 groups.vo:delete_group uses D
@@ -167,7 +182,6 @@ invites.vo:team_of uses D
 invites.vo:valid_invite uses clock, D
 local.vo:account_of uses D
 local.vo:attempt uses clock
-local.vo:bad_password pure
 local.vo:change_password uses entropy, D
 local.vo:create_user uses clock, D
 local.vo:forget_failures uses clock, D

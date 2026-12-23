@@ -1,0 +1,378 @@
+# A race's results read from fis-ski.com for an admin to check and save (GET /api/admin/races/{id}/fis):
+# the whole result list of the race's page at FIS, matched to the race's entries by FIS code (teams, which
+# have none, by nation). Nothing is saved but the race's id at FIS: the admin saves the results as before.
+# ponytail: the patterns read FIS's HTML as fis.vo does; when FIS changes it the proposal comes out empty.
+import api;
+import fis;
+import races;
+import session;
+import std.http;
+import std.option;
+import std.regex;
+import std.sqlite;
+import std.text;
+import std.time;
+import std.web;
+import store;
+
+const db_url = "https://www.fis-ski.com/DB/";
+
+# One line of a FIS result list: the rank ("1", "2", ... or "dnf", "dns", "dsq"), and who.
+export record Finish {
+    rank: str;
+    name: str;
+    nation: str;
+    fis_code: str;
+}
+
+# What an admin gets to check: the ranks of the entries FIS has, the entries it does not have (by name), and
+# who finished in FIS's top ten without being an entry (a podium there cannot be scored).
+export record Proposal {
+    fis_race_id: int;
+    results: list[races.Placed];
+    missing: list[str];
+    not_entered: list[str];
+}
+
+record Link {
+    fis_race_id: option.Option[int];
+}
+
+# What a heading above the unranked rows says they are.
+#     status_of("Did not start") is "dns"
+#     status_of("Disqualified") is "dsq"
+#     status_of("Did not finish") is "dnf"
+fn status_of(heading: str) -> str {
+    let h = lower(heading);
+    if text.contains(h, "not start") or text.contains(h, "not permitted") {
+        return "dns";
+    }
+    if text.contains(h, "disqualif") {
+        return "dsq";
+    }
+    return "dnf";
+}
+
+# A results page's whole list, in its order. A row without a rank counts by the heading above it; before
+# any heading it is a member of the team above (a team race) and is left out.
+export fn parse_finishers(page: str) -> list[Finish] {
+    let out = new list[Finish];
+    var status = "";
+    let parts = split(page, `<a class="table-row`);
+    for i, part in parts {
+        if i > 0 {
+            let rank = fis.field(part, regex.regex(
+                `justify-right (?:pr-1 bold|bold pr-1)">([^<]*)<`
+            ));
+            var name = fis.field(part, regex.regex(`athlete-name">([^<]*)<`));
+            if name == "" {
+                set name = fis.field(part, regex.regex(`g-lg-14 [^"]*justify-left bold">([^<]*)<`));
+            }
+            let ranked = is_ok(parse_int(rank));
+            if name != "" and (ranked or status != "") {
+                var shown = status;
+                if ranked {
+                    set shown = rank;
+                }
+                push(out, new Finish {
+                    rank: shown,
+                    name: name,
+                    nation: fis.field(part, regex.regex(`country__name-short">([^<]*)<`)),
+                    fis_code: fis.field(part, regex.regex(`justify-right gray">(\d+)<`))
+                });
+            }
+        }
+        let heading = fis.field(part, regex.regex(`<div class="g-xs-24 bold">([^<]*)</div>`));
+        if heading != "" {
+            set status = status_of(heading);
+        }
+    }
+    return out;
+}
+
+fn is_ok(r: result[int]) -> bool {
+    match r {
+        case ok(_) {
+            return true;
+        }
+        case err(_) {
+            return false;
+        }
+    }
+}
+
+# The finishers as the race's results: each entry's rank by its FIS code, a team's (no code) by its nation.
+export fn propose(
+    fis_race_id: int,
+    entries: list[races.Entry],
+    finishers: list[Finish]
+) -> Proposal {
+    let by_code = new map[str, str];
+    let by_nation = new map[str, str];
+    for f in finishers {
+        if f.fis_code != "" and not has(by_code, f.fis_code) {
+            set by_code[f.fis_code] = f.rank;
+        }
+        if not has(by_nation, f.nation) {
+            set by_nation[f.nation] = f.rank;
+        }
+    }
+    let out = new Proposal { fis_race_id: fis_race_id, results: [], missing: [], not_entered: [] };
+    let codes = new map[str, bool];
+    for e in entries {
+        var rank = "";
+        match e.fis_code {
+            case some(code) {
+                set codes[code] = true;
+                set rank = get_or(by_code, code, "");
+            }
+            case none {
+                set rank = get_or(by_nation, e.nation, "");
+            }
+        }
+        if rank == "" {
+            push(out.missing, e.name);
+        } else {
+            push(out.results, new races.Placed { entry_id: e.id, rank: rank });
+        }
+    }
+    for f in finishers {
+        let top = value_or(parse_int(f.rank), 99) <= 10;
+        if top and f.fis_code != "" and not has(codes, f.fis_code) {
+            push(out.not_entered, f.rank + " " + f.name + " (" + f.nation + ")");
+        }
+    }
+    return out;
+}
+
+# Whether a race title at FIS ("1.4km Sprint Final Free") is of the format.
+#     kind_matches("sprint", "1.4km Sprint Final Free") is true
+#     kind_matches("sprint", "1.4km Sprint Qualification Free") is false
+#     kind_matches("team_sprint", "2x4.5km Team Sprint Classic") is true
+#     kind_matches("sprint", "2x4.5km Team Sprint Classic") is false
+#     kind_matches("distance", "10km Interval Start Classic") is true
+fn kind_matches(race_format: str, title: str) -> bool {
+    let t = lower(title);
+    if text.contains(t, "qualification") {
+        return false;
+    }
+    let team = text.contains(t, "team sprint");
+    match race_format {
+        case "sprint" {
+            return text.contains(t, "sprint") and not team;
+        }
+        case "team_sprint" {
+            return team;
+        }
+        case "distance" {
+            return text.contains(t, "interval start");
+        }
+        case "mass_start" {
+            return text.contains(t, "mass start");
+        }
+        else {
+            return text.contains(t, race_format);
+        }
+    }
+}
+
+# The ids of a calendar page's events at the venue.
+fn events_at(calendar: str, venue: str) -> list[str] {
+    let out = new list[str];
+    let events = split(calendar, `<div class="table-row reset-padding"`);
+    for event in slice(events, 1, len(events)) {
+        let id = fis.field(event, regex.regex(`id="(\d+)"`));
+        if id != "" and text.contains(event, venue) {
+            push(out, id);
+        }
+    }
+    return out;
+}
+
+# The id of an event page's race on the day (YYYY-MM-DD), of the gender and the format; 0 without one.
+fn race_on(page: str, day: str, gender: str, race_format: str) -> int {
+    var marker = "gender__item_m";
+    if gender == "women" {
+        set marker = "gender__item_w";
+    }
+    let rows = split(page, `<div class="table-row reset-padding `);
+    for row in slice(rows, 1, len(rows)) {
+        let title = fis.field(row, regex.regex(`<div class="clip">([^<]*)<`));
+        let same_day = text.contains(row, `data-date="` + day + `"`);
+        if same_day and text.contains(row, marker) and kind_matches(race_format, title) {
+            return value_or(parse_int(fis.field(row, regex.regex(`raceid=(\d+)`))), 0);
+        }
+    }
+    return 0;
+}
+
+# The race's id at FIS: in the season's calendar of championships and of the World Cup, the events at the
+# race's venue; in those, the race on the same day, of the same gender and format. not_found without one.
+export fn find_race[N: effects](
+    get: fn(str) -> result[str] uses N,
+    race: races.Race,
+    day: str
+) -> result[int] uses N {
+    let code = "seasoncode=20" + slice(race.season, len(race.season) - 2, len(race.season));
+    for category in ["WSC", "WC"] {
+        let calendar = try get(
+            db_url + "cross-country/calendar-results.html?sectorcode=CC&categorycode=" + category + "&" + code
+        );
+        for event_id in events_at(calendar, race.venue) {
+            let page = try get(
+                db_url + "general/event-details.html?sectorcode=CC&eventid=" + event_id + "&" + code
+            );
+            let id = race_on(page, day, race.gender, race.format);
+            if id > 0 {
+                return ok(id);
+            }
+        }
+    }
+    return err("not_found: no race at FIS matches this one: give its FIS race id");
+}
+
+fn gateway(e: str) -> str {
+    if text.starts_with(e, "not_found") {
+        return e;
+    }
+    return "bad_gateway: " + e;
+}
+
+# The race's id at FIS: the one given (kept from then on), else the one kept, else the one found (kept).
+fn linked[D: effects, N: effects](
+    ctx: store.Ctx[uses D],
+    get: fn(str) -> result[str] uses N,
+    race: races.Race,
+    given: str
+) -> result[int] uses D, N {
+    let kept: list[Link] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql("select fis_race_id from races where id = ?"),
+        [store.int_v(race.id)]
+    );
+    var id = 0;
+    if given != "" {
+        set id = try map_err(parse_int(given), fn(e) => "bad_request: fis_race_id: a number");
+    } else {
+        match kept[0].fis_race_id {
+            case some(known) {
+                return ok(known);
+            }
+            case none {
+                let zone = try time.load_zone(race.zone);
+                set id = try map_err(
+                    find_race(get, race, slice(time.format_in(zone, race.start_ms), 0, 10)),
+                    gateway
+                );
+            }
+        }
+    }
+    let st = sqlite.sql("update races set fis_race_id = ? where id = ?");
+    let _ = try sqlite.exec(ctx.db, st, [store.int_v(id), store.int_v(race.id)]);
+    return ok(id);
+}
+
+# GET /api/admin/races/{id}/fis?fis_race_id=: the race's results as FIS has them, for an admin to check
+# and save with PUT results. 404 when no race at FIS matches or it has no results yet, 502 when FIS fails.
+export fn show[D: effects, N: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str],
+    get: fn(str) -> result[str] uses N
+) -> result[http.Response] uses D, N {
+    let me = try session.signed_in(ctx, r);
+    try session.require_admin(me);
+    let race = try races.load_race(ctx, try api.path_id(vars, "id"));
+    let id = try linked(ctx, get, race, api.query_param(r.query, "fis_race_id"));
+    let page = try map_err(
+        get(db_url + "general/results.html?sectorcode=CC&raceid=" + str(id)),
+        gateway
+    );
+    let finishers = parse_finishers(page);
+    if len(finishers) == 0 {
+        return err("not_found: FIS has no results for this race yet");
+    }
+    return ok(web.json_reply(200, propose(id, try races.load_entries(ctx, race.id), finishers)));
+}
+
+fn result_row(rank: str, code: str, name: str, nation: str) -> str {
+    return `<a class="table-row" href="x"><div class="g-xs-2 justify-right pr-1 bold">` + rank + `</div><div class="pr-1 g-lg-2 justify-right gray">` + code + `</div><div class="justify-left athlete-name">` + name + `</div><span class="country__name-short">` + nation + "</span>";
+}
+
+fn entered(id: int, code: str) -> races.Entry {
+    return new races.Entry {
+        id: id,
+        name: "Entry " + str(id),
+        nation: "NOR",
+        bib: option.Option.none,
+        fis_code: option.Option.some(code)
+    };
+}
+
+# FIS's pages cut down to what the patterns read, as it wrote them in December 2026.
+fn fake_fis(url: str) -> result[str] {
+    if text.contains(url, "calendar-results") and text.contains(url, "categorycode=WSC") {
+        return ok(`<div class="table-row reset-padding" data-navstart="" id="7"> Oslo NOR
+<div class="table-row reset-padding" data-navstart="" id="63107"> 24 Feb- 08 Mar 2027 Falun SWE`);
+    }
+    if text.contains(url, "eventid=63107") {
+        return ok(
+            `<div class="table-row reset-padding "><a href="results.html?sectorcode=CC&amp;raceid=52284"><div class="timezone-date" data-date="2027-02-25"><div class="clip"> 1.4km Sprint Qualification Free </div><div class="gender__item gender__item_m">M</div>
+<div class="table-row reset-padding "><a href="results.html?sectorcode=CC&amp;raceid=52286"><div class="timezone-date" data-date="2027-02-25"><div class="clip"> 1.4km Sprint Final Free </div><div class="gender__item gender__item_w">W</div>
+<div class="table-row reset-padding "><a href="results.html?sectorcode=CC&amp;raceid=52285"><div class="timezone-date" data-date="2027-02-25"><div class="clip"> 1.4km Sprint Final Free </div><div class="gender__item gender__item_m">M</div>`
+        );
+    }
+    return ok("");
+}
+
+test "a FIS result list as a race's results: ranks by FIS code, those who did not start, teams by nation, and who is missing" {
+    let page = result_row(" 1 ", "100", "HEGGEN Lars", "NOR") + result_row("2", "200", "SVAHN Linn", "SWE") + result_row("3", "300", "NOT Entered", "FIN") + `<div class="g-xs-24 bold">Did not start</div>` + result_row("", "400", "LATE Riser", "ITA");
+    let finishers = parse_finishers(page);
+    expect_eq(map(finishers, fn(f) => f.rank + " " + f.fis_code), [
+        "1 100",
+        "2 200",
+        "3 300",
+        "dns 400"
+    ]);
+    let p = propose(
+        9,
+        [entered(1, "200"), entered(2, "100"), entered(3, "400"), entered(4, "999")],
+        finishers
+    );
+    expect_eq(p.results, [
+        new races.Placed { entry_id: 1, rank: "2" },
+        new races.Placed { entry_id: 2, rank: "1" },
+        new races.Placed { entry_id: 3, rank: "dns" }
+    ]);
+    expect_eq(p.missing, ["Entry 4"]);
+    expect_eq(p.not_entered, ["3 NOT Entered (FIN)"]);
+    let team = `<a class="table-row" href="x"><div class="g-xs-2 justify-right bold pr-1">1</div><div class="g-lg-14 g-md-14 justify-left bold">NORWAY</div><span class="country__name-short">NOR</span>` + result_row("", "100", "HEGGEN Lars", "NOR");
+    let teams = parse_finishers(team);
+    expect_eq(map(teams, fn(f) => f.rank + " " + f.name), ["1 NORWAY"]);
+    let norway = new races.Entry {
+        id: 5,
+        name: "Norway",
+        nation: "NOR",
+        bib: option.Option.none,
+        fis_code: option.Option.none
+    };
+    expect_eq(propose(9, [norway], teams).results, [new races.Placed { entry_id: 5, rank: "1" }]);
+    let race = new races.Race {
+        id: 1,
+        season: "2026-27",
+        key: option.Option.none,
+        name: "Falun, Men's Sprint Free",
+        venue: "Falun",
+        country: "SWE",
+        zone: "Europe/Stockholm",
+        start_ms: 0,
+        gender: "men",
+        format: "sprint",
+        technique: "free",
+        status: "scheduled"
+    };
+    expect_eq(find_race(fake_fis, race, "2027-02-25"), ok(52285));
+    expect_eq(find_race(fake_fis, race, "2027-02-26"), err(
+        "not_found: no race at FIS matches this one: give its FIS race id"
+    ));
+}

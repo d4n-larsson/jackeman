@@ -34,10 +34,12 @@ import std.websocket;
 import store;
 import worldcup;
 
-# The application; exchange trades a sign-in code for the token endpoint's answer (tests replace it).
+# The application; exchange trades a sign-in code for the token endpoint's answer and fetch reads a page of
+# fis-ski.com (tests replace both).
 export fn jackeman_app[D: effects, X: effects](
     origin: str,
-    exchange: fn(config.Config, str) -> result[str] uses X
+    exchange: fn(config.Config, str) -> result[str] uses X,
+    fetch: fn(str) -> result[str] uses X
 ) -> web.App[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
     # Browser sessions; their sign-in is Google's, so nothing serves the paths' password form.
     let b = new security.Browser[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
@@ -102,7 +104,7 @@ export fn jackeman_app[D: effects, X: effects](
         run: fn(ctx, r, next) => guards.small_bodies(ctx, r, next)
     };
     return new web.App[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
-        routes: lists.concat(admin_routes.routes(exchange), routes),
+        routes: lists.concat(admin_routes.routes(exchange, fetch), routes),
         steps: [security.safe_headers(0), guard, limit, security.secure(p)],
         errors: [web.error_status("too_many", 429), web.error_status("bad_gateway", 502)]
     };
@@ -115,7 +117,7 @@ const test_cookie = "session";
 
 # The application as the tests use it.
 fn test_app() -> web.App[store.Ctx, uses clock, serve, entropy] {
-    return jackeman_app(test_origin, fake_exchange);
+    return jackeman_app(test_origin, fake_exchange, fn(url) => ok(""));
 }
 
 fn fake_exchange(cfg: config.Config, code: str) -> result[str] {

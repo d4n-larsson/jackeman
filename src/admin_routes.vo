@@ -2,6 +2,7 @@
 # photos, the stats, a temporary password for an account with a username, and the news. Each operation checks that its user is an admin.
 import admin;
 import config;
+import fisresults;
 import local;
 import news;
 import skiers;
@@ -12,7 +13,8 @@ import store;
 # The admin routes with the application's effects: those of its sign-in exchange (X) among them, which
 # only fixes the routes' type.
 export fn routes[D: effects, X: effects](
-    exchange: fn(config.Config, str) -> result[str] uses X
+    exchange: fn(config.Config, str) -> result[str] uses X,
+    fetch: fn(str) -> result[str] uses X
 ) -> list[web.Route[store.Ctx[uses D], uses clock, serve, entropy, D, X]] {
     return [
         web.on_request("POST", "/api/admin/races", admin.create_race),
@@ -23,6 +25,11 @@ export fn routes[D: effects, X: effects](
         web.on_request("DELETE", "/api/admin/races/{id}/course", admin.delete_course),
         web.on_request("POST", "/api/admin/races/{id}/cancel", admin.cancel_race),
         web.on_request("POST", "/api/admin/import", admin.import_season),
+        web.on_request(
+            "GET",
+            "/api/admin/races/{id}/fis",
+            fn(ctx, r, vars) => fisresults.show(ctx, r, vars, fetch)
+        ),
         web.on_upload("PUT", "/api/admin/skiers/{fis_code}/photo", 16000000, skiers.upload_photo),
         web.on_request("DELETE", "/api/admin/skiers/{fis_code}/photo", skiers.delete_photo),
         web.on_request("GET", "/api/admin/stats", stats.show),

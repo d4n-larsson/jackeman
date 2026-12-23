@@ -63,7 +63,7 @@ export fn fetch(url: str) -> result[str] uses net {
 }
 
 # The first group of re in s, entities decoded and trimmed; "" when re does not match.
-fn field(s: str, re: regex.Regex) -> str {
+export fn field(s: str, re: regex.Regex) -> str {
     match regex.first_match(s, re) {
         case some(m) {
             return trim(text.html_unescape(m.groups[1]));

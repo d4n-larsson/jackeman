@@ -723,6 +723,8 @@ def session(tmp, svc):
     report(r.status == 403, "an admin route for a user who is no admin: 403", r)
     r = anna.call("GET", "/api/admin/stats")
     report(r.status == 403, "the stats for a user who is no admin: 403", r)
+    r = anna.call("GET", "/api/admin/races/1/fis")
+    report(r.status == 403, "a race's results from FIS for a user who is no admin: 403", r)
     r = admin.call("GET", "/api/admin/stats")
     st = r.json or {}
     report(r.status == 200 and st.get("totals", {}).get("users") == len(st.get("users", [])) >= 6
