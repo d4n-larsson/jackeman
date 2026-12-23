@@ -1,7 +1,8 @@
 # The admin routes, in one place: races and their entries, results and courses, the season import, skiers'
-# photos, the stats and the news. Each operation checks that its user is an admin.
+# photos, the stats, a temporary password for an account with a username, and the news. Each operation checks that its user is an admin.
 import admin;
 import config;
+import local;
 import news;
 import skiers;
 import stats;
@@ -25,6 +26,7 @@ export fn routes[D: effects, X: effects](
         web.on_upload("PUT", "/api/admin/skiers/{fis_code}/photo", 16000000, skiers.upload_photo),
         web.on_request("DELETE", "/api/admin/skiers/{fis_code}/photo", skiers.delete_photo),
         web.on_request("GET", "/api/admin/stats", stats.show),
+        web.on_request("POST", "/api/admin/users/{id}/password", local.reset_password),
         web.on_request("GET", "/api/admin/news", news.admin_list),
         web.on_request("PATCH", "/api/admin/news", news.admin_hide)
     ];

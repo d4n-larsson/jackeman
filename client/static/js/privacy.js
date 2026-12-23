@@ -4,7 +4,7 @@
 import { api, h, locale, show, t } from "./ui.js";
 
 // When this text last changed.
-const UPDATED = Date.UTC(2026, 11, 21);
+const UPDATED = Date.UTC(2026, 11, 23);
 
 const list = (...items) => h("ul", {}, items.map((text) => h("li", {}, text)));
 
@@ -27,6 +27,7 @@ export async function viewPrivacy() {
     h("h2", {}, t("What jackeman stores")),
     list(
       t("From your Google account, when you sign in: its id, your email address and your name. jackeman never sees your Google password."),
+      t("If you made an account with a username instead: the username and a fingerprint (hash) of your password, never the password itself. A failed sign-in is noted with the username tried, and forgotten within an hour."),
       t("Your nickname: made from your name at first, and yours to change once a day."),
       t("What you do in the game: your bets, the groups you are in and when you joined, the invite links you make (valid for 7 days), your chat messages and your reactions."),
       t("To keep you signed in: a random key in a cookie for 30 days, or until you sign out. The server keeps only a fingerprint (hash) of it."),

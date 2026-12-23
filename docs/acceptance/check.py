@@ -1236,6 +1236,41 @@ def session(tmp, svc):
     report(none == 403 and r.status == 201 and anna.get("/api/races").status == 200,
            "after deleting their group the owner is in none, and can create a new one", (none, r))
 
+    # ---- an account with a username, made through an invite
+    ag = (r.json or {}).get("id")
+    lcode = (anna.call("POST", f"/api/groups/{ag}/invites").json or {}).get("code", "")
+    gus = U["gus"] = User("gus")
+    r = gus.call("POST", "/auth/sign-up", {"code": "no-such-invite", "username": "gus.ski", "password": "long enough"})
+    report(r.status == 404, "an account with a username needs a valid invite: 404 without one", r)
+    r = gus.call("POST", "/auth/sign-up", {"code": lcode, "username": "Gus.Ski", "password": "long enough"})
+    me = gus.get("/api/me")
+    gus.id = (me.json or {}).get("id")
+    report(r.status == 303 and me.status == 200 and (me.json or {}).get("login") == "gus.ski"
+           and (me.json or {}).get("email") == "" and any(g.get("id") == ag for g in (gus.get("/api/groups").json or [])),
+           "making an account with a username through an invite: signed in, in the invite's group, no email", (r, me))
+    r = User("gus-copy").call("POST", "/auth/sign-up", {"code": lcode, "username": "GUS.SKI", "password": "another one"})
+    report(r.status == 409, "a username is unique without regard to case: 409", r)
+    phone = User("gus-phone")
+    bad = [phone.call("POST", "/auth/sign-in", {"username": "gus.ski", "password": "wrong guess"}).status for _ in range(10)]
+    r = phone.call("POST", "/auth/sign-in", {"username": "gus.ski", "password": "long enough"})
+    report(bad == [401] * 10 and r.status == 429, "ten wrong passwords: 401 each, then 429 even with the right one", (bad, r))
+    r = admin.call("POST", f"/api/admin/users/{anna.id}/password")
+    report(r.status == 409, "a temporary password for an account that signs in with Google: 409", r)
+    r = anna.call("POST", f"/api/admin/users/{gus.id}/password")
+    report(r.status == 403, "a temporary password from a user who is no admin: 403", r)
+    r = admin.call("POST", f"/api/admin/users/{gus.id}/password")
+    temp = (r.json or {}).get("password", "")
+    report(r.status == 200 and len(temp) >= 12 and gus.get("/api/me").status == 401,
+           "an admin's temporary password: given once, and the user's sessions end", r)
+    r = phone.call("POST", "/auth/sign-in", {"username": "gus.ski", "password": temp})
+    report(r.status == 303 and phone.get("/api/me").status == 200,
+           "signing in with the temporary password: the reset cleared the failed sign-ins", r)
+    wrong = phone.call("PUT", "/api/me/password", {"current": "wrong guess", "password": "brand new one"})
+    right = phone.call("PUT", "/api/me/password", {"current": temp, "password": "brand new one"})
+    again = User("gus-laptop").call("POST", "/auth/sign-in", {"username": "gus.ski", "password": "brand new one"})
+    report(wrong.status == 403 and right.status == 204 and again.status == 303,
+           "changing one's own password needs the current one: 403, then 204, and the new one signs in", (wrong, right, again))
+
     # ---- a restart keeps everything
     board_before = board_rows(anna.get("/api/leaderboard"))
     races_before = len(anna.get("/api/races").json or [])

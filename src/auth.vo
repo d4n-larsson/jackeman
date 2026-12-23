@@ -1,14 +1,16 @@
-# Signing in with Google (OpenID Connect's code flow), signing out, and the user's own profile.
+# Signing in with Google (OpenID Connect's code flow), signing out, and the user's own profile; the routes of
+# accounts with a username and password (local.vo) too.
 import api;
 import config;
 import groups;
+import local;
+import nicknames;
 import oidc;
 import session;
 import std.crypto;
 import std.http;
 import std.option;
 import std.sqlite;
-import std.text;
 import std.time;
 import std.web;
 import store;
@@ -81,41 +83,6 @@ export fn callback[D: effects, X: effects, S: effects](
     return web.with_cookie(resp, session.removal(pending_cookie));
 }
 
-# Whether c may be in a nickname: a letter, a digit, a space, - or _.
-fn nick_char(c: str) -> bool {
-    return text.is_letter(c) or text.is_digit(c) or c == " " or c == "-" or c == "_";
-}
-
-# A nickname: 2 to 24 letters, digits, spaces, - and _.
-#     valid_nickname("Anna Ski-Fan_1") is true
-#     valid_nickname("semi;colon") is false
-export fn valid_nickname(s: str) -> bool {
-    let cs = chars(s);
-    return len(cs) >= 2 and len(cs) <= 24 and all(cs, nick_char);
-}
-
-# A new user's nickname before it is made unique: the first word of the name.
-#     nickname_base("Anna Andersson", "a@x") is "Anna"
-#     nickname_base("", "x@y") is "Skier"
-export fn nickname_base(name: str, email: str) -> str {
-    let words = text.words(name);
-    if len(words) == 0 {
-        return "Skier";
-    }
-    let kept = join(filter(chars(words[0]), nick_char), "");
-    let short = api.first_chars(kept, 18);
-    if not valid_nickname(short) {
-        return "Skier";
-    }
-    return short;
-}
-
-fn nick_taken[D: effects](ctx: store.Ctx[uses D], nick: str, except_id: int) -> result[bool]
-    uses D {
-    let st = sqlite.sql("select count(*) as n from users where nick_key = ? and id != ?");
-    return ok(try store.count(ctx.db, st, [store.text_v(lower(nick)), store.int_v(except_id)]) > 0);
-}
-
 fn find_or_create[D: effects](ctx: store.Ctx[uses D], who: oidc.Identity) -> result[int]
     uses clock, D {
     let found: list[UserId] = try sqlite.query_as(
@@ -132,13 +99,7 @@ fn find_or_create[D: effects](ctx: store.Ctx[uses D], who: oidc.Identity) -> res
         ]);
         return ok(found[0].id);
     }
-    let base = nickname_base(who.name, who.email);
-    var nick = base;
-    var n = 1;
-    while try nick_taken(ctx, nick, 0) {
-        set n = n + 1;
-        set nick = base + " " + str(n);
-    }
+    let nick = try nicknames.unique(ctx, nicknames.base_of(who.name));
     let st = sqlite.sql(
         "insert into users (sub, email, name, nickname, nick_key, created_ms) values (?, ?, ?, ?, ?, ?)"
     );
@@ -172,10 +133,10 @@ export fn patch_me[D: effects](
     let me = try session.signed_in(ctx, r);
     let input: NickIn = try api.parse_body(r.body);
     let nick = trim(input.nickname);
-    if not valid_nickname(nick) {
+    if not nicknames.valid(nick) {
         return err("bad_request: a nickname is 2 to 24 letters, digits, spaces, - and _");
     }
-    if try nick_taken(ctx, nick, me.id) {
+    if try nicknames.taken(ctx, nick, me.id) {
         return err("conflict: that nickname is taken");
     }
     if nick != me.nickname {
@@ -201,7 +162,8 @@ export fn patch_me[D: effects](
         nickname: nick,
         email: me.email,
         admin: me.admin,
-        group_id: me.group_id
+        group_id: me.group_id,
+        login: me.login
     }));
 }
 
@@ -232,8 +194,9 @@ export fn delete_me[D: effects, X: effects](
     return sign_out();
 }
 
-# Signing in with Google, signing out and the user's own profile: start starts a browser session for a
-# user id, end ends the request's session and answers 204.
+# Signing in with Google or a username (local.vo), making an account through an invite, signing out and
+# the user's own profile: start starts a browser session for a user id, end ends the request's session and
+# answers 204.
 export fn routes[D: effects, X: effects, S: effects](
     exchange: fn(config.Config, str) -> result[str] uses X,
     start: fn(store.Ctx[uses D], http.Request, int) -> result[http.Response] uses S,
@@ -246,7 +209,18 @@ export fn routes[D: effects, X: effects, S: effects](
             "/auth/google/callback",
             fn(ctx, r, vars) => callback(ctx, r, vars, exchange, fn(id) => start(ctx, r, id))
         ),
+        web.on_request(
+            "POST",
+            "/auth/sign-in",
+            fn(ctx, r, vars) => local.sign_in(ctx, r, fn(id) => start(ctx, r, id))
+        ),
+        web.on_request(
+            "POST",
+            "/auth/sign-up",
+            fn(ctx, r, vars) => local.sign_up(ctx, r, fn(id) => start(ctx, r, id))
+        ),
         web.on_request("POST", "/auth/sign-out", fn(ctx, r, vars) => end(ctx, r)),
+        web.on_request("PUT", "/api/me/password", local.change_password),
         web.on_request("GET", "/api/me", get_me),
         web.on_request("PATCH", "/api/me", patch_me),
         web.on_request(

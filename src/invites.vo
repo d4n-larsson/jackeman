@@ -21,7 +21,7 @@ record InviteOut {
     expires_ms: int;
 }
 
-record GroupRef {
+export record GroupRef {
     id: int;
     name: str;
     owner: groups.Owner;
@@ -167,16 +167,26 @@ export fn accept_invite[D: effects](
     vars: map[str, str]
 ) -> result[http.Response] uses clock, D {
     let me = try session.signed_in(ctx, r);
-    let inv = try valid_invite(ctx, get_or(vars, "code", ""));
+    return ok(web.json_reply(200, try join_group(ctx, me.id, get_or(vars, "code", ""))));
+}
+
+# The user joins the group of a valid invite: not_found for an invite that is unknown or expired, conflict
+# when they are a member already, in groups.max_groups groups, or the group is full.
+export fn join_group[D: effects](
+    ctx: store.Ctx[uses D],
+    user_id: int,
+    code: str
+) -> result[GroupRef] uses clock, D {
+    let inv = try valid_invite(ctx, code);
     let t = try team_of(ctx, inv.group_id);
     let mine = sqlite.sql("select count(*) as n from members where user_id = ?");
     let already = sqlite.sql(
         "select count(*) as n from members where user_id = ? and group_id = ?"
     );
-    if try store.count(ctx.db, already, [store.int_v(me.id), store.int_v(t.id)]) > 0 {
+    if try store.count(ctx.db, already, [store.int_v(user_id), store.int_v(t.id)]) > 0 {
         return err("conflict: you are a member already");
     }
-    if try store.count(ctx.db, mine, [store.int_v(me.id)]) >= groups.max_groups {
+    if try store.count(ctx.db, mine, [store.int_v(user_id)]) >= groups.max_groups {
         return err("conflict: you are in 20 groups: leave one first");
     }
     if t.members >= max_members {
@@ -185,14 +195,14 @@ export fn accept_invite[D: effects](
     let st = sqlite.sql("insert into members (group_id, user_id, joined_ms) values (?, ?, ?)");
     let _ = try sqlite.exec(ctx.db, st, [
         store.int_v(t.id),
-        store.int_v(me.id),
+        store.int_v(user_id),
         store.int_v(store.now(ctx))
     ]);
-    return ok(web.json_reply(200, new GroupRef {
+    return ok(new GroupRef {
         id: t.id,
         name: t.name,
         owner: new groups.Owner { user_id: t.owner_id, nickname: t.owner_nickname }
-    }));
+    });
 }
 
 # DELETE /api/groups/{id}/members/{user_id}: the owner removes a member, or a member leaves. An owner

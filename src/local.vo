@@ -1,0 +1,344 @@
+# Accounts with a username and password, beside signing in with Google. One is made only through a group's
+# invite link, and its user joins that group. It has no email address, so a forgotten password is reset by
+# an admin, who gets a temporary one to pass on. Ten failed sign-ins for a username within 15 minutes stop
+# further tries for it until the oldest of them is 15 minutes old.
+import api;
+import config;
+import invites;
+import nicknames;
+import session;
+import std.crypto;
+import std.http;
+import std.option;
+import std.security;
+import std.sqlite;
+import std.text;
+import std.time;
+import std.web;
+import store;
+
+const max_failures = 10;
+const failure_minutes = 15;
+
+record SignUpIn {
+    code: str;
+    username: str;
+    password: str;
+}
+
+record SignInIn {
+    username: str;
+    password: str;
+}
+
+record PasswordIn {
+    current: str;
+    password: str;
+}
+
+record HashRow {
+    id: int;
+    login: str;
+    password_hash: str;
+}
+
+record Temporary {
+    password: str;
+}
+
+# Whether c may be in a username: a letter, a digit, -, _ or a full stop.
+fn login_char(c: str) -> bool {
+    return text.is_letter(c) or text.is_digit(c) or c == "-" or c == "_" or c == ".";
+}
+
+# A username: 3 to 32 letters, digits, -, _ and full stops (kept in lower case).
+#     valid_login("anna.skier") is true
+#     valid_login("an") is false
+#     valid_login("anna skier") is false
+export fn valid_login(s: str) -> bool {
+    let cs = chars(s);
+    return len(cs) >= 3 and len(cs) <= 32 and all(cs, login_char);
+}
+
+# A password: 8 to 200 characters.
+#     valid_password("seven77") is false
+#     valid_password("eight888") is true
+export fn valid_password(s: str) -> bool {
+    let n = text.char_count(s);
+    return n >= 8 and n <= 200;
+}
+
+# The account behind a username, for std.security's password check, named by the user's id as sessions are.
+fn account_of[D: effects](
+    ctx: store.Ctx[uses D],
+    login: str
+) -> result[option.Option[security.Account]] uses D {
+    let st = sqlite.sql(
+        "select id, login, password_hash from users where login = ? and password_hash is not null"
+    );
+    let found: list[HashRow] = try sqlite.query_as(ctx.db, st, [store.text_v(login)]);
+    if len(found) == 0 {
+        return ok(option.Option.none);
+    }
+    return ok(
+        option.Option.some(new security.Account {
+            name: str(found[0].id),
+            password_hash: found[0].password_hash,
+            roles: [],
+            enabled: true,
+            data: ""
+        })
+    );
+}
+
+fn create_user[D: effects](
+    ctx: store.Ctx[uses D],
+    login: str,
+    typed: str,
+    password_hash: str,
+    code: str
+) -> result[void] uses clock, D {
+    let nick = try nicknames.unique(ctx, nicknames.base_of(typed));
+    let st = sqlite.sql(
+        "insert into users (sub, email, name, nickname, nick_key, created_ms, login, password_hash) values (?, '', ?, ?, ?, ?, ?, ?)"
+    );
+    let ch = try sqlite.exec(ctx.db, st, [
+        store.text_v("local:" + login),
+        store.text_v(login),
+        store.text_v(nick),
+        store.text_v(lower(nick)),
+        store.int_v(store.now(ctx)),
+        store.text_v(login),
+        store.text_v(password_hash)
+    ]);
+    let _ = try invites.join_group(ctx, ch.last_id, code);
+    return ok();
+}
+
+# POST /auth/sign-up {code, username, password}: makes the account, joins the invite's group and signs in
+# (start answers with the new session). The invite must be valid (not_found), the username free (conflict).
+export fn sign_up[D: effects, S: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    start: fn(int) -> result[http.Response] uses S
+) -> result[http.Response] uses clock, entropy, D, S {
+    let input: SignUpIn = try api.parse_body(r.body);
+    let login = lower(trim(input.username));
+    if not valid_login(login) {
+        return err("bad_request: a username is 3 to 32 letters, digits, -, _ and full stops");
+    }
+    if not valid_password(input.password) {
+        return err("bad_request: a password is 8 to 200 characters");
+    }
+    let taken = sqlite.sql("select count(*) as n from users where login = ?");
+    if try store.count(ctx.db, taken, [store.text_v(login)]) > 0 {
+        return err("conflict: that username is taken");
+    }
+    let hash = crypto.hash_password(input.password);
+    try sqlite.atomically(
+        ctx.db,
+        fn() => create_user(ctx, login, trim(input.username), hash, input.code)
+    );
+    let made: list[HashRow] = try sqlite.query_as(
+        ctx.db,
+        sqlite.sql("select id, login, password_hash from users where login = ?"),
+        [store.text_v(login)]
+    );
+    return start(made[0].id);
+}
+
+# Failed sign-ins older than the window are forgotten (the background job, and every sign-in).
+export fn forget_failures[D: effects](ctx: store.Ctx[uses D]) -> result[void] uses clock, D {
+    let st = sqlite.sql("delete from sign_in_failures where at_ms <= ?");
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.int_v(store.now(ctx) - time.minutes(failure_minutes))
+    ]);
+    return ok();
+}
+
+# POST /auth/sign-in {username, password}: signs in (start answers with the session); a wrong username or
+# password is unauthorized, the same for both, and too_many after ten failures within 15 minutes.
+export fn sign_in[D: effects, S: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    start: fn(int) -> result[http.Response] uses S
+) -> result[http.Response] uses clock, D, S {
+    let input: SignInIn = try api.parse_body(r.body);
+    let login = lower(trim(input.username));
+    try forget_failures(ctx);
+    let recent = sqlite.sql("select count(*) as n from sign_in_failures where login = ?");
+    if try store.count(ctx.db, recent, [store.text_v(login)]) >= max_failures {
+        return err("too_many: too many failed sign-ins: try again in 15 minutes");
+    }
+    match security.password_user(ctx, fn(c, name) => account_of(c, name), login, input.password) {
+        case ok(user) {
+            let clear = sqlite.sql("delete from sign_in_failures where login = ?");
+            let _ = try sqlite.exec(ctx.db, clear, [store.text_v(login)]);
+            return start(value_or(parse_int(user.name), 0));
+        }
+        case err(e) {
+            if not text.starts_with(e, "unauthorized") {
+                return err(e);
+            }
+            let note = sqlite.sql("insert into sign_in_failures (login, at_ms) values (?, ?)");
+            let _ = try sqlite.exec(ctx.db, note, [
+                store.text_v(login),
+                store.int_v(store.now(ctx))
+            ]);
+            return err("unauthorized: wrong username or password");
+        }
+    }
+}
+
+fn own_hash[D: effects](ctx: store.Ctx[uses D], user_id: int) -> result[HashRow] uses D {
+    let st = sqlite.sql(
+        "select id, login, password_hash from users where id = ? and password_hash is not null"
+    );
+    let found: list[HashRow] = try sqlite.query_as(ctx.db, st, [store.int_v(user_id)]);
+    if len(found) == 0 {
+        return err("conflict: this account signs in with Google");
+    }
+    return ok(found[0]);
+}
+
+fn set_hash[D: effects](ctx: store.Ctx[uses D], user_id: int, password: str) -> result[void]
+    uses entropy, D {
+    let st = sqlite.sql("update users set password_hash = ? where id = ?");
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.text_v(crypto.hash_password(password)),
+        store.int_v(user_id)
+    ]);
+    return ok();
+}
+
+# PUT /api/me/password {current, password}: the user changes their own password; 204.
+export fn change_password[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses entropy, D {
+    let me = try session.signed_in(ctx, r);
+    let input: PasswordIn = try api.parse_body(r.body);
+    let row = try own_hash(ctx, me.id);
+    if not crypto.verify_password(input.current, row.password_hash) {
+        return err("forbidden: the current password is wrong");
+    }
+    if not valid_password(input.password) {
+        return err("bad_request: a password is 8 to 200 characters");
+    }
+    try set_hash(ctx, me.id, input.password);
+    return ok(web.no_content());
+}
+
+# POST /api/admin/users/{id}/password: an admin gives an account with a username a temporary password to
+# pass on, ends its sessions and clears its failed sign-ins; 200 {password}.
+export fn reset_password[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses entropy, D {
+    let me = try session.signed_in(ctx, r);
+    try session.require_admin(me);
+    let id = try api.path_id(vars, "id");
+    let _ = try own_hash(ctx, id);
+    let temporary = crypto.random_token(9);
+    try set_hash(ctx, id, temporary);
+    for st in [
+        sqlite.sql("delete from sessions where user_id = ?"),
+        sqlite.sql(
+            "delete from sign_in_failures where login = (select login from users where id = ?)"
+        )
+    ] {
+        let _ = try sqlite.exec(ctx.db, st, [store.int_v(id)]);
+    }
+    return ok(web.json_reply(200, new Temporary { password: temporary }));
+}
+
+# A test's session start: answers with the user id.
+fn started(id: int) -> result[http.Response] {
+    return ok(new http.Response { status: 200, headers: [], body: str(id) });
+}
+
+# What a test's sign-up or sign-in gave: the user id, or the error's kind.
+fn outcome(r: result[http.Response]) -> str {
+    match r {
+        case ok(resp) {
+            return resp.body;
+        }
+        case err(e) {
+            return split(e, ":")[0];
+        }
+    }
+}
+
+fn up(ctx: store.Ctx, body: str) -> str uses clock, entropy {
+    return outcome(sign_up(ctx, web.request("POST", "/auth/sign-up", body), started));
+}
+
+fn attempt(ctx: store.Ctx, body: str) -> str uses clock {
+    return outcome(sign_in(ctx, web.request("POST", "/auth/sign-in", body), started));
+}
+
+fn setup(ctx: store.Ctx, st: sqlite.Statement) -> result[void] {
+    let _ = try sqlite.exec(ctx.db, st, []);
+    return ok();
+}
+
+test "an account is made only through a valid invite and joins its group; ten wrong passwords lock the username for 15 minutes"
+    uses clock, entropy {
+    let ctx = store.memory(config.test_config());
+    for st in [
+        sqlite.sql(
+            "insert into users (sub, email, name, nickname, nick_key, created_ms) values ('g', 'o@example.com', 'Owner', 'Owner', 'owner', 0)"
+        ),
+        sqlite.sql(
+            "insert into teams (name, name_key, owner_id, created_ms) values ('Crew', 'crew', 1, 0)"
+        ),
+        sqlite.sql("insert into members (group_id, user_id, joined_ms) values (1, 1, 0)"),
+        sqlite.sql(
+            "insert into invites (code, group_id, expires_ms) values ('good', 1, 99999999999)"
+        )
+    ] {
+        expect_eq(setup(ctx, st), ok());
+    }
+    expect_eq(
+        up(ctx, `{"code": "bad", "username": "Anna.Skier", "password": "long enough"}`),
+        "not_found"
+    );
+    expect_eq(
+        up(ctx, `{"code": "good", "username": "an", "password": "long enough"}`),
+        "bad_request"
+    );
+    expect_eq(up(ctx, `{"code": "good", "username": "anna", "password": "short"}`), "bad_request");
+    expect_eq(
+        up(ctx, `{"code": "good", "username": "Anna.Skier", "password": "long enough"}`),
+        "2"
+    );
+    expect_eq(
+        up(ctx, `{"code": "good", "username": "anna.skier", "password": "another one"}`),
+        "conflict"
+    );
+    let member = sqlite.sql("select count(*) as n from members where group_id = 1 and user_id = 2");
+    expect_eq(store.count(ctx.db, member, []), ok(1));
+    let made = sqlite.sql(
+        "select count(*) as n from users where id = 2 and login = 'anna.skier' and nickname = 'AnnaSkier' and email = ''"
+    );
+    expect_eq(store.count(ctx.db, made, []), ok(1));
+    expect_eq(attempt(ctx, `{"username": "nobody", "password": "long enough"}`), "unauthorized");
+    for _ in 0..10 {
+        expect_eq(
+            attempt(ctx, `{"username": "ANNA.SKIER", "password": "wrong guess"}`),
+            "unauthorized"
+        );
+    }
+    let right = `{"username": "anna.skier", "password": "long enough"}`;
+    expect_eq(attempt(ctx, right), "too_many");
+    let later = new store.Ctx {
+        db: ctx.db,
+        cfg: ctx.cfg,
+        fixed_now: ctx.fixed_now + time.minutes(16)
+    };
+    expect_eq(attempt(later, right), "2");
+    let left = sqlite.sql("select count(*) as n from sign_in_failures where login = 'anna.skier'");
+    expect_eq(store.count(ctx.db, left, []), ok(0));
+}

@@ -239,7 +239,7 @@ test "sign-in: the state must be the cookie's, the ID token is checked, then a s
     let me = send(ctx, "GET", "/api/me", "", slice(cookie, len(test_cookie) + 1, len(cookie)));
     expect_eq(
         me.body,
-        `{"id":1,"nickname":"Anna","email":"anna@example.com","admin":false,"group_id":null}`
+        `{"id":1,"nickname":"Anna","email":"anna@example.com","admin":false,"group_id":null,"login":null}`
     );
 }
 

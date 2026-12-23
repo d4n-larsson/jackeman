@@ -44,6 +44,19 @@ function table(headers, rows) {
     h("tbody", {}, rows.map((cells) => h("tr", {}, cells.map((c, i) => h("td", { class: num[i] ? "num" : null }, c)))))));
 }
 
+// A new temporary password for an account with a username, shown once for the admin to pass on.
+function resetButton(u) {
+  return h("button", { type: "button", class: "quiet small", onclick: async () => {
+    if (!confirm(t("Give {name} a new temporary password? They are signed out everywhere.", { name: u.nickname }))) return;
+    try {
+      const r = await api("POST", `/api/admin/users/${u.id}/password`);
+      prompt(t("The temporary password for {name}. Pass it on: they sign in with it and change it on their profile.", { name: u.nickname }), r.password);
+    } catch (e) {
+      alert(e.message);
+    }
+  } }, t("New password"));
+}
+
 // #/admin/stats: how many use jackeman, each user and each group, in numbers.
 export async function viewAdminStats() {
   const s = await api("GET", "/api/admin/stats");
@@ -58,8 +71,9 @@ export async function viewAdminStats() {
       figure(n.bets, t("bets in {season}", { season: s.season || "–" })),
       figure(n.messages, t("messages"))),
     h("h2", {}, t("Users")),
-    table([t("Nickname"), t("Email"), t("Joined"), t("Last signed in"), "#" + t("Groups"), "#" + t("Bets"), "#" + t("Messages"), "#" + t("Points")],
-      s.users.map((u) => [u.nickname, u.email, fmtDate(u.joined_ms), fmtDate(u.last_sign_in_ms), u.groups, u.bets, u.messages, u.points])),
+    table([t("Nickname"), t("Signs in with"), t("Email"), t("Joined"), t("Last signed in"), "#" + t("Groups"), "#" + t("Bets"), "#" + t("Messages"), "#" + t("Points"), ""],
+      s.users.map((u) => [u.nickname, u.login || "Google", u.email || "–", fmtDate(u.joined_ms), fmtDate(u.last_sign_in_ms),
+        u.groups, u.bets, u.messages, u.points, u.login ? resetButton(u) : ""])),
     h("p", { class: "muted small" }, t("Last signed in is when their newest session began. A dash means they have no session: they signed out, or have not signed in for 30 days.")),
     h("h2", {}, t("Groups")),
     table([t("Name"), t("Owner"), t("Created"), "#" + t("Members"), "#" + t("Messages")],

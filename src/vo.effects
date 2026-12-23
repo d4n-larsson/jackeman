@@ -54,15 +54,11 @@ auth.vo:delete_me uses D, X
 auth.vo:delete_user uses D
 auth.vo:find_or_create uses clock, D
 auth.vo:get_me uses D
-auth.vo:nick_char pure
-auth.vo:nick_taken uses D
-auth.vo:nickname_base pure
 auth.vo:patch_me uses clock, D
 auth.vo:pending pure
 auth.vo:redirect pure
 auth.vo:routes pure
 auth.vo:start_sign_in uses entropy
-auth.vo:valid_nickname pure
 backup.vo:back_up_today uses file.read("data/"), file.write("data/"), file.delete("data/backups/"), clock, D
 backup.vo:backup_name pure
 backup.vo:to_delete pure
@@ -160,6 +156,7 @@ guards.vo:same_origin_only uses F
 guards.vo:small_bodies uses F
 invites.vo:accept_invite uses clock, D
 invites.vo:create_invite uses clock, entropy, D
+invites.vo:join_group uses clock, D
 invites.vo:list_invites uses clock, D
 invites.vo:out_of pure
 invites.vo:owned_group uses D
@@ -168,6 +165,25 @@ invites.vo:revoke_invite uses clock, D
 invites.vo:show_invite uses clock, D
 invites.vo:team_of uses D
 invites.vo:valid_invite uses clock, D
+local.vo:account_of uses D
+local.vo:attempt uses clock
+local.vo:bad_password pure
+local.vo:change_password uses entropy, D
+local.vo:create_user uses clock, D
+local.vo:forget_failures uses clock, D
+local.vo:login_char pure
+local.vo:outcome pure
+local.vo:own_hash uses D
+local.vo:reset_password uses entropy, D
+local.vo:set_hash uses entropy, D
+local.vo:setup pure
+local.vo:sign_in uses clock, D, S
+local.vo:sign_up uses clock, entropy, D, S
+local.vo:started pure
+local.vo:test "an account is made only through a valid invite and joins its group; ten wrong passwords lock the username for 15 minutes" uses clock, entropy
+local.vo:up uses clock, entropy
+local.vo:valid_login pure
+local.vo:valid_password pure
 main.vo:background uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("www.fis-ski.com", "www.langd.se", "www.svt.se"), clock, D
 main.vo:main uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com", "www.fis-ski.com", "www.langd.se", "www.svt.se"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
 main.vo:read_settings uses env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL")
@@ -190,6 +206,11 @@ news.vo:save uses D
 news.vo:set_hidden uses D
 news.vo:show uses D
 news.vo:test "headlines from the feeds, newest first, each once; a link off the feed's site or an item without a date left out; a hidden one stays hidden" pure
+nicknames.vo:base_of pure
+nicknames.vo:nick_char pure
+nicknames.vo:taken uses D
+nicknames.vo:unique uses D
+nicknames.vo:valid pure
 oidc.vo:audience_ok pure
 oidc.vo:check_claims pure
 oidc.vo:good_claims pure

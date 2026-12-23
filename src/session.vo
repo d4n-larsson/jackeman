@@ -19,6 +19,8 @@ export record Me {
     email: str;
     admin: bool;
     group_id: option.Option[int];
+    # the username of an account that signs in with a password (local.vo); none for Google's
+    login: option.Option[str];
 }
 
 record SessionUser {
@@ -26,6 +28,7 @@ record SessionUser {
     nickname: str;
     email: str;
     group_id: option.Option[int];
+    login: option.Option[str];
 }
 
 # The account of a user id (the session's name), with the user as Me in its data.
@@ -34,7 +37,7 @@ export fn find_account[D: effects](
     name: str
 ) -> result[option.Option[security.Account]] uses D {
     let st = sqlite.sql(
-        "select u.id, u.nickname, u.email, (select m.group_id from members m where m.user_id = u.id order by m.joined_ms, m.group_id limit 1) as group_id from users u where cast(u.id as text) = ?"
+        "select u.id, u.nickname, u.email, (select m.group_id from members m where m.user_id = u.id order by m.joined_ms, m.group_id limit 1) as group_id, u.login from users u where cast(u.id as text) = ?"
     );
     let found: list[SessionUser] = try sqlite.query_as(ctx.db, st, [store.text_v(name)]);
     if len(found) == 0 {
@@ -51,7 +54,8 @@ export fn find_account[D: effects](
         nickname: u.nickname,
         email: u.email,
         admin: admin,
-        group_id: u.group_id
+        group_id: u.group_id,
+        login: u.login
     };
     return ok(
         option.Option.some(new security.Account {

@@ -6,6 +6,7 @@ import backup;
 import chat;
 import config;
 import fis;
+import local;
 import news;
 import oidc;
 import seed;
@@ -37,13 +38,15 @@ fn report(what: str, r: result[void]) uses console {
 }
 
 # The server's background work, now and then every half hour: today's backup (made once a day, retried
-# when it failed), what is new in the World Cup at FIS and the news feeds' headlines.
+# when it failed), what is new in the World Cup at FIS, the news feeds' headlines, and forgetting failed
+# sign-ins older than 15 minutes.
 fn background[D: effects](ctx: store.Ctx[uses D]) -> result[void]
     uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("www.fis-ski.com", "www.langd.se", "www.svt.se"), clock, D {
     while true {
         report("backup", backup.back_up_today(ctx));
         report("worldcup", worldcup.refresh(ctx, fis.fetch));
         report("news", news.refresh(ctx, news.fetch));
+        report("sign-ins", local.forget_failures(ctx));
         time.sleep(1800000);
     }
 }

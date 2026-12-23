@@ -1,0 +1,54 @@
+# Nicknames: what one may be, a new user's first one, and whether one is taken (unique without regard to
+# case). Signing in with Google and making an account with a username both give a user their first.
+import api;
+import std.sqlite;
+import std.text;
+import store;
+
+# Whether c may be in a nickname: a letter, a digit, a space, - or _.
+fn nick_char(c: str) -> bool {
+    return text.is_letter(c) or text.is_digit(c) or c == " " or c == "-" or c == "_";
+}
+
+# A nickname: 2 to 24 letters, digits, spaces, - and _.
+#     valid("Anna Ski-Fan_1") is true
+#     valid("semi;colon") is false
+export fn valid(s: str) -> bool {
+    let cs = chars(s);
+    return len(cs) >= 2 and len(cs) <= 24 and all(cs, nick_char);
+}
+
+# A new user's nickname before it is made unique: the first word of the name, "Skier" when that makes none.
+#     base_of("Anna Andersson") is "Anna"
+#     base_of("") is "Skier"
+#     base_of("a.b") is "ab"
+export fn base_of(name: str) -> str {
+    let words = text.words(name);
+    if len(words) == 0 {
+        return "Skier";
+    }
+    let kept = join(filter(chars(words[0]), nick_char), "");
+    let short = api.first_chars(kept, 18);
+    if not valid(short) {
+        return "Skier";
+    }
+    return short;
+}
+
+# Whether another user than except_id has the nickname.
+export fn taken[D: effects](ctx: store.Ctx[uses D], nick: str, except_id: int) -> result[bool]
+    uses D {
+    let st = sqlite.sql("select count(*) as n from users where nick_key = ? and id != ?");
+    return ok(try store.count(ctx.db, st, [store.text_v(lower(nick)), store.int_v(except_id)]) > 0);
+}
+
+# The base, or the base with the first number from 2 that makes it free ("Anna 2").
+export fn unique[D: effects](ctx: store.Ctx[uses D], base: str) -> result[str] uses D {
+    var nick = base;
+    var n = 1;
+    while try taken(ctx, nick, 0) {
+        set n = n + 1;
+        set nick = base + " " + str(n);
+    }
+    return ok(nick);
+}

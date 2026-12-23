@@ -549,6 +549,13 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .hero p { font-size: 1.15rem; line-height: 1.6; color: var(--muted); max-width: 32em; }
 .google { margin-top: 18px; padding: 13px 24px; font-size: 1.05rem; }
 .hero .small { margin-top: 18px; }
+button.small { padding: 5px 12px; font-size: 0.85rem; }
+.local-account { max-width: 26rem; margin-top: 22px; }
+.local-account summary { font-weight: 600; }
+.hero .local-account p { font-size: 0.875rem; line-height: 1.5; margin-bottom: 0; }
+.local-account form { margin-top: 12px; }
+.local-account label { display: block; }
+.local-account input { display: block; width: 100%; margin-top: 4px; }
 
 /* A page of running text (the privacy page): a readable measure and room between its parts. */
 .prose { max-width: 62ch; }

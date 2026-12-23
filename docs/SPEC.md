@@ -76,6 +76,28 @@ OpenID Connect's authorization code flow, with the service as a confidential cli
    `JACKEMAN_BASE_URL` is plain `http://`), valid 30 days, stored as a hash, never in the clear. Then 303
    to `/`.
 
+## Signing in with a username
+
+Someone without a Google account can make an account with a username and a password, but only through a
+group's invite link, so nobody can make one without being invited:
+
+- `POST /auth/sign-up` `{code, username, password}`: the invite must be valid (else 404); the username is 3
+  to 32 letters, digits, `-`, `_` and full stops, kept in lower case and unique (409 when taken); the
+  password is 8 to 200 characters (else 400). It makes the user (nickname from the username as typed, made
+  unique as above; no email address and no name from Google) and joins the invite's group in one
+  transaction (the group's limits apply: 409), stores only the password's hash (std.crypto's
+  `hash_password`), and starts a session as step 5 above.
+- `POST /auth/sign-in` `{username, password}`: the username in any case. A wrong username and a wrong
+  password are the same 401 after the same work (std.security's `password_user`). Each failure is noted with
+  the username; after 10 failures for a username within 15 minutes, every try for it is 429 until the oldest
+  is 15 minutes old. A success clears the username's failures; failures older than 15 minutes are deleted at
+  every sign-in and by the background job.
+- `PUT /api/me/password` `{current, password}`: the user's own new password, when `current` is right (else
+  403); 409 for an account that signs in with Google. 204.
+- `POST /api/admin/users/{id}/password` (admins): a new random temporary password for an account with a
+  username (409 for Google's), which ends its sessions and clears its failures: 200 `{password}`, shown once
+  for the admin to pass on. There is no email, so this is how a forgotten password is reset.
+
 `POST /auth/sign-out` ends the session (204, and the cookie is cleared). A session of a deleted or
 disabled user is no session.
 
@@ -213,7 +235,7 @@ the current season. `my_bet` and `my_points` are null when there is no bet or no
 
 | Route | Answer |
 |---|---|
-| `GET /api/me` | `{id, nickname, email, admin}` |
+| `GET /api/me` | `{id, nickname, email, admin, group_id, login}`: `login` is the username of an account that signs in with a password and null for one that signs in with Google; a username account's `email` is empty |
 | `PATCH /api/me` `{nickname}` | 2 to 24 characters, letters, digits, spaces, `-` and `_`, unique (case-insensitive; 409 when taken) |
 | `DELETE /api/me` | deletes the account: bets, memberships and sessions are removed, the group they own is deleted, and their messages stay with the author shown as `deleted user`. 204 |
 | `GET /api/races?season=2026-27` | the season's races in start order, each with `{id, name, venue, country, zone, start_ms, gender, format, technique, status, entries, my_bet, my_points}` (`entries`: the count; `my_bet`: `{first, second, third, swede}`, entry ids, `swede` null when not picked) |
@@ -261,7 +283,7 @@ kinds too; a page ignores what it does not know.
 | `PUT /api/admin/races/{id}/results` `[{entry_id, rank}]` | `rank` an integer from 1 or `"dnf"`, `"dns"`, `"dsq"`; every entry of the race exactly once (400 otherwise); only after the start (409 before); marks the race finished and scores it; allowed again to correct |
 | `POST /api/admin/races/{id}/cancel` | cancels it; 204 |
 | `POST /api/admin/import` | a season as JSON (below); creates or updates races by `key`, in one transaction (all or nothing; 400 with the first problem); 200 `{"created": N, "updated": N}` |
-| `GET /api/admin/stats` | `{season, totals: {users, new_this_week, signed_in_this_week, groups, bets, messages}, users: [{id, nickname, email, joined_ms, last_sign_in_ms, groups, bets, messages, points}], groups: [{id, name, owner, created_ms, members, messages}]}`: counts only, never a pick or a message's text; `bets` and `points` are the current season's, `last_sign_in_ms` is when the user's newest session began (null without one) |
+| `GET /api/admin/stats` | `{season, totals: {users, new_this_week, signed_in_this_week, groups, bets, messages}, users: [{id, nickname, email, login, joined_ms, last_sign_in_ms, groups, bets, messages, points}], groups: [{id, name, owner, created_ms, members, messages}]}`: counts only, never a pick or a message's text; `bets` and `points` are the current season's, `last_sign_in_ms` is when the user's newest session began (null without one) |
 | `GET /api/admin/news` | `[{source, title, url, published_ms, hidden}]`: every kept headline, newest first, hidden ones too |
 | `PATCH /api/admin/news` `{url, hidden}` | hides a headline from Home or shows it again (404 for a link not kept); a hidden headline stays hidden when its feed gives it again; 204 |
 
@@ -391,7 +413,7 @@ Write `docs/acceptance.md` as you go: for each step above, what you ran (or clic
 
 Money or anything of value; email; push notifications; reading race data from FIS or anywhere else (the World Cup page aside); news beyond the feeds' headlines;
 languages other than Swedish and English; more than one group owned per user; public groups or a group directory;
-editing messages; reactions other than the eight; images or links rendered in messages; sign-in other than Google; more
+editing messages; reactions other than the eight; images or links rendered in messages; sign-in other than Google and a username with a password (an account of that kind made without an invite, or with an email address); more
 than one `jackeman` process sharing the database; horizontal scaling.
 
 ---
