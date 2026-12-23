@@ -134,6 +134,7 @@ site, start the Compose stack.
 | `vo test src/main.vo` | the server's tests |
 | `vo effects --update src/main.vo` | approves a function's new effects in `src/vo.effects` |
 | `python3 docs/check-sv.py` | every text the pages translate has a Swedish entry, and none is unused |
+| `python3 docs/mid-game.py DB` | turns a database into the middle of the championship, to try the site locally (how, on the Compose stack: its docstring) |
 | `python3 docs/acceptance/check.py` | the end-to-end acceptance check (about two minutes) |
 
 Where things are:
