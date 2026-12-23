@@ -557,6 +557,20 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .prose li + li { margin-top: 8px; }
 .prose h2 { margin-top: 36px; }
 
+/* Admin's figures: a row of large numbers, each with what it counts under it. */
+.admin-figures { display: flex; flex-wrap: wrap; gap: 18px 40px; }
+.admin-figures b { display: block; font-size: 2rem; font-weight: 700; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.admin-figures span { display: block; }
+.admin-table th, .admin-table td { white-space: nowrap; }
+.admin-tabs { margin: -4px 0 20px; }
+.news-admin { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; }
+.news-admin + .news-admin { border-top: 1px solid var(--line); }
+.news-admin a { font-weight: 600; color: var(--text); text-decoration: none; }
+.news-admin a:hover { color: var(--accent); }
+.news-admin .badge { margin-left: 8px; }
+.news-admin button { flex: none; padding: 6px 14px; }
+.news-admin.is-hidden a { color: var(--muted); text-decoration: line-through; }
+
 /* The rules: what scores what as two-column tables, the points large on the right. */
 .rules-points { margin: 12px 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-s); border-collapse: separate; border-spacing: 0; overflow: hidden; }
 .rules-points td { padding: 12px 16px; line-height: 1.45; }

@@ -12,7 +12,7 @@ import { viewGroup, viewInvite, viewWelcome } from "./groups.js";
 import { viewProfile } from "./profile.js";
 import { viewPrivacy } from "./privacy.js";
 import { viewRules } from "./rules.js";
-import { viewAdmin, viewAdminRace } from "./admin.js";
+import { viewAdmin, viewAdminNews, viewAdminRace, viewAdminStats } from "./admin.js";
 import { icon } from "./icons.js";
 
 const nav = document.getElementById("nav");
@@ -76,6 +76,8 @@ const routes = [
   [/^#\/chat\/everyone$/, () => viewChat("everyone")],
   [/^#\/profile$/, () => viewProfile()],
   [/^#\/admin$/, () => viewAdmin()],
+  [/^#\/admin\/stats$/, () => viewAdminStats()],
+  [/^#\/admin\/news$/, () => viewAdminNews()],
   [/^#\/admin\/race\/(\d+)$/, (m) => viewAdminRace(+m[1])],
 ];
 

@@ -15,6 +15,7 @@ admin.vo:rank_text pure
 admin.vo:save_results uses D
 admin.vo:test "PATCH merges the given fields over the race, start_ms or start for the start time" pure
 admin.vo:view_of uses clock, D
+admin_routes.vo:routes pure
 api.vo:body_json pure
 api.vo:decode pure
 api.vo:first_chars pure
@@ -172,18 +173,23 @@ main.vo:main uses console, file.read("data/"), file.write("data/"), file.delete(
 main.vo:read_settings uses env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL")
 main.vo:report uses console
 main.vo:serve uses console, file.read("data/"), file.write("data/"), file.delete("data/backups/"), net("127.0.0.1", "oauth2.googleapis.com", "www.fis-ski.com", "www.langd.se", "www.svt.se"), clock, env("JACKEMAN_ADMIN_EMAILS", "JACKEMAN_BASE_URL", "JACKEMAN_CONTACT", "JACKEMAN_GOOGLE_AUTH_URL", "JACKEMAN_GOOGLE_CLIENT_ID", "JACKEMAN_GOOGLE_CLIENT_SECRET", "JACKEMAN_GOOGLE_TOKEN_URL"), serve("18500"), entropy
+news.vo:admin_hide uses D
+news.vo:admin_list uses D
+news.vo:admin_only uses D
 news.vo:element_text pure
 news.vo:fake_feed pure
 news.vo:feeds pure
 news.vo:fetch uses net
 news.vo:first pure
+news.vo:kept_items uses D
 news.vo:latest uses D
 news.vo:parse_feed pure
 news.vo:refresh uses D, N
 news.vo:rss_ms pure
 news.vo:save uses D
+news.vo:set_hidden uses D
 news.vo:show uses D
-news.vo:test "headlines from the feeds, newest first, each once; a link off the feed's site or an item without a date left out" pure
+news.vo:test "headlines from the feeds, newest first, each once; a link off the feed's site or an item without a date left out; a hidden one stays hidden" pure
 oidc.vo:audience_ok pure
 oidc.vo:check_claims pure
 oidc.vo:good_claims pure
@@ -305,6 +311,11 @@ startlist.vo:match_entries pure
 startlist.vo:replace_entries uses D
 startlist.vo:same_entry pure
 startlist.vo:test "replacing entries keeps the ids of those still there: the same FIS code, or name and nation" pure
+stats.vo:run uses D
+stats.vo:show uses clock, D
+stats.vo:stats_of uses D
+stats.vo:test "the stats count users, groups, the season's bets and messages that are not deleted, and nothing else of them" pure
+stats.vo:within pure
 store.vo:count uses D
 store.vo:int_v pure
 store.vo:memory pure

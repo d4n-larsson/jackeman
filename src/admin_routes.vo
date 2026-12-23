@@ -1,0 +1,31 @@
+# The admin routes, in one place: races and their entries, results and courses, the season import, skiers'
+# photos, the stats and the news. Each operation checks that its user is an admin.
+import admin;
+import config;
+import news;
+import skiers;
+import stats;
+import std.web;
+import store;
+
+# The admin routes with the application's effects: those of its sign-in exchange (X) among them, which
+# only fixes the routes' type.
+export fn routes[D: effects, X: effects](
+    exchange: fn(config.Config, str) -> result[str] uses X
+) -> list[web.Route[store.Ctx[uses D], uses clock, serve, entropy, D, X]] {
+    return [
+        web.on_request("POST", "/api/admin/races", admin.create_race),
+        web.on_request("PATCH", "/api/admin/races/{id}", admin.patch_race),
+        web.on_request("PUT", "/api/admin/races/{id}/entries", admin.put_entries),
+        web.on_request("PUT", "/api/admin/races/{id}/results", admin.put_results),
+        web.on_request("PUT", "/api/admin/races/{id}/course", admin.put_course),
+        web.on_request("DELETE", "/api/admin/races/{id}/course", admin.delete_course),
+        web.on_request("POST", "/api/admin/races/{id}/cancel", admin.cancel_race),
+        web.on_request("POST", "/api/admin/import", admin.import_season),
+        web.on_upload("PUT", "/api/admin/skiers/{fis_code}/photo", 16000000, skiers.upload_photo),
+        web.on_request("DELETE", "/api/admin/skiers/{fis_code}/photo", skiers.delete_photo),
+        web.on_request("GET", "/api/admin/stats", stats.show),
+        web.on_request("GET", "/api/admin/news", news.admin_list),
+        web.on_request("PATCH", "/api/admin/news", news.admin_hide)
+    ];
+}

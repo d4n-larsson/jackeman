@@ -1,11 +1,12 @@
 # News about cross-country skiing from Swedish sites' RSS feeds. The server's background job reads them every
 # half hour (refresh) and keeps the newest headlines; GET /api/news answers from there. Only a headline, its
-# site, its time and its link are kept: the article is read on the site.
-# ponytail: RSS read with patterns, not an XML parser; a feed that changes its form gives no items until
-# the patterns follow.
+# site, its time and its link are kept: the article is read on the site. Admins can hide a headline from
+# Home; a hidden one stays hidden when its feed gives it again.
+import api;
 import config;
 import session;
 import std.http;
+import std.json;
 import std.option;
 import std.regex;
 import std.sqlite;
@@ -14,6 +15,8 @@ import std.time;
 import std.web;
 import store;
 
+# ponytail: RSS read with patterns, not an XML parser; a feed that changes its form gives no items until
+# the patterns follow.
 # A feed: the site's name as shown, the feed's address, and the start every link of it must have.
 record Feed {
     source: str;
@@ -27,6 +30,23 @@ export record Item {
     title: str;
     url: str;
     published_ms: int;
+}
+
+record KeptRow {
+    source: str;
+    title: str;
+    url: str;
+    published_ms: int;
+    hidden: int;
+}
+
+# A kept headline as admins see it.
+export record Kept {
+    source: str;
+    title: str;
+    url: str;
+    published_ms: int;
+    hidden: bool;
 }
 
 # How many headlines the database keeps, and how many GET /api/news gives.
@@ -182,7 +202,7 @@ export fn refresh[D: effects, N: effects](
 # The newest headlines, newest first.
 export fn latest[D: effects](ctx: store.Ctx[uses D]) -> result[list[Item]] uses D {
     let st = sqlite.sql(
-        "select source, title, url, published_ms from news order by published_ms desc limit ?"
+        "select source, title, url, published_ms from news where hidden = 0 order by published_ms desc limit ?"
     );
     return sqlite.query_as(ctx.db, st, [store.int_v(shown)]);
 }
@@ -195,6 +215,72 @@ export fn show[D: effects](
 ) -> result[http.Response] uses D {
     let _ = try session.signed_in(ctx, r);
     return ok(web.json_reply(200, try latest(ctx)));
+}
+
+# Every kept headline, newest first, hidden ones too.
+export fn kept_items[D: effects](ctx: store.Ctx[uses D]) -> result[list[Kept]] uses D {
+    let st = sqlite.sql(
+        "select source, title, url, published_ms, hidden from news order by published_ms desc"
+    );
+    let rows: list[KeptRow] = try sqlite.query_as(ctx.db, st, []);
+    return ok(map(
+        rows,
+        fn(k) => new Kept {
+            source: k.source,
+            title: k.title,
+            url: k.url,
+            published_ms: k.published_ms,
+            hidden: k.hidden != 0
+        }
+    ));
+}
+
+# Hides a kept headline from Home, or shows it again; not_found for a link that is not kept.
+export fn set_hidden[D: effects](ctx: store.Ctx[uses D], url: str, hidden: bool) -> result[void]
+    uses D {
+    var flag = 0;
+    if hidden {
+        set flag = 1;
+    }
+    let st = sqlite.sql("update news set hidden = ? where url = ?");
+    let ch = try sqlite.exec(ctx.db, st, [store.int_v(flag), store.text_v(url)]);
+    if ch.changed == 0 {
+        return err("not_found: no such headline");
+    }
+    return ok();
+}
+
+fn admin_only[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[void] uses D {
+    let me = try session.signed_in(ctx, r);
+    try session.require_admin(me);
+    return ok();
+}
+
+# GET /api/admin/news: every kept headline with whether it is hidden, for admins.
+export fn admin_list[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses D {
+    try admin_only(ctx, r);
+    return ok(web.json_reply(200, try kept_items(ctx)));
+}
+
+# PATCH /api/admin/news `{url, hidden}`: hides a headline from Home or shows it again, for admins; 204.
+export fn admin_hide[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses D {
+    try admin_only(ctx, r);
+    let body = try api.body_json(r.body);
+    let url = try map_err(json.text_field(body, "url"), fn(e) => "bad_request: url: required");
+    let hidden = try map_err(
+        json.bool_field(body, "hidden"),
+        fn(e) => "bad_request: hidden: true or false"
+    );
+    try set_hidden(ctx, url, hidden);
+    return ok(web.no_content());
 }
 
 # The two feeds cut down, as the sites wrote them in December 2026, and one link to another site.
@@ -229,7 +315,7 @@ fn fake_feed(url: str) -> result[str] {
     return err(url + " answered 503");
 }
 
-test "headlines from the feeds, newest first, each once; a link off the feed's site or an item without a date left out" {
+test "headlines from the feeds, newest first, each once; a link off the feed's site or an item without a date left out; a hidden one stays hidden" {
     let ctx = store.memory(config.test_config());
     expect_eq(refresh(ctx, fake_feed), ok());
     expect_eq(refresh(ctx, fake_feed), ok());
@@ -247,6 +333,16 @@ test "headlines from the feeds, newest first, each once; a link off the feed's s
             published_ms: 1797941402000
         }
     ]));
+    let svt = "https://www.svt.se/sport/langdskidor/sa-firar";
+    expect_eq(set_hidden(ctx, svt, true), ok());
+    expect_eq(refresh(ctx, fake_feed), ok());
+    expect_eq(map(value_or(latest(ctx), []), fn(i) => i.source), ["Längd.se"]);
+    expect_eq(map(value_or(kept_items(ctx), []), fn(k) => k.hidden), [true, false]);
+    expect_eq(set_hidden(ctx, svt, false), ok());
+    expect_eq(len(value_or(latest(ctx), [])), 2);
+    expect_eq(set_hidden(ctx, "https://www.svt.se/nothing", true), err(
+        "not_found: no such headline"
+    ));
     expect(rss_ms("23 Dec 2026") == option.Option.none);
     expect(rss_ms("Wed, 23 Foo 2026 08:08:29 +0100") == option.Option.none);
 }

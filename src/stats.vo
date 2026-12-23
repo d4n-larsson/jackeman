@@ -1,0 +1,278 @@
+# GET /api/admin/stats: how many use jackeman and how, for admins. Per user their account (nickname, email),
+# when they joined and last signed in, and how many groups, bets and messages they have, with their points;
+# per group its owner, members and messages. Counts only: never a pick or a message's text.
+import board;
+import calendar;
+import config;
+import session;
+import std.http;
+import std.option;
+import std.sqlite;
+import std.time;
+import std.web;
+import store;
+
+record UserRow {
+    id: int;
+    nickname: str;
+    email: str;
+    joined_ms: int;
+    # when their newest session began (sessions last 30 days and do not renew); none without a session
+    last_sign_in_ms: option.Option[int];
+    groups: int;
+    bets: int;
+    messages: int;
+}
+
+export record UserStats {
+    id: int;
+    nickname: str;
+    email: str;
+    joined_ms: int;
+    last_sign_in_ms: option.Option[int];
+    groups: int;
+    bets: int;
+    messages: int;
+    points: int;
+}
+
+export record GroupStats {
+    id: int;
+    name: str;
+    owner: str;
+    created_ms: int;
+    members: int;
+    messages: int;
+}
+
+export record Totals {
+    users: int;
+    new_this_week: int;
+    signed_in_this_week: int;
+    groups: int;
+    bets: int;
+    messages: int;
+}
+
+export record Stats {
+    season: str;
+    totals: Totals;
+    users: list[UserStats];
+    groups: list[GroupStats];
+}
+
+const session_days = 30;
+
+fn within(ms: option.Option[int], since: int) -> bool {
+    return option.or_else(ms, 0) >= since;
+}
+
+# The stats of the season, at now.
+export fn stats_of[D: effects](ctx: store.Ctx[uses D], season: str, now: int) -> result[Stats]
+    uses D {
+    let user_st = sqlite.sql(
+        "select u.id, u.nickname, u.email, u.created_ms as joined_ms, (select max(s.expires_ms) - ? from sessions s where s.user_id = u.id) as last_sign_in_ms, (select count(*) from members m where m.user_id = u.id) as groups, (select count(*) from bets b join races r on r.id = b.race_id where b.user_id = u.id and r.season = ?) as bets, (select count(*) from messages x where x.author_id = u.id and x.deleted = 0) as messages from users u order by u.created_ms desc, u.id desc"
+    );
+    let rows: list[UserRow] = try sqlite.query_as(ctx.db, user_st, [
+        store.int_v(time.days(session_days)),
+        store.text_v(season)
+    ]);
+    let points = new map[int, int];
+    for row in try board.season_totals(ctx, season) {
+        set points[row.user_id] = row.points;
+    }
+    let users = map(
+        rows,
+        fn(u) => new UserStats {
+            id: u.id,
+            nickname: u.nickname,
+            email: u.email,
+            joined_ms: u.joined_ms,
+            last_sign_in_ms: u.last_sign_in_ms,
+            groups: u.groups,
+            bets: u.bets,
+            messages: u.messages,
+            points: get_or(points, u.id, 0)
+        }
+    );
+    let group_st = sqlite.sql(
+        "select t.id, t.name, u.nickname as owner, t.created_ms, (select count(*) from members m where m.group_id = t.id) as members, (select count(*) from messages x where x.board = 'group-' || t.id and x.deleted = 0) as messages from teams t join users u on u.id = t.owner_id order by members desc, t.name_key"
+    );
+    let groups: list[GroupStats] = try sqlite.query_as(ctx.db, group_st, []);
+    let messages = sqlite.sql("select count(*) as n from messages where deleted = 0");
+    let week = now - time.days(7);
+    return ok(new Stats {
+        season: season,
+        totals: new Totals {
+            users: len(users),
+            new_this_week: len(filter(users, fn(u) => u.joined_ms >= week)),
+            signed_in_this_week: len(filter(users, fn(u) => within(u.last_sign_in_ms, week))),
+            groups: len(groups),
+            bets: fold(users, 0, fn(n, u) => n + u.bets),
+            messages: try store.count(ctx.db, messages, [])
+        },
+        users: users,
+        groups: groups
+    });
+}
+
+# GET /api/admin/stats: the current season's, for admins only.
+export fn show[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] uses clock, D {
+    let me = try session.signed_in(ctx, r);
+    try session.require_admin(me);
+    let season = try calendar.current_season(ctx);
+    return ok(web.json_reply(200, try stats_of(ctx, season, store.now(ctx))));
+}
+
+# Runs a statement of a test's setup.
+fn run[D: effects](
+    ctx: store.Ctx[uses D],
+    st: sqlite.Statement,
+    values: list[sqlite.Value]
+) -> result[void] uses D {
+    let _ = try sqlite.exec(ctx.db, st, values);
+    return ok();
+}
+
+test "the stats count users, groups, the season's bets and messages that are not deleted, and nothing else of them" {
+    let ctx = store.memory(config.test_config());
+    let now = 5000000000000;
+    let day = time.days(1);
+    expect_eq(
+        run(
+            ctx,
+            sqlite.sql(
+                "insert into users (sub, email, name, nickname, nick_key, created_ms) values ('a', 'anna@example.com', 'Anna A', 'Anna', 'anna', ?)"
+            ),
+            [store.int_v(now - day)]
+        ),
+        ok()
+    );
+    expect_eq(
+        run(
+            ctx,
+            sqlite.sql(
+                "insert into users (sub, email, name, nickname, nick_key, created_ms) values ('b', 'bert@example.com', 'Bert B', 'Bert', 'bert', ?)"
+            ),
+            [store.int_v(now - 30 * day)]
+        ),
+        ok()
+    );
+    expect_eq(
+        run(
+            ctx,
+            sqlite.sql("insert into sessions (token_hash, user_id, expires_ms) values ('h', 1, ?)"),
+            [store.int_v(now + 29 * day)]
+        ),
+        ok()
+    );
+    expect_eq(
+        run(
+            ctx,
+            sqlite.sql(
+                "insert into teams (name, name_key, owner_id, created_ms) values ('Team Anna', 'team anna', 1, ?)"
+            ),
+            [store.int_v(now - day)]
+        ),
+        ok()
+    );
+    expect_eq(
+        run(
+            ctx,
+            sqlite.sql(
+                "insert into members (group_id, user_id, joined_ms) values (1, 1, 0), (1, 2, 0)"
+            ),
+            []
+        ),
+        ok()
+    );
+    expect_eq(
+        run(
+            ctx,
+            sqlite.sql(
+                "insert into messages (board, author_id, text, at_ms) values ('group-1', 1, 'a secret plan', 0), ('global', 2, 'hej', 0)"
+            ),
+            []
+        ),
+        ok()
+    );
+    expect_eq(
+        run(
+            ctx,
+            sqlite.sql(
+                "insert into messages (board, author_id, text, at_ms, deleted) values ('group-1', 2, 'gone', 0, 1)"
+            ),
+            []
+        ),
+        ok()
+    );
+    expect_eq(
+        run(
+            ctx,
+            sqlite.sql(
+                "insert into races (season, key, name, venue, country, zone, start_ms, gender, format, technique, status) values ('2026-27', 'k', 'n', 'v', 'SWE', 'Europe/Stockholm', 1, 'men', 'sprint', 'free', 'scheduled'), ('2025-26', 'old', 'n', 'v', 'SWE', 'Europe/Stockholm', 1, 'men', 'sprint', 'free', 'scheduled')"
+            ),
+            []
+        ),
+        ok()
+    );
+    expect_eq(
+        run(
+            ctx,
+            sqlite.sql(
+                "insert into bets (user_id, race_id, first, second, third) values (1, 1, 1, 2, 3), (1, 2, 1, 2, 3)"
+            ),
+            []
+        ),
+        ok()
+    );
+    expect_eq(stats_of(ctx, "2026-27", now), ok(new Stats {
+        season: "2026-27",
+        totals: new Totals {
+            users: 2,
+            new_this_week: 1,
+            signed_in_this_week: 1,
+            groups: 1,
+            bets: 1,
+            messages: 2
+        },
+        users: [
+            new UserStats {
+                id: 1,
+                nickname: "Anna",
+                email: "anna@example.com",
+                joined_ms: now - day,
+                last_sign_in_ms: option.Option.some(now - day),
+                groups: 1,
+                bets: 1,
+                messages: 1,
+                points: 0
+            },
+            new UserStats {
+                id: 2,
+                nickname: "Bert",
+                email: "bert@example.com",
+                joined_ms: now - 30 * day,
+                last_sign_in_ms: option.Option.none,
+                groups: 1,
+                bets: 0,
+                messages: 1,
+                points: 0
+            }
+        ],
+        groups: [
+            new GroupStats {
+                id: 1,
+                name: "Team Anna",
+                owner: "Anna",
+                created_ms: now - day,
+                members: 2,
+                messages: 1
+            }
+        ]
+    }));
+}

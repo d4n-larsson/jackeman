@@ -1,8 +1,16 @@
-// Admin: races, editing a race, its entries and results, cancelling, the import.
-import { api, dropdown, fmtLocal, guarded, h, label, raceKind, rerender, show, t } from "./ui.js";
+// Admin, in three tabs: races (editing a race, its entries and results, cancelling, the import), users and
+// groups in numbers, and the news headlines Home shows.
+import { api, dropdown, fmtLocal, guarded, h, label, locale, raceKind, rerender, show, t } from "./ui.js";
 import { nation } from "./flags.js";
 import { avatar, paint } from "./skier.js";
 import { icon } from "./icons.js";
+
+// The admin area's tabs, the page's own marked.
+function tabs(on) {
+  return h("nav", { class: "chips admin-tabs", "aria-label": t("Admin") },
+    [["races", "#/admin", t("Races")], ["stats", "#/admin/stats", t("Users and groups")], ["news", "#/admin/news", t("News")]]
+      .map(([key, href, text]) => h("a", { class: key === on ? "chip on" : "chip", href: "/" + href, "aria-current": key === on ? "page" : null }, text)));
+}
 
 export async function viewAdmin() {
   const season = new URLSearchParams(location.search).get("season") || "";
@@ -18,12 +26,69 @@ export async function viewAdmin() {
     alert(t("Imported: {created} created, {updated} updated.", { created: r.created, updated: r.updated }));
     rerender();
   }));
-  show(h("h1", {}, t("Admin")),
+  show(h("h1", {}, t("Admin")), tabs("races"),
     races.length ? races.map((r) => h("a", { class: "card", href: `/#/admin/race/${r.id}` },
       h("div", { class: "row spread" }, h("strong", {}, r.name), h("span", { class: "badge" }, t(r.status))),
       h("div", { class: "muted small" }, `${fmtLocal(r.start_ms)} · ${t("{n} entries", { n: r.entries })} · ${raceKind(r)}`)))
       : h("p", { class: "muted" }, t("No races in the current season.")),
     importForm);
+}
+
+const fmtDate = (ms) => (ms ? new Date(ms).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : "–");
+
+// A table: headers (a "#" first marks a number column) and rows of cells.
+function table(headers, rows) {
+  const num = headers.map((x) => x.startsWith("#"));
+  return h("div", { class: "card scroll" }, h("table", { class: "admin-table" },
+    h("thead", {}, h("tr", {}, headers.map((x, i) => h("th", { class: num[i] ? "num" : null }, num[i] ? x.slice(1) : x)))),
+    h("tbody", {}, rows.map((cells) => h("tr", {}, cells.map((c, i) => h("td", { class: num[i] ? "num" : null }, c)))))));
+}
+
+// #/admin/stats: how many use jackeman, each user and each group, in numbers.
+export async function viewAdminStats() {
+  const s = await api("GET", "/api/admin/stats");
+  const n = s.totals;
+  const figure = (value, text, extra) => h("div", {}, h("b", {}, value), h("span", { class: "muted small" }, text),
+    extra ? h("span", { class: "muted small" }, extra) : null);
+  show(h("h1", {}, t("Admin")), tabs("stats"),
+    h("div", { class: "card admin-figures" },
+      figure(n.users, t("users"), t("{n} new this week", { n: n.new_this_week })),
+      figure(n.signed_in_this_week, t("signed in this week")),
+      figure(n.groups, t("groups")),
+      figure(n.bets, t("bets in {season}", { season: s.season || "–" })),
+      figure(n.messages, t("messages"))),
+    h("h2", {}, t("Users")),
+    table([t("Nickname"), t("Email"), t("Joined"), t("Last signed in"), "#" + t("Groups"), "#" + t("Bets"), "#" + t("Messages"), "#" + t("Points")],
+      s.users.map((u) => [u.nickname, u.email, fmtDate(u.joined_ms), fmtDate(u.last_sign_in_ms), u.groups, u.bets, u.messages, u.points])),
+    h("p", { class: "muted small" }, t("Last signed in is when their newest session began. A dash means they have no session: they signed out, or have not signed in for 30 days.")),
+    h("h2", {}, t("Groups")),
+    table([t("Name"), t("Owner"), t("Created"), "#" + t("Members"), "#" + t("Messages")],
+      s.groups.map((g) => [g.name, g.owner, fmtDate(g.created_ms), g.members, g.messages])),
+  );
+}
+
+// #/admin/news: every kept headline, the ones Home shows marked, each to hide from Home or show again.
+export async function viewAdminNews() {
+  const items = await api("GET", "/api/admin/news");
+  let onHome = 0;
+  const row = (n) => {
+    const home = !n.hidden && onHome++ < 8;
+    const toggle = h("button", { type: "button", class: "quiet" }, t(n.hidden ? "Show" : "Hide"));
+    const line = h("div", { class: "news-admin" + (n.hidden ? " is-hidden" : "") },
+      h("div", {}, h("a", { href: n.url, target: "_blank", rel: "noopener" }, n.title),
+        h("div", { class: "muted small" }, `${n.source} · ${fmtLocal(n.published_ms)}`,
+          n.hidden ? h("span", { class: "badge" }, t("hidden")) : home ? h("span", { class: "badge good" }, t("on Home")) : null)),
+      toggle);
+    toggle.addEventListener("click", guarded(line, async () => {
+      await api("PATCH", "/api/admin/news", { url: n.url, hidden: !n.hidden });
+      rerender();
+    }));
+    return line;
+  };
+  show(h("h1", {}, t("Admin")), tabs("news"),
+    h("p", { class: "muted" }, t("Home shows the 8 newest headlines from Längd.se and SVT Sport. Hide one that does not belong there: it stays hidden when its feed gives it again.")),
+    items.length ? h("div", { class: "card rows" }, items.map(row))
+      : h("p", { class: "muted" }, t("No headlines yet. The feeds are read every half hour.")));
 }
 
 export function choice(name, value, options) {

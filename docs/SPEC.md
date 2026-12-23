@@ -222,7 +222,7 @@ the current season. `my_bet` and `my_points` are null when there is no bet or no
 | `DELETE /api/races/{id}/bet` | 204; 409 when betting is closed |
 | `GET /api/championship?season=2026-27` | `{closes_ms, open, settled, skiers: [{fis_code, name, nation}], nations, mine: {golds, swe_medals, nation}, outcome: {golds, swe_medals, nations}, my_points}`: the choices, the user's answers (each null when not given), what the finished races say so far, and `my_points` once settled (else null) |
 | `GET /api/worldcup?season=2026-27` | `{races: [{race_id, place, title, start, top: [{rank, name, nation, fis_code, time}]}], men: {as_of, rows}, women: {as_of, rows}}`: the FIS World Cup as last read from fis-ski.com, races newest first with their top ten (a team race's top is its teams), and each skier's `overall`, `distance` and `sprint` rank (null when not ranked) and points |
-| `GET /api/news` | `[{source, title, url, published_ms}]`: the 8 newest headlines from the news feeds (below), newest first |
+| `GET /api/news` | `[{source, title, url, published_ms}]`: the 8 newest headlines from the news feeds (below) that no admin has hidden, newest first |
 | `GET /api/logo?season=2026-27` | the season's event logo as `image/svg+xml`, without a session; 404 when it has none |
 | `PUT /api/championship?season=2026-27` `{golds, swe_medals, nation}` | the user's answers, each null or one of the choices (`swe_medals` 0 to 3 a race); 409 once the first race has started; answers as the GET |
 | `GET /api/leaderboard?season=2026-27` | `{rows: [{rank, user_id, nickname, points, exact, podium, bonus, bets}], me}`: the first 100 rows, and `me` as a row (null when not on the board) |
@@ -261,6 +261,9 @@ kinds too; a page ignores what it does not know.
 | `PUT /api/admin/races/{id}/results` `[{entry_id, rank}]` | `rank` an integer from 1 or `"dnf"`, `"dns"`, `"dsq"`; every entry of the race exactly once (400 otherwise); only after the start (409 before); marks the race finished and scores it; allowed again to correct |
 | `POST /api/admin/races/{id}/cancel` | cancels it; 204 |
 | `POST /api/admin/import` | a season as JSON (below); creates or updates races by `key`, in one transaction (all or nothing; 400 with the first problem); 200 `{"created": N, "updated": N}` |
+| `GET /api/admin/stats` | `{season, totals: {users, new_this_week, signed_in_this_week, groups, bets, messages}, users: [{id, nickname, email, joined_ms, last_sign_in_ms, groups, bets, messages, points}], groups: [{id, name, owner, created_ms, members, messages}]}`: counts only, never a pick or a message's text; `bets` and `points` are the current season's, `last_sign_in_ms` is when the user's newest session began (null without one) |
+| `GET /api/admin/news` | `[{source, title, url, published_ms, hidden}]`: every kept headline, newest first, hidden ones too |
+| `PATCH /api/admin/news` `{url, hidden}` | hides a headline from Home or shows it again (404 for a link not kept); a hidden headline stays hidden when its feed gives it again; 204 |
 
 The import format:
 
@@ -328,7 +331,7 @@ picks it on their profile (kept in the browser). The English text is the key of 
   live on Standings, Chat and each race's page.
 - **Chat**: each of the user's groups' boards (`#/chat/{id}`) and the global board (`#/chat/everyone`).
 - **Profile**: nickname, sign out, delete the account (asks to confirm).
-- **Admin** (admins only): races with their status, editing a race and its entries, entering results,
+- **Admin** (admins only), in three tabs: the news (`#/admin/news`: every kept headline, those on Home marked, each to hide from Home or show again); users and groups in numbers (`#/admin/stats`: the totals, each user with their email, when they joined and last signed in, their groups, bets, messages and points, and each group with its owner, members and messages); races with their status, editing a race and its entries, entering results,
   cancelling, and an import box for the JSON above.
 
 Pages are answered at `/` (the start page), `/invite/{code}` and any other path the pages use outside

@@ -27,10 +27,10 @@ function howItWorks(races) {
   const card = h("div", { class: "card howto" },
     h("strong", {}, t("How it works")),
     h("ol", {},
-      h("li", {}, t("Pick first, second and third for a race. You can change your picks until the start.")),
-      h("li", {}, t("Exact place: 5 points. On the podium, other place: 2 points. Up to 15 a race.")),
-      h("li", {}, t("Extra points: pick the best Swede in a race (3), and answer the championship questions before the first start (up to 30).")),
-      h("li", {}, t("Climb your group's standings. After a race's start you see each other's picks."))),
+      h("li", {}, t("In each race, pick who finishes first, second and third. You can change your mind until the start.")),
+      h("li", {}, t("The right skier in the right place gives 5 points, the right skier on the podium but in the wrong place gives 2. That's up to 15 a race.")),
+      h("li", {}, t("You can score more by picking the best Swede in a race (3 points) and by answering the championship questions before the first race starts (up to 30).")),
+      h("li", {}, t("Climb your group's standings. Once a race has started, you can see what the others picked."))),
     h("p", {}, h("a", { href: "/#/rules" }, t("All the rules →"))));
   card.append(h("button", { type: "button", class: "quiet", onclick: () => {
     localStorage.setItem("jackeman-howto", "1");

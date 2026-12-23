@@ -1,5 +1,5 @@
 # The application: every route, the origin rule in front of them, and the error kinds beside std.web's.
-import admin;
+import admin_routes;
 import api;
 import auth;
 import bets;
@@ -82,27 +82,12 @@ export fn jackeman_app[D: effects, X: effects](
             web.on_request("POST", "/api/boards/{board}/messages", chat.post_message),
             web.on_request("DELETE", "/api/messages/{id}", chat.delete_message),
             web.on_request("PUT", "/api/messages/{id}/reactions", chat.react),
-            web.on_request("POST", "/api/admin/races", admin.create_race),
-            web.on_request("PATCH", "/api/admin/races/{id}", admin.patch_race),
-            web.on_request("PUT", "/api/admin/races/{id}/entries", admin.put_entries),
-            web.on_request("PUT", "/api/admin/races/{id}/results", admin.put_results),
-            web.on_request("PUT", "/api/admin/races/{id}/course", admin.put_course),
-            web.on_request("DELETE", "/api/admin/races/{id}/course", admin.delete_course),
-            web.on_request("POST", "/api/admin/races/{id}/cancel", admin.cancel_race),
-            web.on_request("POST", "/api/admin/import", admin.import_season),
             web.on_request("GET", "/api/championship", championship.show),
             web.on_request("PUT", "/api/championship", championship.answer),
             web.on_request("GET", "/api/worldcup", worldcup.show),
             web.on_request("GET", "/api/news", news.show),
             web.on_request("GET", "/api/skiers/{fis_code}", skiers.show_skier),
             web.on_request("GET", "/api/skiers/{fis_code}/photo", skiers.show_photo),
-            web.on_upload(
-                "PUT",
-                "/api/admin/skiers/{fis_code}/photo",
-                16000000,
-                skiers.upload_photo
-            ),
-            web.on_request("DELETE", "/api/admin/skiers/{fis_code}/photo", skiers.delete_photo),
             web.on_request("GET", "/ws", chat.open_socket),
             web.on_request("GET", "/api/about", service.about),
             web.on_request("GET", "/api/logo", calendar.logo)
@@ -117,7 +102,7 @@ export fn jackeman_app[D: effects, X: effects](
         run: fn(ctx, r, next) => guards.small_bodies(ctx, r, next)
     };
     return new web.App[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
-        routes: routes,
+        routes: lists.concat(admin_routes.routes(exchange), routes),
         steps: [security.safe_headers(0), guard, limit, security.secure(p)],
         errors: [web.error_status("too_many", 429), web.error_status("bad_gateway", 502)]
     };

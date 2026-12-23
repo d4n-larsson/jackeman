@@ -721,6 +721,18 @@ def session(tmp, svc):
     # ---- admin: the import
     r = anna.call("POST", "/api/admin/import", {"season": SEASON, "races": []})
     report(r.status == 403, "an admin route for a user who is no admin: 403", r)
+    r = anna.call("GET", "/api/admin/stats")
+    report(r.status == 403, "the stats for a user who is no admin: 403", r)
+    r = admin.call("GET", "/api/admin/stats")
+    st = r.json or {}
+    report(r.status == 200 and st.get("totals", {}).get("users") == len(st.get("users", [])) >= 6
+           and st.get("totals", {}).get("groups") == len(st.get("groups", [])) >= 2,
+           "the stats for an admin: every user and group, counted", r)
+    r = anna.call("PATCH", "/api/admin/news", {"url": "https://www.svt.se/x", "hidden": True})
+    report(r.status == 403, "hiding a headline as a user who is no admin: 403", r)
+    r = admin.call("PATCH", "/api/admin/news", {"url": "https://www.svt.se/not-kept", "hidden": True})
+    report(r.status == 404 and admin.call("GET", "/api/admin/news").status == 200,
+           "an admin lists the headlines; hiding one that is not kept: 404", r)
     t0 = now_ms() // 1000 * 1000
     soon = t0 + 25000
 
