@@ -151,6 +151,7 @@ groups.vo:delete_group uses D
 groups.vo:delete_owned uses D
 groups.vo:friends_bets uses clock, D
 groups.vo:group_board uses clock, D
+groups.vo:group_description pure
 groups.vo:group_name pure
 groups.vo:group_of uses D
 groups.vo:groups_of_user uses D

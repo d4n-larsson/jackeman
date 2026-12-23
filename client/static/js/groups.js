@@ -3,14 +3,20 @@ import { api, guarded, h, locale, notice, put, rerender, session, show, t } from
 import { connect } from "./live.js";
 import { icon } from "./icons.js";
 
+// The field for a group's own text: a welcome, what the group is, its house rules. Optional.
+const describe = (value) => h("label", {}, t("Description (optional)"),
+  h("textarea", { name: "description", maxlength: "500", rows: "3", placeholder: t("A welcome, who the group is for, your own rules…") }, value));
+
 // The form to create the user's own group (one at most); after(group) runs once it is made.
 function createForm(after) {
   const name = h("input", { name: "name", minlength: "3", maxlength: "40", required: true, placeholder: t("Group name"), "aria-label": t("Group name") });
   const create = h("form", { class: "card stack" },
     h("strong", {}, icon("plus"), " ", t("Create your group")),
     h("p", { class: "muted small" }, t("You will be its owner, and invite your friends with a link.")),
-    h("div", { class: "row" }, name, h("button", { type: "submit" }, t("Create"))));
-  create.addEventListener("submit", guarded(create, async () => after(await api("POST", "/api/groups", { name: name.value }))));
+    name, describe(""),
+    h("div", {}, h("button", { type: "submit" }, t("Create"))));
+  create.addEventListener("submit", guarded(create, async () => after(await api("POST", "/api/groups",
+    { name: name.value, description: create.querySelector("textarea").value }))));
   return create;
 }
 
@@ -61,7 +67,8 @@ export async function viewGroup(wanted) {
   const parts = [h("h1", {}, t("Friends")),
     groups.length > 1 ? h("div", { class: "chips scroll", role: "group", "aria-label": t("Your groups") }, groups.map((g) =>
       h("a", { class: "chip" + (g.id === id ? " on" : ""), href: `/#/friends/${g.id}`, "aria-current": g.id === id ? "page" : null }, g.name))) : null,
-    h("p", { class: "muted" }, t("{group} · owner {name}", { group: group.name, name: group.owner.nickname }))];
+    h("p", { class: "muted" }, t("{group} · owner {name}", { group: group.name, name: group.owner.nickname })),
+    group.description ? h("p", { class: "group-description" }, group.description) : null];
 
   const memberList = h("div", { class: "card" });
   memberList.append(h("table", {}, h("tbody", {}, group.members.map((m) => h("tr", {},
@@ -130,9 +137,10 @@ export async function ownerTools(group) {
   };
   await drawInvites();
   const name = h("input", { value: group.name, minlength: "3", maxlength: "40", required: true, "aria-label": t("Group name") });
-  const rename = h("form", { class: "card row" }, name, h("button", { type: "submit" }, t("Rename")));
+  const rename = h("form", { class: "card stack" }, h("label", {}, t("Group name"), name), describe(group.description),
+    h("div", {}, h("button", { type: "submit" }, t("Save"))));
   rename.addEventListener("submit", guarded(rename, async () => {
-    await api("PATCH", `/api/groups/${id}`, { name: name.value });
+    await api("PATCH", `/api/groups/${id}`, { name: name.value, description: rename.querySelector("textarea").value });
     rerender();
   }));
   const del = h("div", { class: "card" });
@@ -159,6 +167,7 @@ export async function viewInvite(code) {
   }
   const box = h("div", { class: "card stack" },
     h("p", {}, t("{name} invites you to the group", { name: inv.group.owner.nickname }), " ", h("strong", {}, inv.group.name), "."),
+    inv.group.description ? h("p", { class: "group-description" }, inv.group.description) : null,
     h("p", { class: "muted small" }, t("The invite is valid until {date}.", { date: new Date(inv.expires_ms).toLocaleString(locale) })));
   const mine = await api("GET", "/api/groups");
   if (mine.some((g) => g.id === inv.group.id)) {

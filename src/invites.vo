@@ -24,6 +24,7 @@ record InviteOut {
 export record GroupRef {
     id: int;
     name: str;
+    description: str;
     owner: groups.Owner;
 }
 
@@ -35,6 +36,7 @@ record InviteView {
 record TeamRow {
     id: int;
     name: str;
+    description: str;
     owner_id: int;
     owner_nickname: str;
     members: int;
@@ -79,7 +81,7 @@ fn valid_invite[D: effects](ctx: store.Ctx[uses D], code: str) -> result[InviteR
 
 fn team_of[D: effects](ctx: store.Ctx[uses D], group_id: int) -> result[TeamRow] uses D {
     let st = sqlite.sql(
-        "select t.id, t.name, t.owner_id, u.nickname as owner_nickname, (select count(*) from members x where x.group_id = t.id) as members from teams t join users u on u.id = t.owner_id where t.id = ?"
+        "select t.id, t.name, t.description, t.owner_id, u.nickname as owner_nickname, (select count(*) from members x where x.group_id = t.id) as members from teams t join users u on u.id = t.owner_id where t.id = ?"
     );
     let found: list[TeamRow] = try sqlite.query_as(ctx.db, st, [store.int_v(group_id)]);
     if len(found) == 0 {
@@ -154,7 +156,7 @@ export fn show_invite[D: effects](
     let t = try team_of(ctx, inv.group_id);
     let owner = new groups.Owner { user_id: t.owner_id, nickname: t.owner_nickname };
     return ok(web.json_reply(200, new InviteView {
-        group: new GroupRef { id: t.id, name: t.name, owner: owner },
+        group: new GroupRef { id: t.id, name: t.name, description: t.description, owner: owner },
         expires_ms: inv.expires_ms
     }));
 }
@@ -201,6 +203,7 @@ export fn join_group[D: effects](
     return ok(new GroupRef {
         id: t.id,
         name: t.name,
+        description: t.description,
         owner: new groups.Owner { user_id: t.owner_id, nickname: t.owner_nickname }
     });
 }

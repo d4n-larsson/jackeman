@@ -20,6 +20,8 @@ export record Team {
     name: str;
     owner_id: int;
     owner_nickname: str;
+    # the owner's text about the group, "" when there is none
+    description: str;
 }
 
 export record Owner {
@@ -54,6 +56,7 @@ export record Member {
 record GroupView {
     id: int;
     name: str;
+    description: str;
     owner: Owner;
     members: list[Member];
 }
@@ -77,8 +80,14 @@ record MemberBetOut {
     points: option.Option[int];
 }
 
-record NameIn {
+record GroupIn {
     name: str;
+    description: option.Option[str];
+}
+
+record GroupChange {
+    name: option.Option[str];
+    description: option.Option[str];
 }
 
 record IdRow {
@@ -87,7 +96,7 @@ record IdRow {
 
 # The most groups a user is a member of.
 export const max_groups = 20;
-const team_select = "select t.id, t.name, t.owner_id, u.nickname as owner_nickname from teams t join users u on u.id = t.owner_id";
+const team_select = "select t.id, t.name, t.owner_id, u.nickname as owner_nickname, t.description from teams t join users u on u.id = t.owner_id";
 const team_of_member = team_select + " join members m on m.group_id = t.id and m.user_id = ? where t.id = ?";
 
 fn owner_of(t: Team) -> Owner {
@@ -120,6 +129,16 @@ fn owner_only(t: Team, me: session.Me) -> result[void] {
         return err("forbidden: only the group's owner may do that");
     }
     return ok();
+}
+
+# A group's description: up to 500 characters after trimming (none is ""), else bad_request.
+#     group_description("  Welcome!  ") is ok("Welcome!")
+export fn group_description(description: str) -> result[str] {
+    let d = trim(description);
+    if text.char_count(d) > 500 {
+        return err("bad_request: a group's description is at most 500 characters");
+    }
+    return ok(d);
 }
 
 # A group name: 3 to 40 characters after trimming, else bad_request.
@@ -159,6 +178,7 @@ fn view_of[D: effects](ctx: store.Ctx[uses D], t: Team) -> result[GroupView] use
     return ok(new GroupView {
         id: t.id,
         name: t.name,
+        description: t.description,
         owner: owner_of(t),
         members: try members_of(ctx, t.id, season)
     });
@@ -264,15 +284,17 @@ fn role_of(owner_id: int, user_id: int) -> str {
     return "member";
 }
 
-# POST /api/groups: a user owns one group at most, and is a member of 20 at most.
+# POST /api/groups {name, description}: a user owns one group at most, and is a member of 20 at most; the
+# description is optional.
 export fn create_group[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
 ) -> result[http.Response] uses clock, D {
     let me = try session.signed_in(ctx, r);
-    let input: NameIn = try api.parse_body(r.body);
+    let input: GroupIn = try api.parse_body(r.body);
     let name = try group_name(input.name);
+    let description = try group_description(option.or_else(input.description, ""));
     let owned = sqlite.sql("select count(*) as n from teams where owner_id = ?");
     if try store.count(ctx.db, owned, [store.int_v(me.id)]) > 0 {
         return err("conflict: you own a group already");
@@ -284,13 +306,14 @@ export fn create_group[D: effects](
         return err("conflict: that group name is taken");
     }
     let st = sqlite.sql(
-        "insert into teams (name, name_key, owner_id, created_ms) values (?, ?, ?, ?)"
+        "insert into teams (name, name_key, owner_id, created_ms, description) values (?, ?, ?, ?, ?)"
     );
     let ch = try sqlite.exec(ctx.db, st, [
         store.text_v(name),
         store.text_v(lower(name)),
         store.int_v(me.id),
-        store.int_v(store.now(ctx))
+        store.int_v(store.now(ctx)),
+        store.text_v(description)
     ]);
     try add_member(ctx, ch.last_id, me.id);
     let t = try member_group(ctx, ch.last_id, me.id);
@@ -308,7 +331,7 @@ export fn show_group[D: effects](
     return ok(web.json_reply(200, try view_of(ctx, t)));
 }
 
-# PATCH /api/groups/{id}: the owner renames it.
+# PATCH /api/groups/{id} {name, description}: the owner renames it, changes its description, or both.
 export fn rename_group[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
@@ -317,15 +340,17 @@ export fn rename_group[D: effects](
     let me = try session.signed_in(ctx, r);
     let t = try group_of(ctx, vars, me);
     try owner_only(t, me);
-    let input: NameIn = try api.parse_body(r.body);
-    let name = try group_name(input.name);
+    let input: GroupChange = try api.parse_body(r.body);
+    let name = try group_name(option.or_else(input.name, t.name));
+    let description = try group_description(option.or_else(input.description, t.description));
     if try name_taken(ctx, name, t.id) {
         return err("conflict: that group name is taken");
     }
-    let st = sqlite.sql("update teams set name = ?, name_key = ? where id = ?");
+    let st = sqlite.sql("update teams set name = ?, name_key = ?, description = ? where id = ?");
     let _ = try sqlite.exec(ctx.db, st, [
         store.text_v(name),
         store.text_v(lower(name)),
+        store.text_v(description),
         store.int_v(t.id)
     ]);
     return ok(web.json_reply(200, try view_of(ctx, try member_group(ctx, t.id, me.id))));

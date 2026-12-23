@@ -277,7 +277,6 @@ export const sv = {
   "remove": "ta bort",
   "Remove this race's course?": "Ta bort loppets bana?",
   "Remove {name} from the group? Your invite links stop working too; make a new one for the others.": "Ta bort {name} från gruppen? Dina inbjudningslänkar slutar också fungera; skapa en ny till de andra.",
-  "Rename": "Byt namn",
   "Replace entries": "Ersätt deltagarna",
   "Replace photo": "Byt foto",
   "request failed": "begäran misslyckades",
@@ -607,5 +606,8 @@ export const sv = {
   "Not in FIS's results, so left empty: {names}": "Finns inte i FIS resultat, så de är tomma: {names}",
   "In FIS's top ten but not an entry here, so no bet could pick them: {names}": "Topp tio hos FIS men inte med i startlistan här, så ingen kunde tippa dem: {names}",
   "no race at FIS matches this one: give its FIS race id": "inget lopp hos FIS matchar det här: ange dess FIS lopp-id",
-  "FIS has no results for this race yet": "FIS har inga resultat för det här loppet än"
+  "FIS has no results for this race yet": "FIS har inga resultat för det här loppet än",
+  "Description (optional)": "Beskrivning (valfri)",
+  "A welcome, who the group is for, your own rules…": "En hälsning, vilka gruppen är till för, era egna regler…",
+  "a group's description is at most 500 characters": "en grupps beskrivning är högst 500 tecken"
 };

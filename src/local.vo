@@ -325,12 +325,20 @@ test "an account is made only through a valid invite and joins its group; ten wr
     );
     expect_eq(store.count(ctx.db, made, []), ok(1));
     expect_eq(attempt(ctx, `{"username": "nobody", "password": "long enough"}`), "unauthorized");
-    for _ in 0..10 {
+    # Nine failures noted before, and one wrong password now: ten. (Checking a password is slow on purpose,
+    # so the test does it only a few times.)
+    for _ in 0..9 {
         expect_eq(
-            attempt(ctx, `{"username": "ANNA.SKIER", "password": "wrong guess"}`),
-            "unauthorized"
+            setup(ctx, sqlite.sql(
+                "insert into sign_in_failures (login, at_ms) values ('anna.skier', 1000000)"
+            )),
+            ok()
         );
     }
+    expect_eq(
+        attempt(ctx, `{"username": "ANNA.SKIER", "password": "wrong guess"}`),
+        "unauthorized"
+    );
     let right = `{"username": "anna.skier", "password": "long enough"}`;
     expect_eq(attempt(ctx, right), "too_many");
     let later = new store.Ctx {

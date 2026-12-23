@@ -718,6 +718,16 @@ def session(tmp, svc):
     report(isinstance(dg, int) and isinstance(eg, int) and joined == [200, 200],
            "the others create a group or join one", (dg, eg, joined))
 
+    # ---- a group's description
+    r = U["dan"].call("PATCH", f"/api/groups/{dg}", {"description": "  Bets close at the start.  "})
+    shown = (U["cara"].get(f"/api/invites/{dcode}").json or {}).get("group", {})
+    report(r.status == 200 and (r.json or {}).get("description") == "Bets close at the start."
+           and (r.json or {}).get("name") == "Crew Dan" and shown.get("description") == "Bets close at the start.",
+           "the owner gives the group a description: trimmed, the name kept, and shown on its invite", (r, shown))
+    r = U["cara"].call("PATCH", f"/api/groups/{dg}", {"description": "Mine now"})
+    long = U["dan"].call("PATCH", f"/api/groups/{dg}", {"description": "x" * 501})
+    report(r.status == 403 and long.status == 400, "a description from a member: 403; over 500 characters: 400", (r, long))
+
     # ---- admin: the import
     r = anna.call("POST", "/api/admin/import", {"season": SEASON, "races": []})
     report(r.status == 403, "an admin route for a user who is no admin: 403", r)
