@@ -532,6 +532,9 @@ tr:last-child td { border-bottom: none; }
 th { font-size: 0.8125rem; color: var(--muted); font-weight: 500; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 tr.mine td { background: var(--mine); font-weight: 600; }
+/* A standings table's points: what the rank comes from, so the column that stands out. */
+td.points { font-size: 1.15rem; font-weight: 700; color: var(--accent); padding-left: 16px; }
+th.points { color: var(--text); font-weight: 600; }
 tr.mine td:first-child { border-radius: 8px 0 0 8px; }
 tr.mine td:last-child { border-radius: 0 8px 8px 0; }
 
@@ -557,6 +560,7 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .group-line { margin: -10px 0 12px; }
 .group-line a { font-weight: 600; text-decoration: none; }
 .group-line a .icon { margin-right: 2px; }
+.group-rank { margin-left: 5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 h2 .count {
   display: inline-block;
@@ -575,9 +579,83 @@ h2 .count {
 .card.done { border-color: color-mix(in srgb, var(--good) 40%, var(--line)); }
 .card.done strong { color: var(--good); }
 
-.stats { display: flex; gap: 36px; flex-wrap: wrap; }
-.stats b { display: block; font-size: 2rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
-a.standing p { margin: 12px 0 0; }
+/* Home's headline says where the user stands; the line under it how far from the next one. */
+.standing-line { margin-bottom: 4px; }
+.lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 14px; }
+
+/* The group's podium beside the next start. */
+.top-pair { display: grid; gap: 16px; margin: 22px 0 0; align-items: stretch; }
+@media (min-width: 720px) { .top-pair { grid-template-columns: 1.15fr 1fr; } }
+.podium-card { display: flex; flex-direction: column; justify-content: flex-end; color: inherit; text-decoration: none; }
+.podium-card p { margin: 12px 0 0; }
+.podium-card:hover .link-look { text-decoration: underline; }
+.link-look { color: var(--accent); }
+.podium { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 6px; }
+.podium li { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.podium .who { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium .pts { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+.podium .block {
+  width: 100%; display: flex; justify-content: center; padding-top: 10px;
+  font-size: 1.6rem; font-weight: 700; color: var(--accent);
+  background: linear-gradient(180deg, var(--card), color-mix(in srgb, var(--card) 60%, var(--surface)));
+  border: 1px solid var(--line); border-bottom: none; border-radius: 6px 6px 0 0;
+}
+.podium .step-1 .block { height: 112px; font-size: 2.1rem; }
+.podium .step-2 .block { height: 82px; }
+.podium .step-3 .block { height: 62px; }
+.podium .mine .block { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.podium .mine .who { color: var(--accent); }
+.podium-card .podium { border-bottom: 3px solid var(--line-strong); }
+
+/* The next start as a race clock: a dark board, the time left in amber digits. */
+.board-clock { background: #0f2a3d; color: #dfe9f1; border-radius: var(--radius); padding: 18px 20px 14px; }
+@media (prefers-color-scheme: dark) { .board-clock { background: #060c12; border: 1px solid var(--line); } }
+.clock-head { display: flex; justify-content: space-between; gap: 10px; margin: 0; font-size: 0.875rem; color: #9fb4c4; }
+.clock { margin: 6px 0 10px; font-size: 2.7rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; color: #ffc94a; font-variant-numeric: tabular-nums; }
+.clock-race { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(223, 233, 241, 0.14); }
+.clock-race > a:first-child { color: inherit; text-decoration: none; font-weight: 600; }
+.clock-race > a:first-child:hover { text-decoration: underline; }
+.clock-race .button { flex: none; padding: 6px 14px; font-size: 0.9rem; background: #ffc94a; border-color: #ffc94a; color: #0f2a3d; }
+.clock-race .button:hover { background: #ffd877; border-color: #ffd877; color: #0f2a3d; }
+.clock-race .button.quiet { background: transparent; color: #dfe9f1; border-color: rgba(223, 233, 241, 0.35); }
+.clock-race .button.quiet:hover { background: rgba(223, 233, 241, 0.1); }
+
+/* Races as lines in one card: a day, a name, a badge. */
+.card.rows { padding: 6px 22px; }
+.race-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; color: inherit; text-decoration: none; }
+.race-row + .race-row { border-top: 1px solid var(--line); }
+.race-row strong { flex: 1; font-weight: 600; }
+.race-row .when { flex: none; width: 7.5em; }
+.race-row:hover strong { color: var(--accent); }
+.race-row .gain { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+.race-row .gain.scored { color: var(--good); font-size: 1.1rem; }
+@media (max-width: 560px) {
+  .race-row { flex-wrap: wrap; row-gap: 4px; }
+  .race-row .when { width: auto; flex-basis: 100%; }
+  .race-row strong { flex-basis: 100%; }
+}
+
+/* The season as a trail: a line through one station a race, walked as far as the races finished. */
+.trail {
+  list-style: none; margin: 8px 0 0; padding: 0; position: relative;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(24px, 1fr));
+}
+.trail::before, .trail::after { content: ""; position: absolute; left: calc(50% / var(--n)); top: calc(1.6rem + 10px - 1.5px); height: 3px; border-radius: 2px; }
+.trail::before { right: calc(50% / var(--n)); background: repeating-linear-gradient(90deg, var(--line-strong) 0 6px, transparent 6px 11px); }
+.trail::after { width: calc((100% - 100% / var(--n)) * var(--done)); background: var(--accent); }
+.trail a { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; color: var(--muted); text-decoration: none; }
+.trail .above { height: 1.6rem; display: flex; align-items: flex-end; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+/* Every dot is centred in a 20px row under the 1.6rem of figures, where the line runs. */
+.trail .dot { width: 13px; height: 13px; margin: 3.5px 0; box-sizing: border-box; border-radius: 50%; background: var(--bg); border: 2px solid var(--line-strong); }
+.trail .below { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.trail .done .dot { background: var(--accent); border-color: var(--accent); }
+.trail .done .above { color: var(--muted); }
+.trail .scored .above { color: var(--good); font-size: 1.1rem; }
+.trail .next .dot { width: 19px; height: 19px; margin: 0.5px 0; background: #ffc94a; border: 3px solid #0f2a3d; }
+.trail .next .below { color: var(--text); font-weight: 600; }
+.trail .ahead .above { color: var(--good); }
+.trail a:hover .dot { transform: scale(1.25); }
+.trail .dot { transition: transform 0.15s ease; }
 
 .countdown { font-variant-numeric: tabular-nums; font-weight: 600; }
 .score { color: var(--good); }

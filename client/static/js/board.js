@@ -1,24 +1,26 @@
 // Standings: the global ones and each group's.
 import { api, guarded, h, put, session, show, t } from "./ui.js";
 
-// A standings table. members (a group's, optional) adds how many bets each has placed this season.
+// A standings table, the points last and largest. members (a group's, optional) adds how many bets each has placed this season.
 export function boardTable(board, members) {
   if (!board.rows.length) return h("p", { class: "muted" }, t("Nobody has a scored bet this season yet."));
   const placed = members ? new Map(members.map((m) => [m.user_id, m.placed])) : null;
   const mine = board.me ? board.me.user_id : (session.me ? session.me.id : null);
   const row = (r) => h("tr", { class: r.user_id === mine ? "mine" : null },
-    h("td", { class: "num" }, r.rank), h("td", {}, r.nickname), h("td", { class: "num" }, r.points),
+    h("td", { class: "num" }, r.rank), h("td", {}, r.nickname),
     h("td", { class: "num" }, r.exact), h("td", { class: "num" }, r.podium), h("td", { class: "num" }, r.bonus),
-    placed ? h("td", { class: "num" }, placed.get(r.user_id) ?? "–") : null, h("td", { class: "num" }, r.bets));
+    placed ? h("td", { class: "num" }, placed.get(r.user_id) ?? "–") : null, h("td", { class: "num" }, r.bets),
+    h("td", { class: "num points" }, r.points));
   const rows = board.rows.map(row);
   if (board.me && !board.rows.some((r) => r.user_id === board.me.user_id)) rows.push(row(board.me));
   const table = h("table", {},
-    h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, t("Name")), h("th", { class: "num" }, t("Points")),
+    h("thead", {}, h("tr", {}, h("th", { class: "num" }, "#"), h("th", {}, t("Name")),
       h("th", { class: "num", title: t("exact picks: 5 points each") }, t("Exact")),
       h("th", { class: "num", title: t("on the podium in another place: 2 points each") }, t("Podium")),
       h("th", { class: "num", title: t("points from perfect podiums, upsets, the best Swede and the championship questions") }, t("Bonus")),
       placed ? h("th", { class: "num", title: t("bets placed this season, races still to come included") }, t("Placed")) : null,
-      h("th", { class: "num", title: t("bets on finished races") }, t("Scored")))),
+      h("th", { class: "num", title: t("bets on finished races") }, t("Scored")),
+      h("th", { class: "num points" }, t("Points")))),
     h("tbody", {}, rows));
   const none = board.rows.every((r) => r.bets === 0);
   const placedNote = placed ? t("Placed: bets this season, races still to come included.") + " " : "";
