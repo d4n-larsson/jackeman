@@ -336,7 +336,7 @@ export fn delete_group[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
-) -> result[http.Response] uses clock, D {
+) -> result[http.Response] uses D {
     let me = try session.signed_in(ctx, r);
     let t = try group_of(ctx, vars, me);
     try owner_only(t, me);

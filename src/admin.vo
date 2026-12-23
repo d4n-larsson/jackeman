@@ -14,8 +14,7 @@ import std.time;
 import std.web;
 import store;
 
-fn admin_only[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[session.Me]
-    uses clock, D {
+fn admin_only[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[session.Me] uses D {
     let me = try session.signed_in(ctx, r);
     try session.require_admin(me);
     return ok(me);
@@ -208,7 +207,7 @@ export fn delete_course[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
-) -> result[http.Response] uses clock, D {
+) -> result[http.Response] uses D {
     let _ = try admin_only(ctx, r);
     let race = try races.load_race(ctx, try api.path_id(vars, "id"));
     try courses.remove_course(ctx, race.id);
@@ -220,7 +219,7 @@ export fn cancel_race[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
-) -> result[http.Response] uses clock, D {
+) -> result[http.Response] uses D {
     let _ = try admin_only(ctx, r);
     let race = try races.load_race(ctx, try api.path_id(vars, "id"));
     let st = sqlite.sql("update races set status = 'cancelled' where id = ?");

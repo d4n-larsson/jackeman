@@ -57,12 +57,13 @@ fn pending(r: http.Request) -> result[list[str]] {
 
 # GET /auth/google/callback?code=&state=: checks the state, exchanges the code, checks the ID token,
 # finds or creates the user and starts a session.
-export fn callback[D: effects, X: effects](
+export fn callback[D: effects, X: effects, S: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str],
-    exchange: fn(config.Config, str) -> result[str] uses X
-) -> result[http.Response] uses clock, entropy, D, X {
+    exchange: fn(config.Config, str) -> result[str] uses X,
+    start: fn(int) -> result[http.Response] uses S
+) -> result[http.Response] uses clock, D, S, X {
     let expected = try pending(r);
     let state = api.query_param(r.query, "state");
     let code = api.query_param(r.query, "code");
@@ -76,8 +77,7 @@ export fn callback[D: effects, X: effects](
         fn(e) => "forbidden: " + e
     );
     let user_id = try find_or_create(ctx, who);
-    let token = try session.start(ctx, user_id);
-    let resp = try web.with_cookie(redirect("/"), session.session_cookie(token));
+    let resp = try start(user_id);
     return web.with_cookie(resp, session.removal(pending_cookie));
 }
 
@@ -153,22 +153,12 @@ fn find_or_create[D: effects](ctx: store.Ctx[uses D], who: oidc.Identity) -> res
     return ok(ch.last_id);
 }
 
-# POST /auth/sign-out: ends the session and clears its cookie.
-export fn sign_out[D: effects](
-    ctx: store.Ctx[uses D],
-    r: http.Request,
-    vars: map[str, str]
-) -> result[http.Response] uses D {
-    try session.end(ctx, r);
-    return web.with_cookie(web.no_content(), session.removal(session.cookie_name));
-}
-
 # GET /api/me.
 export fn get_me[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
-) -> result[http.Response] uses clock, D {
+) -> result[http.Response] uses D {
     return ok(web.json_reply(200, try session.signed_in(ctx, r)));
 }
 
@@ -232,12 +222,37 @@ fn delete_user[D: effects](ctx: store.Ctx[uses D], user_id: int) -> result[void]
 }
 
 # DELETE /api/me: bets, memberships and sessions go, the owned group is deleted, messages stay.
-export fn delete_me[D: effects](
+export fn delete_me[D: effects, X: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
-    vars: map[str, str]
-) -> result[http.Response] uses clock, D {
+    sign_out: fn() -> result[http.Response] uses X
+) -> result[http.Response] uses D, X {
     let me = try session.signed_in(ctx, r);
     try sqlite.atomically(ctx.db, fn() => delete_user(ctx, me.id));
-    return web.with_cookie(web.no_content(), session.removal(session.cookie_name));
+    return sign_out();
+}
+
+# Signing in with Google, signing out and the user's own profile: start starts a browser session for a
+# user id, end ends the request's session and answers 204.
+export fn routes[D: effects, X: effects, S: effects](
+    exchange: fn(config.Config, str) -> result[str] uses X,
+    start: fn(store.Ctx[uses D], http.Request, int) -> result[http.Response] uses S,
+    end: fn(store.Ctx[uses D], http.Request) -> result[http.Response] uses S
+) -> list[web.Route[store.Ctx[uses D], uses clock, entropy, D, S, X]] {
+    return [
+        web.on_request("GET", "/auth/google", start_sign_in),
+        web.on_request(
+            "GET",
+            "/auth/google/callback",
+            fn(ctx, r, vars) => callback(ctx, r, vars, exchange, fn(id) => start(ctx, r, id))
+        ),
+        web.on_request("POST", "/auth/sign-out", fn(ctx, r, vars) => end(ctx, r)),
+        web.on_request("GET", "/api/me", get_me),
+        web.on_request("PATCH", "/api/me", patch_me),
+        web.on_request(
+            "DELETE",
+            "/api/me",
+            fn(ctx, r, vars) => delete_me(ctx, r, fn() => end(ctx, r))
+        )
+    ];
 }

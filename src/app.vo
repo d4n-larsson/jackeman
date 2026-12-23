@@ -14,12 +14,15 @@ import invites;
 import races;
 import schedule;
 import seasons;
+import service;
 import session;
 import skiers;
 import startlist;
 import std.bytes;
+import std.crypto;
 import std.http;
 import std.json;
+import std.lists;
 import std.option;
 import std.security;
 import std.sqlite;
@@ -30,90 +33,79 @@ import std.websocket;
 import store;
 import worldcup;
 
-record Health {
-    ok: bool;
-}
-
-# What the pages may know about the service without a session: who runs it (the privacy page).
-record About {
-    contact: str;
-}
-
-# GET /api/about: the contact from JACKEMAN_CONTACT, without a session.
-fn about[D: effects](
-    ctx: store.Ctx[uses D],
-    r: http.Request,
-    vars: map[str, str]
-) -> result[http.Response] {
-    return ok(web.json_reply(200, new About { contact: ctx.cfg.contact }));
-}
-
-# GET /api/health: 200 without a session.
-fn health[D: effects](
-    ctx: store.Ctx[uses D],
-    r: http.Request,
-    vars: map[str, str]
-) -> result[http.Response] {
-    return ok(web.json_reply(200, new Health { ok: true }));
-}
-
 # The application; exchange trades a sign-in code for the token endpoint's answer (tests replace it).
 export fn jackeman_app[D: effects, X: effects](
+    origin: str,
     exchange: fn(config.Config, str) -> result[str] uses X
 ) -> web.App[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
-    let routes: list[web.Route[store.Ctx[uses D], uses clock, serve, entropy, D, X]] = [
-        web.on_request("GET", "/api/health", health),
-        web.on_request("GET", "/auth/google", auth.start_sign_in),
-        web.on_request(
-            "GET",
-            "/auth/google/callback",
-            fn(ctx, r, vars) => auth.callback(ctx, r, vars, exchange)
+    # Browser sessions; their sign-in is Google's, so nothing serves the paths' password form.
+    let b = new security.Browser[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
+        find_account: session.find_account,
+        keep: session.keep,
+        find: session.find_session,
+        end: session.forget,
+        random: crypto.random_bytes,
+        sign_in: "/auth/google",
+        sign_out: "/auth/sign-out",
+        lifetime_ms: time.days(30),
+        origin: origin
+    };
+    let p = security.policy(session.rules(), [security.browser(b)], session.clock_now);
+    let routes: list[web.Route[store.Ctx[uses D], uses clock, serve, entropy, D, X]] = lists.concat(
+        auth.routes(
+            exchange,
+            fn(ctx, r, id) => security.start_session(b, p, ctx, r, str(id), "/"),
+            fn(ctx, r) => security.end_session(b, p, ctx, r, web.no_content())
         ),
-        web.on_request("POST", "/auth/sign-out", auth.sign_out),
-        web.on_request("GET", "/api/me", auth.get_me),
-        web.on_request("PATCH", "/api/me", auth.patch_me),
-        web.on_request("DELETE", "/api/me", auth.delete_me),
-        web.on_request("GET", "/api/races", schedule.list_races),
-        web.on_request("GET", "/api/races/{id}", races.show_race),
-        web.on_request("GET", "/api/races/{id}/bets", groups.friends_bets),
-        web.on_request("PUT", "/api/races/{id}/bet", bets.put_bet),
-        web.on_request("DELETE", "/api/races/{id}/bet", bets.delete_bet),
-        web.on_request("GET", "/api/leaderboard", board.leaderboard),
-        web.on_request("GET", "/api/groups", groups.list_groups),
-        web.on_request("POST", "/api/groups", groups.create_group),
-        web.on_request("GET", "/api/groups/{id}", groups.show_group),
-        web.on_request("PATCH", "/api/groups/{id}", groups.rename_group),
-        web.on_request("DELETE", "/api/groups/{id}", groups.delete_group),
-        web.on_request("GET", "/api/groups/{id}/leaderboard", groups.group_board),
-        web.on_request("POST", "/api/groups/{id}/invites", invites.create_invite),
-        web.on_request("GET", "/api/groups/{id}/invites", invites.list_invites),
-        web.on_request("DELETE", "/api/groups/{id}/members/{user_id}", invites.remove_member),
-        web.on_request("DELETE", "/api/invites/{code}", invites.revoke_invite),
-        web.on_request("GET", "/api/invites/{code}", invites.show_invite),
-        web.on_request("POST", "/api/invites/{code}/accept", invites.accept_invite),
-        web.on_request("GET", "/api/boards/{board}/messages", chat.list_messages),
-        web.on_request("POST", "/api/boards/{board}/messages", chat.post_message),
-        web.on_request("DELETE", "/api/messages/{id}", chat.delete_message),
-        web.on_request("PUT", "/api/messages/{id}/reactions", chat.react),
-        web.on_request("POST", "/api/admin/races", admin.create_race),
-        web.on_request("PATCH", "/api/admin/races/{id}", admin.patch_race),
-        web.on_request("PUT", "/api/admin/races/{id}/entries", admin.put_entries),
-        web.on_request("PUT", "/api/admin/races/{id}/results", admin.put_results),
-        web.on_request("PUT", "/api/admin/races/{id}/course", admin.put_course),
-        web.on_request("DELETE", "/api/admin/races/{id}/course", admin.delete_course),
-        web.on_request("POST", "/api/admin/races/{id}/cancel", admin.cancel_race),
-        web.on_request("POST", "/api/admin/import", admin.import_season),
-        web.on_request("GET", "/api/championship", championship.show),
-        web.on_request("PUT", "/api/championship", championship.answer),
-        web.on_request("GET", "/api/worldcup", worldcup.show),
-        web.on_request("GET", "/api/skiers/{fis_code}", skiers.show_skier),
-        web.on_request("GET", "/api/skiers/{fis_code}/photo", skiers.show_photo),
-        web.on_upload("PUT", "/api/admin/skiers/{fis_code}/photo", 16000000, skiers.upload_photo),
-        web.on_request("DELETE", "/api/admin/skiers/{fis_code}/photo", skiers.delete_photo),
-        web.on_request("GET", "/ws", chat.open_socket),
-        web.on_request("GET", "/api/about", about),
-        web.on_request("GET", "/api/logo", calendar.logo)
-    ];
+        [
+            web.on_request("GET", "/api/health", service.health),
+            web.on_request("GET", "/api/races", schedule.list_races),
+            web.on_request("GET", "/api/races/{id}", races.show_race),
+            web.on_request("GET", "/api/races/{id}/bets", groups.friends_bets),
+            web.on_request("PUT", "/api/races/{id}/bet", bets.put_bet),
+            web.on_request("DELETE", "/api/races/{id}/bet", bets.delete_bet),
+            web.on_request("GET", "/api/leaderboard", board.leaderboard),
+            web.on_request("GET", "/api/groups", groups.list_groups),
+            web.on_request("POST", "/api/groups", groups.create_group),
+            web.on_request("GET", "/api/groups/{id}", groups.show_group),
+            web.on_request("PATCH", "/api/groups/{id}", groups.rename_group),
+            web.on_request("DELETE", "/api/groups/{id}", groups.delete_group),
+            web.on_request("GET", "/api/groups/{id}/leaderboard", groups.group_board),
+            web.on_request("POST", "/api/groups/{id}/invites", invites.create_invite),
+            web.on_request("GET", "/api/groups/{id}/invites", invites.list_invites),
+            web.on_request("DELETE", "/api/groups/{id}/members/{user_id}", invites.remove_member),
+            web.on_request("DELETE", "/api/invites/{code}", invites.revoke_invite),
+            web.on_request("GET", "/api/invites/{code}", invites.show_invite),
+            web.on_request("POST", "/api/invites/{code}/accept", invites.accept_invite),
+            web.on_request("GET", "/api/boards/{board}/messages", chat.list_messages),
+            web.on_request("POST", "/api/boards/{board}/messages", chat.post_message),
+            web.on_request("DELETE", "/api/messages/{id}", chat.delete_message),
+            web.on_request("PUT", "/api/messages/{id}/reactions", chat.react),
+            web.on_request("POST", "/api/admin/races", admin.create_race),
+            web.on_request("PATCH", "/api/admin/races/{id}", admin.patch_race),
+            web.on_request("PUT", "/api/admin/races/{id}/entries", admin.put_entries),
+            web.on_request("PUT", "/api/admin/races/{id}/results", admin.put_results),
+            web.on_request("PUT", "/api/admin/races/{id}/course", admin.put_course),
+            web.on_request("DELETE", "/api/admin/races/{id}/course", admin.delete_course),
+            web.on_request("POST", "/api/admin/races/{id}/cancel", admin.cancel_race),
+            web.on_request("POST", "/api/admin/import", admin.import_season),
+            web.on_request("GET", "/api/championship", championship.show),
+            web.on_request("PUT", "/api/championship", championship.answer),
+            web.on_request("GET", "/api/worldcup", worldcup.show),
+            web.on_request("GET", "/api/skiers/{fis_code}", skiers.show_skier),
+            web.on_request("GET", "/api/skiers/{fis_code}/photo", skiers.show_photo),
+            web.on_upload(
+                "PUT",
+                "/api/admin/skiers/{fis_code}/photo",
+                16000000,
+                skiers.upload_photo
+            ),
+            web.on_request("DELETE", "/api/admin/skiers/{fis_code}/photo", skiers.delete_photo),
+            web.on_request("GET", "/ws", chat.open_socket),
+            web.on_request("GET", "/api/about", service.about),
+            web.on_request("GET", "/api/logo", calendar.logo)
+        ]
+    );
     let guard = new web.Step[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
         prefix: "/",
         run: fn(ctx, r, next) => guards.same_origin_only(ctx, r, next)
@@ -124,25 +116,30 @@ export fn jackeman_app[D: effects, X: effects](
     };
     return new web.App[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
         routes: routes,
-        steps: [security.safe_headers(0), guard, limit],
+        steps: [security.safe_headers(0), guard, limit, security.secure(p)],
         errors: [web.error_status("too_many", 429), web.error_status("bad_gateway", 502)]
     };
 }
 
 # The token endpoint for tests: the code is the claims, as base64url JSON.
+# The tests' origin, config.test_config's, and the session cookie std.security names for it (plain HTTP).
+const test_origin = "http://127.0.0.1:18500";
+const test_cookie = "session";
+
+# The application as the tests use it.
+fn test_app() -> web.App[store.Ctx, uses clock, serve, entropy] {
+    return jackeman_app(test_origin, fake_exchange);
+}
+
 fn fake_exchange(cfg: config.Config, code: str) -> result[str] {
     return ok("{\"id_token\": \"e30." + code + ".c2ln\"}");
 }
 
 fn send(ctx: store.Ctx, method: str, path: str, body: str, token: str) -> http.Response
     uses clock, serve, entropy {
-    let app: web.App[store.Ctx, uses clock, serve, entropy] = jackeman_app(fake_exchange);
+    let app = test_app();
     let r = web.with_header(web.request(method, path, body), "Origin", ctx.cfg.base);
-    return web.handle_request(app, ctx, web.with_header(
-        r,
-        "Cookie",
-        session.cookie_name + "=" + token
-    ));
+    return web.handle_request(app, ctx, web.with_header(r, "Cookie", test_cookie + "=" + token));
 }
 
 # A signed-in user: their session token.
@@ -229,7 +226,7 @@ fn header_of(r: http.Response, name: str) -> str {
 test "sign-in: the state must be the cookie's, the ID token is checked, then a session starts"
     uses clock, serve, entropy {
     let ctx = store.memory(config.test_config());
-    let app: web.App[store.Ctx, uses clock, serve, entropy] = jackeman_app(fake_exchange);
+    let app = test_app();
     let start = web.handle_request(app, ctx, web.request("GET", "/auth/google", ""));
     expect_eq(start.status, 302);
     let location = header_of(start, "Location");
@@ -249,12 +246,10 @@ test "sign-in: the state must be the cookie's, the ID token is checked, then a s
     expect_eq(web.handle_request(app, ctx, missing).status, 400);
     let good = web.with_header(missing, "Cookie", pending);
     let done = web.handle_request(app, ctx, good);
-    expect_eq(done.status, 302);
+    expect_eq(done.status, 303);
     let cookie = split(header_of(done, "Set-Cookie"), ";")[0];
-    expect(text.starts_with(cookie, "__Host-jackeman="));
-    let me = send(ctx, "GET", "/api/me", "", slice(cookie, len(session.cookie_name) + 1, len(
-        cookie
-    )));
+    expect(text.starts_with(cookie, test_cookie + "="));
+    let me = send(ctx, "GET", "/api/me", "", slice(cookie, len(test_cookie) + 1, len(cookie)));
     expect_eq(
         me.body,
         `{"id":1,"nickname":"Anna","email":"anna@example.com","admin":false,"group_id":null}`
@@ -264,12 +259,12 @@ test "sign-in: the state must be the cookie's, the ID token is checked, then a s
 test "a state-changing request from another origin is 403, before anything else"
     uses clock, serve, entropy {
     let ctx = store.memory(config.test_config());
-    let app: web.App[store.Ctx, uses clock, serve, entropy] = jackeman_app(fake_exchange);
+    let app = test_app();
     let anna = sign_up(ctx, "Anna", "anna@example.com");
     let patch = web.with_header(
         web.request("PATCH", "/api/me", `{"nickname": "Annie"}`),
         "Cookie",
-        session.cookie_name + "=" + anna
+        test_cookie + "=" + anna
     );
     expect_eq(
         web.handle_request(app, ctx, web.with_header(patch, "Origin", "https://evil.example")).status,
@@ -488,14 +483,14 @@ test "safety limits: large bodies, reaction bursts, a photo's source, the start 
     expect_eq(send(ctx, "PUT", "/api/messages/1/reactions", fire, anna).status, 429);
     set ctx.fixed_now = ctx.fixed_now + 60001;
     expect_eq(send(ctx, "PUT", "/api/messages/1/reactions", fire, anna).status, 200);
-    let app: web.App[store.Ctx, uses clock, serve, entropy] = jackeman_app(fake_exchange);
+    let app = test_app();
     let r = web.with_header(
         web.request("PUT", "/api/admin/skiers/F1/photo?credit=x&source=javascript%3Aalert(1)", ""),
         "Origin",
         ctx.cfg.base
     );
     let bad_source = web.handle_bytes(app, ctx, web.bytes_request(
-        web.with_header(r, "Cookie", session.cookie_name + "=" + ada),
+        web.with_header(r, "Cookie", test_cookie + "=" + ada),
         bytes.from_text("")
     ));
     expect_eq(bad_source.status, 400);
@@ -667,14 +662,14 @@ test "a race's bets from all the user's groups, each once and only after the sta
 
 # A photo upload by the user with this session token.
 fn upload(ctx: store.Ctx, token: str, b: bytes) -> http.BytesResponse uses clock, serve, entropy {
-    let app: web.App[store.Ctx, uses clock, serve, entropy] = jackeman_app(fake_exchange);
+    let app = test_app();
     let r = web.with_header(
         web.request("PUT", "/api/admin/skiers/F1/photo?credit=Photo%3A%20Jane", ""),
         "Origin",
         ctx.cfg.base
     );
     return web.handle_bytes(app, ctx, web.bytes_request(
-        web.with_header(r, "Cookie", session.cookie_name + "=" + token),
+        web.with_header(r, "Cookie", test_cookie + "=" + token),
         b
     ));
 }
@@ -717,7 +712,7 @@ test "a skier's card: facts from the import, picks only after the start, and a p
         ),
         bytes.from_text("")
     );
-    let app: web.App[store.Ctx, uses clock, serve, entropy] = jackeman_app(fake_exchange);
+    let app = test_app();
     expect_eq(upload(ctx, anna, png).status, 403);
     expect_eq(upload(ctx, ada, bytes.from_text("not a picture")).status, 400);
     expect_eq(upload(ctx, ada, png).status, 200);
@@ -731,7 +726,7 @@ test "a skier's card: facts from the import, picks only after the start, and a p
         web.with_header(
             web.request("GET", "/api/skiers/F1/photo", ""),
             "Cookie",
-            session.cookie_name + "=" + anna
+            test_cookie + "=" + anna
         ),
         bytes.from_text("")
     ));

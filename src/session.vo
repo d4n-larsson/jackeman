@@ -1,14 +1,16 @@
-# Sessions: a random token in the __Host-jackeman cookie, kept only as its hash, valid 30 days.
+# Sessions: std.security's browser sessions over the table sessions (a random value in the cookie, kept only
+# as its SHA-256 hex), valid 30 days. A session's name is its user's id; the user, with their first group,
+# is looked up again on every request, so a change of groups or of the admin list counts at once.
 import config;
 import std.crypto;
 import std.http;
+import std.json;
 import std.option;
+import std.security;
 import std.sqlite;
 import std.time;
 import std.web;
 import store;
-
-export const cookie_name = "__Host-jackeman";
 
 # The signed-in user, as GET /api/me gives it.
 export record Me {
@@ -26,47 +28,112 @@ record SessionUser {
     group_id: option.Option[int];
 }
 
-# The user of the request's session cookie, or unauthorized.
-export fn signed_in[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[Me]
-    uses clock, D {
+# The account of a user id (the session's name), with the user as Me in its data.
+export fn find_account[D: effects](
+    ctx: store.Ctx[uses D],
+    name: str
+) -> result[option.Option[security.Account]] uses D {
+    let st = sqlite.sql(
+        "select u.id, u.nickname, u.email, (select m.group_id from members m where m.user_id = u.id order by m.joined_ms, m.group_id limit 1) as group_id from users u where cast(u.id as text) = ?"
+    );
+    let found: list[SessionUser] = try sqlite.query_as(ctx.db, st, [store.text_v(name)]);
+    if len(found) == 0 {
+        return ok(option.Option.none);
+    }
+    let u = found[0];
+    let admin = config.is_admin(ctx.cfg, u.email);
+    var roles: list[str] = [];
+    if admin {
+        push(roles, "admin");
+    }
+    let me = new Me {
+        id: u.id,
+        nickname: u.nickname,
+        email: u.email,
+        admin: admin,
+        group_id: u.group_id
+    };
+    return ok(
+        option.Option.some(new security.Account {
+            name: name,
+            password_hash: "",
+            roles: roles,
+            enabled: true,
+            data: json.encode(me)
+        })
+    );
+}
+
+export fn keep[D: effects](ctx: store.Ctx[uses D], s: security.Session) -> result[void] uses D {
+    let st = sqlite.sql(
+        "insert into sessions (token_hash, user_id, expires_ms) values (?, cast(? as integer), ?)"
+    );
+    let _ = try sqlite.exec(ctx.db, st, [
+        store.text_v(s.key),
+        store.text_v(s.name),
+        store.int_v(s.expires_ms)
+    ]);
+    return ok();
+}
+
+export fn find_session[D: effects](
+    ctx: store.Ctx[uses D],
+    key: str
+) -> result[option.Option[security.Session]] uses D {
+    let st = sqlite.sql(
+        "select token_hash as key, cast(user_id as text) as name, expires_ms from sessions where token_hash = ?"
+    );
+    let found: list[security.Session] = try sqlite.query_as(ctx.db, st, [store.text_v(key)]);
+    if len(found) == 0 {
+        return ok(option.Option.none);
+    }
+    return ok(option.Option.some(found[0]));
+}
+
+export fn forget[D: effects](ctx: store.Ctx[uses D], key: str) -> result[void] uses D {
+    let _ = try sqlite.exec(ctx.db, sqlite.sql("delete from sessions where token_hash = ?"), [
+        store.text_v(key)
+    ]);
+    return ok();
+}
+
+export fn clock_now() -> int uses clock {
+    return now_ms();
+}
+
+# Who may call what: the API and the live socket need a session, but for the health check, the contact and
+# the season's logo; signing in is open, and any other path is no route (404). Being in a group and being an
+# admin are checked by the operations.
+export fn rules() -> list[security.Rule] {
+    let open = security.Access.anyone;
+    return [
+        security.rule("/api/health", open),
+        security.rule("/api/about", open),
+        security.rule("/api/logo", open),
+        security.rule("/api", security.Access.signed_in),
+        security.rule("/ws", security.Access.signed_in),
+        security.rule("/", open)
+    ];
+}
+
+# The user of the request, as the policy's step passed them on, or unauthorized.
+export fn signed_in[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[Me] {
     return signed_in_by(ctx, r.headers);
 }
 
-# The user of the session cookie in these request headers (an upload's, too), or unauthorized.
-export fn signed_in_by[D: effects](ctx: store.Ctx[uses D], headers: list[http.Header]) -> result[Me]
-    uses clock, D {
-    let cookies = option.or_else(http.header_in(headers, "Cookie"), "");
-    match web.read_cookie(cookies, cookie_name) {
-        case none {
-            return err("unauthorized: sign in first");
-        }
-        case some(token) {
-            let st = sqlite.sql(
-                "select u.id, u.nickname, u.email, (select m.group_id from members m where m.user_id = u.id order by m.joined_ms, m.group_id limit 1) as group_id from sessions s join users u on u.id = s.user_id where s.token_hash = ? and s.expires_ms > ?"
-            );
-            let found: list[SessionUser] = try sqlite.query_as(ctx.db, st, [
-                store.text_v(crypto.sha256_hex(token)),
-                store.int_v(store.now(ctx))
-            ]);
-            if len(found) == 0 {
-                return err("unauthorized: sign in first");
-            }
-            let u = found[0];
-            return ok(new Me {
-                id: u.id,
-                nickname: u.nickname,
-                email: u.email,
-                admin: config.is_admin(ctx.cfg, u.email),
-                group_id: u.group_id
-            });
-        }
-    }
+# The user the policy's step passed on in these request headers (an upload's, too), or unauthorized.
+export fn signed_in_by[D: effects](
+    ctx: store.Ctx[uses D],
+    headers: list[http.Header]
+) -> result[Me] {
+    let identity = option.or_else(http.header_in(headers, "X-Identity"), "");
+    let user = try security.require_user(identity);
+    return json.from_json(try json.parse_json(user.data));
 }
 
 # The signed-in user when they are in a group: everything in jackeman happens within one (admins may set
 # up races without). Someone in no group is forbidden until they create one or join one.
-export fn in_group[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[Me]
-    uses clock, D {
+export fn in_group[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[Me] {
     return group_member(try signed_in(ctx, r));
 }
 
@@ -86,38 +153,16 @@ export fn require_admin(me: Me) -> result[void] {
     return ok();
 }
 
-# A new session of the user: the token for its cookie.
+# A new session of the user, as start_session keeps it: the value for its cookie. Tests sign in with it.
 export fn start[D: effects](ctx: store.Ctx[uses D], user_id: int) -> result[str]
     uses clock, entropy, D {
-    let token = crypto.random_token(32);
-    let st = sqlite.sql("insert into sessions (token_hash, user_id, expires_ms) values (?, ?, ?)");
-    let _ = try sqlite.exec(ctx.db, st, [
-        store.text_v(crypto.sha256_hex(token)),
-        store.int_v(user_id),
-        store.int_v(store.now(ctx) + time.days(30))
-    ]);
-    return ok(token);
-}
-
-# Ends the request's session, if it has one.
-export fn end[D: effects](ctx: store.Ctx[uses D], r: http.Request) -> result[void] uses D {
-    let cookies = option.or_else(http.request_header(r, "Cookie"), "");
-    match web.read_cookie(cookies, cookie_name) {
-        case none {
-        }
-        case some(token) {
-            let st = sqlite.sql("delete from sessions where token_hash = ?");
-            let _ = try sqlite.exec(ctx.db, st, [store.text_v(crypto.sha256_hex(token))]);
-        }
-    }
-    return ok();
-}
-
-# The session cookie for a token.
-export fn session_cookie(token: str) -> web.Cookie {
-    var c = web.cookie(cookie_name, token);
-    set c.max_age_ms = time.days(30);
-    return c;
+    let value = crypto.random_token(32);
+    try keep(ctx, new security.Session {
+        key: crypto.sha256_hex(value),
+        name: str(user_id),
+        expires_ms: now_ms() + time.days(30)
+    });
+    return ok(value);
 }
 
 # A cookie that removes the one called name.

@@ -41,6 +41,9 @@ PORT = 18500
 GPORT = 18501
 BASE = f"http://127.0.0.1:{PORT}"
 GBASE = f"http://127.0.0.1:{GPORT}"
+# std.security's session cookie: __Host-session, Secure, over HTTPS; session, without Secure, over plain HTTP.
+HTTPS = BASE.startswith("https://")
+SESSION = "__Host-session" if HTTPS else "session"
 CLIENT_ID = "jackeman-acceptance.apps.googleusercontent.com"
 CLIENT_SECRET = "acceptance-client-secret-0123456789"
 ADMIN_EMAIL = "admin@example.com"
@@ -593,7 +596,7 @@ def session(tmp, svc):
         claims = good_claims("sub-bad", "bad@example.com", "Bad Claims", ps.get("nonce", ""))
         claims.update(over)
         r = u.finish(ps, claims)
-        report(r.status == 403 and "__Host-jackeman" not in u.cookies, f"an ID token with a wrong {what}: 403", r)
+        report(r.status == 403 and SESSION not in u.cookies, f"an ID token with a wrong {what}: 403", r)
     u = User("bad")
     _, ps, _ = u.start_sign_in()
     r = u.finish(ps, None, fail=500)
@@ -615,21 +618,21 @@ def session(tmp, svc):
            and form.get("client_secret") == CLIENT_SECRET and form.get("redirect_uri") == BASE + "/auth/google/callback",
            "the code exchange: a form with grant_type, code, redirect_uri, client_id and client_secret", ex)
     loc = r.header("Location") or ""
-    session_cookie = [cookie_attrs(c) for c in r.all("Set-Cookie") if c.startswith("__Host-jackeman=")]
+    session_cookie = [cookie_attrs(c) for c in r.all("Set-Cookie") if c.startswith(SESSION + "=")]
     report(r.status in (302, 303) and loc in ("/", BASE + "/"), "the callback signs in and sends the browser to /",
            f"{r.status} {loc}")
     attrs = session_cookie[0][2] if session_cookie else {}
-    report(bool(session_cookie) and attrs.get("httponly") and attrs.get("secure")
+    report(bool(session_cookie) and attrs.get("httponly") and bool(attrs.get("secure")) == HTTPS
            and str(attrs.get("samesite", "")).lower() == "lax" and attrs.get("path") == "/"
            and len(session_cookie[0][1]) >= 22,
-           "the session cookie __Host-jackeman: HttpOnly, Secure, SameSite=Lax, Path=/, at least 128 bits",
+           f"the session cookie {SESSION}: HttpOnly, {'Secure' if HTTPS else 'not Secure over plain HTTP'}, SameSite=Lax, Path=/, at least 128 bits",
            r.all("Set-Cookie"))
     me = anna.get("/api/me")
     report(me.status == 200 and me.json and me.json.get("nickname") == "Anna" and me.json.get("email") ==
            "anna@example.com" and me.json.get("admin") is False and isinstance(me.json.get("id"), int),
            "GET /api/me: id, nickname from the first word of the name, email, admin false", me)
     anna.id, anna.nickname = (me.json or {}).get("id"), "Anna"
-    token = anna.cookies.get("__Host-jackeman", "")
+    token = anna.cookies.get(SESSION, "")
     stored = b""
     for f in glob.glob(os.path.join(tmp, "data", "**", "*"), recursive=True):
         if os.path.isfile(f):

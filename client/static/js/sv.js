@@ -305,7 +305,7 @@ export const sv = {
   "Emojis": "Emojier",
   "Show": "Visa",
   "Show falling snow": "Visa fallande snö",
-  "sign in first": "logga in först",
+  "sign in": "logga in",
   "Sign in with Google": "Logga in med Google",
   "Sign out": "Logga ut",
   "Signed in as": "Inloggad som",

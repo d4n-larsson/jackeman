@@ -208,7 +208,7 @@ export fn list_messages[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
-) -> result[http.Response] uses clock, D {
+) -> result[http.Response] uses D {
     let me = try session.in_group(ctx, r);
     let board = get_or(vars, "board", "");
     let _ = try readable(ctx, board, me);
@@ -269,7 +269,7 @@ export fn delete_message[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
-) -> result[http.Response] uses clock, serve, D {
+) -> result[http.Response] uses serve, D {
     let me = try session.in_group(ctx, r);
     let id = try api.path_id(vars, "id");
     let rows: list[MessageRow] = try sqlite.query_as(ctx.db, sqlite.sql(message_by_id), [
@@ -295,6 +295,52 @@ export fn delete_message[D: effects](
     return ok(web.no_content());
 }
 
+# Records the user's reaction to the message (on or off), within the user's limit of reactions a minute.
+fn store_reaction[D: effects](
+    ctx: store.Ctx[uses D],
+    user_id: int,
+    id: int,
+    input: ReactionIn
+) -> result[void] uses clock, D {
+    # Every change counts, on or off: a reaction toggled in a loop would reach everyone on the board.
+    let now = store.now(ctx);
+    let _ = try sqlite.exec(
+        ctx.db,
+        sqlite.sql("delete from reaction_log where user_id = ? and at_ms <= ?"),
+        [store.int_v(user_id), store.int_v(now - 60000)]
+    );
+    let recent = sqlite.sql("select count(*) as n from reaction_log where user_id = ?");
+    if try store.count(ctx.db, recent, [store.int_v(user_id)]) >= reactions_per_minute {
+        return err("too_many: at most 30 reactions a minute");
+    }
+    let _ = try sqlite.exec(
+        ctx.db,
+        sqlite.sql("insert into reaction_log (user_id, at_ms) values (?, ?)"),
+        [store.int_v(user_id), store.int_v(now)]
+    );
+    if input.on {
+        let st = sqlite.sql(
+            "insert or ignore into reactions (message_id, user_id, emoji, at_ms) values (?, ?, ?, ?)"
+        );
+        let _ = try sqlite.exec(ctx.db, st, [
+            store.int_v(id),
+            store.int_v(user_id),
+            store.text_v(input.emoji),
+            store.int_v(now)
+        ]);
+    } else {
+        let st = sqlite.sql(
+            "delete from reactions where message_id = ? and user_id = ? and emoji = ?"
+        );
+        let _ = try sqlite.exec(ctx.db, st, [
+            store.int_v(id),
+            store.int_v(user_id),
+            store.text_v(input.emoji)
+        ]);
+    }
+    return ok();
+}
+
 # PUT /api/messages/{id}/reactions {emoji, on}: the user's reaction with that emoji given (on) or taken
 # back; anyone who can read the board may react. Answers the message's reactions, which the board's
 # readers also get as an event.
@@ -317,42 +363,7 @@ export fn react[D: effects](
     if not lists.has_item(reaction_emojis(), input.emoji) {
         return err("bad_request: a reaction is one of 👍 ❤️ 😂 😮 😢 🔥 🎉 🥇");
     }
-    # Every change counts, on or off: a reaction toggled in a loop would reach everyone on the board.
-    let now = store.now(ctx);
-    let _ = try sqlite.exec(
-        ctx.db,
-        sqlite.sql("delete from reaction_log where user_id = ? and at_ms <= ?"),
-        [store.int_v(me.id), store.int_v(now - 60000)]
-    );
-    let recent = sqlite.sql("select count(*) as n from reaction_log where user_id = ?");
-    if try store.count(ctx.db, recent, [store.int_v(me.id)]) >= reactions_per_minute {
-        return err("too_many: at most 30 reactions a minute");
-    }
-    let _ = try sqlite.exec(
-        ctx.db,
-        sqlite.sql("insert into reaction_log (user_id, at_ms) values (?, ?)"),
-        [store.int_v(me.id), store.int_v(now)]
-    );
-    if input.on {
-        let st = sqlite.sql(
-            "insert or ignore into reactions (message_id, user_id, emoji, at_ms) values (?, ?, ?, ?)"
-        );
-        let _ = try sqlite.exec(ctx.db, st, [
-            store.int_v(id),
-            store.int_v(me.id),
-            store.text_v(input.emoji),
-            store.int_v(now)
-        ]);
-    } else {
-        let st = sqlite.sql(
-            "delete from reactions where message_id = ? and user_id = ? and emoji = ?"
-        );
-        let _ = try sqlite.exec(ctx.db, st, [
-            store.int_v(id),
-            store.int_v(me.id),
-            store.text_v(input.emoji)
-        ]);
-    }
+    try store_reaction(ctx, me.id, id, input);
     let given: list[ReactionRow] = try sqlite.query_as(ctx.db, sqlite.sql(message_reactions), [
         store.int_v(id)
     ]);
@@ -372,7 +383,7 @@ export fn open_socket[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
-) -> result[http.Response] uses clock, serve, D {
+) -> result[http.Response] uses serve, D {
     let me = try session.in_group(ctx, r);
     if option.or_else(http.request_header(r, "Origin"), "") != ctx.cfg.base {
         return err("forbidden: the socket is for this site's pages");

@@ -5,7 +5,7 @@
 # with (`vo version`).
 #   docker build -t jackeman .
 FROM alpine:3.24 AS build
-ARG VO_VERSION=0.39.0
+ARG VO_VERSION=0.41.0
 # Each download is tried up to 5 times: GitHub's release files fail now and then.
 RUN set -eu; a=vo-linux-$(uname -m); cd /tmp; \
     for f in "$a" SHA256SUMS; do \

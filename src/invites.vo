@@ -201,7 +201,7 @@ export fn remove_member[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
-) -> result[http.Response] uses clock, D {
+) -> result[http.Response] uses D {
     let me = try session.signed_in(ctx, r);
     let t = try groups.member_group(ctx, try api.path_id(vars, "id"), me.id);
     let target = try api.path_id(vars, "user_id");

@@ -1,9 +1,9 @@
 # vo effects record: update with `vo effects --update`
-admin.vo:admin_only uses clock, D
+admin.vo:admin_only uses D
 admin.vo:bad pure
-admin.vo:cancel_race uses clock, D
+admin.vo:cancel_race uses D
 admin.vo:create_race uses clock, D
-admin.vo:delete_course uses clock, D
+admin.vo:delete_course uses D
 admin.vo:import_season uses clock, D
 admin.vo:parse_results pure
 admin.vo:patch_race uses clock, D
@@ -21,10 +21,8 @@ api.vo:first_chars pure
 api.vo:parse_body pure
 api.vo:path_id pure
 api.vo:query_param pure
-app.vo:about pure
 app.vo:fake_exchange pure
 app.vo:header_of pure
-app.vo:health pure
 app.vo:invite_code uses clock, serve, entropy
 app.vo:jackeman_app pure
 app.vo:own_group uses clock, serve, entropy
@@ -48,19 +46,20 @@ app.vo:test "the betting close: a bet one millisecond before the start is taken,
 app.vo:test "the extra questions: the best Swede with the bet, the championship answers until the first start, both in the points" uses clock, serve, entropy
 app.vo:test "the import's standings give a race's entries their World Cup rank, by FIS code" uses clock, serve, entropy
 app.vo:test "the rate limit counts messages across boards: the 11th within a minute is 429" uses clock, serve, entropy
+app.vo:test_app pure
 app.vo:upload uses clock, serve, entropy
-auth.vo:callback uses clock, entropy, D, X
-auth.vo:delete_me uses clock, D
+auth.vo:callback uses clock, D, S, X
+auth.vo:delete_me uses D, X
 auth.vo:delete_user uses D
 auth.vo:find_or_create uses clock, D
-auth.vo:get_me uses clock, D
+auth.vo:get_me uses D
 auth.vo:nick_char pure
 auth.vo:nick_taken uses D
 auth.vo:nickname_base pure
 auth.vo:patch_me uses clock, D
 auth.vo:pending pure
 auth.vo:redirect pure
-auth.vo:sign_out uses D
+auth.vo:routes pure
 auth.vo:start_sign_in uses entropy
 auth.vo:valid_nickname pure
 backup.vo:back_up_today uses file.read("data/"), file.write("data/"), file.delete("data/backups/"), clock, D
@@ -96,11 +95,11 @@ championship.vo:test "championship points: 10 a right answer, 5 for Sweden's med
 championship.vo:test "the outcome: individual golds by skier, Sweden's medals with relays, the medal table with ties" pure
 championship.vo:text_or_null pure
 chat.vo:board_group pure
-chat.vo:delete_message uses clock, serve, D
-chat.vo:list_messages uses clock, D
+chat.vo:delete_message uses serve, D
+chat.vo:list_messages uses D
 chat.vo:message_text pure
 chat.vo:on_message pure
-chat.vo:open_socket uses clock, serve, D
+chat.vo:open_socket uses serve, D
 chat.vo:out_of pure
 chat.vo:post_message uses clock, serve, D
 chat.vo:publish uses serve, D
@@ -108,6 +107,7 @@ chat.vo:react uses clock, serve, D
 chat.vo:reaction_emojis pure
 chat.vo:reactions_of pure
 chat.vo:readable uses D
+chat.vo:store_reaction uses clock, D
 chat.vo:user_topic pure
 config.vo:is_admin pure
 config.vo:is_origin pure
@@ -135,7 +135,7 @@ fis.vo:rows_of pure
 fis.vo:test "a team race's top: the teams, not their members" pure
 groups.vo:add_member uses clock, D
 groups.vo:create_group uses clock, D
-groups.vo:delete_group uses clock, D
+groups.vo:delete_group uses D
 groups.vo:delete_owned uses D
 groups.vo:friends_bets uses clock, D
 groups.vo:group_board uses clock, D
@@ -162,7 +162,7 @@ invites.vo:create_invite uses clock, entropy, D
 invites.vo:list_invites uses clock, D
 invites.vo:out_of pure
 invites.vo:owned_group uses D
-invites.vo:remove_member uses clock, D
+invites.vo:remove_member uses D
 invites.vo:revoke_invite uses clock, D
 invites.vo:show_invite uses clock, D
 invites.vo:team_of uses D
@@ -252,24 +252,30 @@ seed.vo:load_photos uses D
 seed.vo:photo_index pure
 seed.vo:save_photos uses D
 seed.vo:test "the photo bundle loads once, keeps an existing photo, and does not bring back a removed one" pure
-session.vo:end uses D
+service.vo:about pure
+service.vo:health pure
+session.vo:clock_now uses clock
+session.vo:find_account uses D
+session.vo:find_session uses D
+session.vo:forget uses D
 session.vo:group_member pure
-session.vo:in_group uses clock, D
+session.vo:in_group pure
+session.vo:keep uses D
 session.vo:removal pure
 session.vo:require_admin pure
-session.vo:session_cookie pure
-session.vo:signed_in uses clock, D
-session.vo:signed_in_by uses clock, D
+session.vo:rules pure
+session.vo:signed_in pure
+session.vo:signed_in_by pure
 session.vo:start uses clock, entropy, D
 skiers.vo:career_of pure
 skiers.vo:check pure
-skiers.vo:delete_photo uses clock, D
+skiers.vo:delete_photo uses D
 skiers.vo:entry_of uses D
 skiers.vo:fit_photo pure
 skiers.vo:photo_of uses D
 skiers.vo:picks_of uses D
 skiers.vo:save uses D
-skiers.vo:show_photo uses clock, D
+skiers.vo:show_photo uses D
 skiers.vo:show_skier uses clock, D
 skiers.vo:upload_photo uses clock, D
 skiers.vo:web_address pure

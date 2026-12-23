@@ -71,12 +71,13 @@ OpenID Connect's authorization code flow, with the service as a confidential cli
    one it sent, and that `email_verified` is true. Any failed check is 403.
 4. The user is found by `sub` (Google's stable id), or created with `email` and `name`. A new user's
    nickname is the first word of `name`, made unique with a number when taken (`Anna`, `Anna 2`).
-5. It starts a session: a random token (at least 128 bits) in a cookie named `__Host-jackeman` (HttpOnly,
-   Secure, SameSite=Lax, Path=/), valid 30 days, stored as a hash, never in the clear. Then 302 to `/`.
+5. It starts a session with std.security's `start_session`: a random token (at least 128 bits) in the
+   cookie `__Host-session` (HttpOnly, Secure, SameSite=Lax, Path=/; `session`, without Secure, when
+   `JACKEMAN_BASE_URL` is plain `http://`), valid 30 days, stored as a hash, never in the clear. Then 303
+   to `/`.
 
 `POST /auth/sign-out` ends the session (204, and the cookie is cleared). A session of a deleted or
-disabled user is no session. Browsers keep Secure cookies on `http://localhost`, so local development
-works without TLS.
+disabled user is no session.
 
 Every API request below needs a session (else 401) unless it says otherwise. Every request that changes
 something (POST, PUT, PATCH, DELETE) must also come from the same origin as `JACKEMAN_BASE_URL` (the

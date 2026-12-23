@@ -306,7 +306,7 @@ export fn show_photo[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
-) -> result[http.Response] uses clock, D {
+) -> result[http.Response] uses D {
     let _ = try session.in_group(ctx, r);
     let st = sqlite.sql("select image from photos where fis_code = ?");
     let rows: list[PhotoBlob] = try sqlite.query_as(ctx.db, st, [
@@ -373,7 +373,7 @@ export fn delete_photo[D: effects](
     ctx: store.Ctx[uses D],
     r: http.Request,
     vars: map[str, str]
-) -> result[http.Response] uses clock, D {
+) -> result[http.Response] uses D {
     let me = try session.signed_in(ctx, r);
     try session.require_admin(me);
     let st = sqlite.sql("delete from photos where fis_code = ?");

@@ -1,0 +1,31 @@
+# What the service says about itself without a session: that it runs, and who runs it.
+import std.http;
+import std.web;
+import store;
+
+record Health {
+    ok: bool;
+}
+
+# What the pages may know about the service without a session: who runs it (the privacy page).
+record About {
+    contact: str;
+}
+
+# GET /api/about: the contact from JACKEMAN_CONTACT, without a session.
+export fn about[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] {
+    return ok(web.json_reply(200, new About { contact: ctx.cfg.contact }));
+}
+
+# GET /api/health: 200 without a session.
+export fn health[D: effects](
+    ctx: store.Ctx[uses D],
+    r: http.Request,
+    vars: map[str, str]
+) -> result[http.Response] {
+    return ok(web.json_reply(200, new Health { ok: true }));
+}
