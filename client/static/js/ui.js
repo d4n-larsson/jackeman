@@ -173,6 +173,28 @@ export function closesIn(ms) {
   return `${s} s`;
 }
 
+// A burst of amber sparks from the middle of an element, gone in under a second: a small cheer when a pick
+// lands (from its row's place badge). Nothing for those who ask for less motion. Positions go through the DOM: the pages' policy refuses
+// style attributes.
+export function sparks(el) {
+  if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = el.getBoundingClientRect();
+  const burst = h("div", { class: "sparks", "aria-hidden": "true" });
+  burst.style.setProperty("left", `${box.left + box.width / 2}px`);
+  burst.style.setProperty("top", `${box.top + box.height / 2}px`);
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * 2 * Math.PI + Math.random() * 0.5;
+    const far = 44 + Math.random() * 40;
+    const spark = h("i", { class: i % 3 === 0 ? "star" : null });
+    spark.style.setProperty("--dx", `${Math.cos(angle) * far}px`);
+    spark.style.setProperty("--dy", `${Math.sin(angle) * far + 10}px`);
+    spark.style.setProperty("animation-delay", `${Math.random() * 80}ms`);
+    burst.append(spark);
+  }
+  document.body.append(burst);
+  setTimeout(() => burst.remove(), 900);
+}
+
 // Calls fn every ms until the view changes.
 export function every(ms, fn) {
   const timer = setInterval(fn, ms);

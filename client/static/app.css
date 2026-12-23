@@ -1130,6 +1130,28 @@ dialog.skier-card::backdrop { background: rgba(11, 17, 24, 0.45); -webkit-backdr
 
 /* ---------------------------------------------------------------- motion */
 
+/* Sparks when a pick lands on the podium (ui.js sparks): dots and four-pointed stars flying out and fading. */
+:root { --spark: #f0a500; }
+@media (prefers-color-scheme: dark) { :root { --spark: #ffc94a; } }
+.sparks { position: fixed; width: 0; height: 0; pointer-events: none; z-index: 20; }
+.sparks i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--spark); box-shadow: 0 0 6px var(--spark); animation: spark 0.65s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.sparks i.star { left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 0; box-shadow: none; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+@keyframes spark {
+  from { transform: translate(0, 0) scale(1); opacity: 1; }
+  to { transform: translate(var(--dx), var(--dy)) scale(0.45) rotate(90deg); opacity: 0; }
+}
+button.slot.landed, .place-badge.landed { animation: landed 0.35s ease-out; }
+@keyframes landed { 0% { transform: scale(0.94); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
+
+/* Home: the group's podium rises from its baseline, first place last, and the trail's walked line draws in. */
+.podium-card .block { transform-origin: bottom; animation: rise-block 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+.podium-card .step-2 .block { animation-delay: 0.05s; }
+.podium-card .step-3 .block { animation-delay: 0.15s; }
+.podium-card .step-1 .block { animation-delay: 0.25s; }
+@keyframes rise-block { from { transform: scaleY(0); } }
+.trail::after { transform-origin: left; animation: draw-line 0.8s ease-out 0.2s backwards; }
+@keyframes draw-line { from { transform: scaleX(0); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
   button:active { transform: none; }

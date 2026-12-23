@@ -1,7 +1,7 @@
 // The bet picker, as in pick'em games: the podium on top, the start list below as tappable rows. Tapping
 // a skier puts them on the next empty place; tapping a place selects it, so the next skier goes there
 // (two picked skiers swap); tapping a picked skier takes them off. A save bar stays in view.
-import { api, guarded, h, put, t, wcChip, wcStandings } from "./ui.js";
+import { api, guarded, h, put, sparks, t, wcChip, wcStandings } from "./ui.js";
 import { nation } from "./flags.js";
 import { avatar, closeCard, openCard, paint } from "./skier.js";
 import { icon } from "./icons.js";
@@ -62,6 +62,13 @@ export function picker(race, entries, onDone) {
     active = null;
     say(t("{name} is your pick for {place}.", { name, place: PLACES.find(([k]) => k === target)[2] }));
     draw();
+    // Sparks where the user tapped: the row's new place badge (the podium is mostly scrolled out of sight
+    // while picking from the list). The place on the podium pops too, for when it is in view.
+    const badge = list.querySelector(`button.pick[data-id="${id}"] .place-badge`);
+    if (badge) badge.classList.add("landed");
+    sparks(badge);
+    const landed = slots.querySelector(`.slot.p${PLACES.find(([k]) => k === target)[1]}`);
+    if (landed) landed.classList.add("landed");
   }
 
   function slot([k, n, text]) {
