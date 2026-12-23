@@ -191,9 +191,10 @@ fn events_at(calendar: str, venue: str) -> list[str] {
 
 # The id of an event page's race on the day (YYYY-MM-DD), of the gender and the format; 0 without one.
 fn race_on(page: str, day: str, gender: str, race_format: str) -> int {
+    # FIS marks a women's race "l" (ladies).
     var marker = "gender__item_m";
     if gender == "women" {
-        set marker = "gender__item_w";
+        set marker = "gender__item_l";
     }
     let rows = split(page, `<div class="table-row reset-padding `);
     for row in slice(rows, 1, len(rows)) {
@@ -318,7 +319,7 @@ fn fake_fis(url: str) -> result[str] {
     if text.contains(url, "eventid=63107") {
         return ok(
             `<div class="table-row reset-padding "><a href="results.html?sectorcode=CC&amp;raceid=52284"><div class="timezone-date" data-date="2027-02-25"><div class="clip"> 1.4km Sprint Qualification Free </div><div class="gender__item gender__item_m">M</div>
-<div class="table-row reset-padding "><a href="results.html?sectorcode=CC&amp;raceid=52286"><div class="timezone-date" data-date="2027-02-25"><div class="clip"> 1.4km Sprint Final Free </div><div class="gender__item gender__item_w">W</div>
+<div class="table-row reset-padding "><a href="results.html?sectorcode=CC&amp;raceid=52286"><div class="timezone-date" data-date="2027-02-25"><div class="clip"> 1.4km Sprint Final Free </div><div class="gender__item gender__item_l">W</div>
 <div class="table-row reset-padding "><a href="results.html?sectorcode=CC&amp;raceid=52285"><div class="timezone-date" data-date="2027-02-25"><div class="clip"> 1.4km Sprint Final Free </div><div class="gender__item gender__item_m">M</div>`
         );
     }
@@ -372,6 +373,21 @@ test "a FIS result list as a race's results: ranks by FIS code, those who did no
         status: "scheduled"
     };
     expect_eq(find_race(fake_fis, race, "2027-02-25"), ok(52285));
+    let women = new races.Race {
+        id: 2,
+        season: "2026-27",
+        key: option.Option.none,
+        name: "Falun, Women's Sprint Free",
+        venue: "Falun",
+        country: "SWE",
+        zone: "Europe/Stockholm",
+        start_ms: 0,
+        gender: "women",
+        format: "sprint",
+        technique: "free",
+        status: "scheduled"
+    };
+    expect_eq(find_race(fake_fis, women, "2027-02-25"), ok(52286));
     expect_eq(find_race(fake_fis, race, "2027-02-26"), err(
         "not_found: no race at FIS matches this one: give its FIS race id"
     ));
