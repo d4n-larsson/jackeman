@@ -127,7 +127,7 @@ function trail(races, next) {
           h("span", { class: "dot" }),
           h("span", { class: "below" }, new Date(r.start_ms).getDate())));
     })),
-    h("p", { class: "muted small" }, t("The number is your points from the race; ✓ is a bet placed.")),
+    h("p", { class: "muted small" }, t("Above each race: your points once it is finished, ✓ for a bet placed. Below: the date.")),
   ];
 }
 

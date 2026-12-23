@@ -206,7 +206,7 @@ export const sv = {
   "All of {group} →": "Hela {group} →",
   "Change bet": "Ändra tips",
   "The championship": "Mästerskapet",
-  "The number is your points from the race; ✓ is a bet placed.": "Siffran är dina poäng i loppet; ✓ är ett lagt tips.",
+  "Above each race: your points once it is finished, ✓ for a bet placed. Below: the date.": "Över varje lopp: dina poäng när det är klart, ✓ för ett lagt tips. Under: datum.",
   "Next to bet on:": "Nästa att tippa:",
   "Nickname": "Smeknamn",
   "no bet": "inget tips",
