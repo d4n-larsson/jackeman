@@ -104,7 +104,7 @@ export fn jackeman_app[D: effects, X: effects](
         run: fn(ctx, r, next) => guards.small_bodies(ctx, r, next)
     };
     return new web.App[store.Ctx[uses D], uses clock, serve, entropy, D, X] {
-        routes: lists.concat(admin_routes.routes(exchange, fetch), routes),
+        routes: lists.concat(admin_routes.routes(fetch), routes),
         steps: [security.safe_headers(0), guard, limit, security.secure(p)],
         errors: [web.error_status("too_many", 429), web.error_status("bad_gateway", 502)]
     };

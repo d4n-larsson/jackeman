@@ -1,7 +1,6 @@
 # The admin routes, in one place: races and their entries, results and courses, the season import, skiers'
 # photos, the stats, a temporary password for an account with a username, and the news. Each operation checks that its user is an admin.
 import admin;
-import config;
 import fisresults;
 import local;
 import news;
@@ -10,10 +9,8 @@ import stats;
 import std.web;
 import store;
 
-# The admin routes with the application's effects: those of its sign-in exchange (X) among them, which
-# only fixes the routes' type.
+# The admin routes; fetch gets a page from FIS, for a race's results.
 export fn routes[D: effects, X: effects](
-    exchange: fn(config.Config, str) -> result[str] uses X,
     fetch: fn(str) -> result[str] uses X
 ) -> list[web.Route[store.Ctx[uses D], uses clock, serve, entropy, D, X]] {
     return [
