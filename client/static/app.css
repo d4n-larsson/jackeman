@@ -100,7 +100,9 @@ body {
    the fall and at the bottom for the parallax. The fall is not a straight line: each layer also sways, a
    slight swing round a point far above the screen (so flakes lower down drift further), each layer with its
    own period and the nearest the other way, so the drift never repeats in step. The layers reach past both
-   sides so the swing never shows an edge. */
+   sides so the swing never shows an edge. Each layer reaches only as far as it needs: a tile height above,
+   its parallax rise below, plus 30px for the swing; the swing pivots on the same point for all, 1300px above
+   the screen. */
 body::before, body::after, html::after {
   content: "";
   position: fixed;
@@ -129,6 +131,9 @@ body::before {
     radial-gradient(circle at 276px 60px, var(--flake) 0 1.3px, var(--flake-rim) 1.8px, transparent 2.5px),
     radial-gradient(circle at 286px 92px, var(--flake) 0 1.0px, var(--flake-rim) 1.5px, transparent 2.2px);
   background-size: 337px 311px;
+  top: -341px;
+  bottom: -150px;
+  transform-origin: 50% -959px;
   animation: snow-small 12s linear infinite, sway 7s ease-in-out -2s infinite alternate;
 }
 body::after {
@@ -141,6 +146,9 @@ body::after {
     radial-gradient(circle at 184px 249px, var(--flake) 0 1.8px, var(--flake-rim) 2.3px, transparent 3.7px),
     radial-gradient(circle at 307px 537px, var(--flake) 0 2.2px, var(--flake-rim) 2.7px, transparent 4.1px);
   background-size: 593px 547px;
+  top: -577px;
+  bottom: -330px;
+  transform-origin: 50% -723px;
   opacity: 0.8;
   animation: snow-large 16s linear infinite, sway 11s ease-in-out -5s infinite alternate;
 }
@@ -202,9 +210,7 @@ a:hover { color: var(--accent-hover); }
   gap: 12px;
   height: var(--top);
   padding: 0 28px;
-  background: color-mix(in srgb, var(--bg-top) 80%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--bg-top) 92%, transparent);
   border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 
